@@ -4,16 +4,42 @@ import { fromUnit } from './v1/notice-recipient';
 import { lookup } from './v1/notice-contact';
 
 export interface Directory {
-  properties: Pick<
+  properties: (Pick<
     PropertyRecord,
     'id' | 'streetAddress' | 'city' | 'state' | 'postalCode' | 'landlordEntity'
-  >[];
-  units: Pick<UnitRecord, 'id' | 'propertyId' | 'unitCode' | 'unitLabel' | 'unitClass' | 'occupancyStatus'>[];
+  > &
+    Partial<PropertyRecord>)[];
+  units: (Pick<UnitRecord, 'id' | 'propertyId' | 'unitCode' | 'unitLabel' | 'unitClass' | 'occupancyStatus'> &
+    Partial<UnitRecord>)[];
   addressees?: { property_id: string; notice_addressee_text: string }[];
   tenancies?: { id: string; unit_id: string; status: string }[];
   parties?: { tenancy_id: string; person_id: string; party_role: string; to_date?: string }[];
-  people?: { id: string; display_name: string; email?: string }[];
-  leases?: { unit_id: string; tenancy_id: string }[];
+  people?: {
+    id: string;
+    display_name: string;
+    email?: string | null;
+    phone?: string | null;
+    contact_verification?: string;
+  }[];
+  leases?: {
+    unit_id: string;
+    tenancy_id: string | null;
+    id?: string;
+    lease_label?: string;
+    source_lease_key?: string;
+    lease_status?: string;
+    term_start?: string;
+    term_end?: string;
+    verification_status?: string;
+  }[];
+  bookings?: {
+    unit_id: string;
+    source_booking_key?: string;
+    booking_label?: string;
+    status?: string;
+    check_in?: string;
+    check_out?: string;
+  }[];
   aliases?: Record<string, string[]>;
 }
 
@@ -39,7 +65,14 @@ export const fictionalDirectory: Directory = {
   aliases: { 'demo-p0': ['Oakview'], 'demo-u2': ['Maple 3B'] },
   tenancies: [{ id: 'demo-t', unit_id: 'demo-u0', status: 'Current' }],
   parties: [{ tenancy_id: 'demo-t', person_id: 'demo-person', party_role: 'Tenant' }],
-  people: [{ id: 'demo-person', display_name: 'Morgan Ellis (Fictional)', email: 'morgan@example.invalid' }],
+  people: [
+    {
+      id: 'demo-person',
+      display_name: 'Morgan Ellis (Fictional)',
+      email: 'morgan@example.invalid',
+      contact_verification: 'verified',
+    },
+  ],
   leases: [{ unit_id: 'demo-u0', tenancy_id: 'demo-t' }],
   addressees: [{ property_id: 'demo-p1', notice_addressee_text: 'Avery Morgan (Fictional)' }],
 };
@@ -47,8 +80,26 @@ export const fictionalDirectory: Directory = {
 export function emailLookup(data: Directory, source: string | undefined, tenant: string) {
   if (!data.leases || !data.people || !data.parties)
     return { emails: [], message: 'Linked lease contacts unavailable. Verify the email separately.' };
+  const matches = data.units.filter((u) => u.id === source || u.propertyId === source);
+  const active = data.tenancies?.filter(
+    (t) =>
+      t.unit_id === matches[0]?.id && /^(Current( - month to month)?|Ending soon)$/i.test(t.status.trim()),
+  );
+  if (matches.length !== 1 || active?.length !== 1)
+    return { emails: [], message: 'Verify the current tenancy in Portfolio.' };
+  const parties = data.parties.filter(
+    (p) => p.tenancy_id === active[0].id && !p.to_date && p.party_role.toLowerCase() === 'tenant',
+  );
+  const people = data.people.filter((p) => parties.some((a) => a.person_id === p.id));
+  if (
+    people.length !== parties.length ||
+    people.some((p) => p.contact_verification !== 'verified') ||
+    new Set(people.map((p) => p.display_name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()))
+      .size !== people.length
+  )
+    return { emails: [], message: 'Contact missing, ambiguous or unverified. Check Portfolio.' };
   return lookup(
-    { ...data, units: data.units.map((u) => ({ id: u.id, property_id: u.propertyId })) },
+    { ...data, parties, people, units: data.units.map((u) => ({ id: u.id, property_id: u.propertyId })) },
     source,
     tenant,
   );
@@ -64,10 +115,10 @@ export function directoryItems(data: Directory) {
       const street = [p.streetAddress, unitDisplay].filter(Boolean).join(' ');
       const cityline = p.city && p.state && p.postalCode ? `${p.city}, ${p.state} ${p.postalCode}` : '';
       const sole = data.units.filter((x) => x.propertyId === p.id).length === 1;
-      const addressee =
-        sole && data.addressees?.find((a) => a.property_id === p.id)?.notice_addressee_text.trim();
+      const entries = data.addressees?.filter((a) => a.property_id === p.id) ?? [];
+      const addressee = sole && entries.length === 1 && entries[0].notice_addressee_text.trim();
       const linked = fromUnit(u.id, data);
-      const tenant = addressee || linked.name;
+      const tenant = sole && entries.length > 1 ? '' : addressee || linked.name;
       return [
         {
           unit: { id: u.id, unit_code: u.unitCode },

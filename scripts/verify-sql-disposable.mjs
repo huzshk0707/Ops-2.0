@@ -51,7 +51,7 @@ function sessionSetup(role, claims) {
 }
 
 function runSql(sql, { role = null, claims = null } = {}) {
-  const fullSql = `begin;\n${sessionSetup(role, claims)}\n${sql}\ncommit;`;
+  const fullSql = `begin;\n${sessionSetup(role, claims)}\n${sql};\ncommit;`;
   const out = execFileSync(
     'psql',
     [...psqlArgs, '-t', '-A', '-c', fullSql],
@@ -891,6 +891,44 @@ function main() {
 
   // 9. Post-write rollback safety & non-destructive emergency revocation
   // Pre-write rollback MUST REFUSE now that receipts & events exist!
+  // Phase 3 runs after all Phase 1C behavior checks, before its emergency revocation.
+  const candidate = name => runPsqlFile('../phase3-candidate/' + name + '.sql');
+  const viewer = {role:'authenticated', claims: VIEWER1};
+  const directory = () => JSON.parse(runSql('select public.ops_directory_snapshot()',viewer));
+  candidate('20261213090000_directory');
+  const save = (id='null', version='null',name='Example Resident') =>
+    `public.save_property(${id},${version},'{"street_address":" 101 Example Way ","unit":"","state":"ky","city":"Demo","postal_code":"40001","tenant":"${name}"}')`;
+  expectSqlError(`perform ${save()};`, '42501', viewer);
+  expectSqlError('perform public.ops_directory_snapshot();', '42501', {role:'authenticated',claims:INACTIVE});
+  expectSqlError('perform public.ops_directory_snapshot();', '42501', {role:'anon'});
+  expectSqlError('perform 1 from ops_directory.people;', '42501', editorSession);
+  const saved = JSON.parse(runSql('select '+save(),editorSession)).property;
+  const edit = save(`'${saved.id}'`,`'${saved.updated_at}'`,'');
+  runSql('select '+edit,editorSession);
+  expectSqlError('perform '+edit+';', '40001',editorSession);
+  expectSqlError('perform '+save()+';', '23505',editorSession);
+  const after = directory();
+  const found = after.properties.find(p=>p.id===saved.id);
+  assert.notEqual(found.updated_at,saved.updated_at);
+  assert.equal(found.street_address,'101 Example Way');
+  assert.equal(found.state,'KY');
+  assert.equal(after.addressees.find(a=>a.property_id===saved.id).notice_addressee_text,'Example Resident');
+  assert.equal(runSql(`select count(*) from public.ops_events where entity_id='${saved.id}' and actor_id='${EDITOR.sub}'`),'2');
+  runSql(`insert into ops_directory.unit_aliases(unit_id,alias) select id,'Test alias' from public.units limit 1;
+    with t as (insert into ops_directory.tenancies(unit_id,status) select id,'Current' from public.units limit 1 returning *),
+    l as (insert into ops_directory.leases(unit_id,tenancy_id) select unit_id,id from t),
+    p as (insert into ops_directory.people(display_name) values('Test Resident') returning id)
+    insert into ops_directory.tenancy_people(tenancy_id,person_id) select t.id,p.id from t,p`);
+  const linked = directory();
+  assert.equal(linked.unitAliases[0].alias,'Test alias');
+  assert.equal(linked.parties[0].tenancy_id,linked.leases[0].tenancy_id);
+  assert.equal(linked.parties[0].person_id,linked.people[0].id);
+  candidate('rollback_directory');
+  expectSqlError('perform '+save()+';', '42501',editorSession);
+  expectSqlError('perform public.ops_directory_snapshot();', '42501',viewer);
+  assert.equal(runSql('select count(*) from ops_directory.people'),'1');
+  console.log('[3A] Native directory, property CAS, journal, role denials, links and revocation passed.');
+
   runPsqlFile('02_rollback_pre_writes_restore_stub.sql', { expectFailureCode: '55000' });
 
   assert.throws(() => runPsqlFile(rollbackFile, { expectFailureCode: '42501' }), /Wrong SQLSTATE/);

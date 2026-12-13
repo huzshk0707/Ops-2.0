@@ -1,3 +1,4 @@
+import {Portfolio} from '../tools/Portfolio';
 import { NoticeStudio, type NoticeSource } from '../notices/NoticeStudio';
 import { useEffect, useState } from 'react';
 import {
@@ -20,6 +21,7 @@ import { SopRail } from './SopRail';
 interface LinkedModuleShellProps {
   moduleId: LinkedToolModule;
   source: NoticeSource;
+  onNotice:(id:string)=>void;
   boundTask: OpsTask | null;
   onReturnToFocus: () => void;
   onRecordModuleProgress: (note: string) => void;
@@ -101,7 +103,7 @@ const MODULE_META: Record<
 
 export function LinkedModuleShell({
   moduleId,
-  source,
+  onNotice,source,
   boundTask,
   onReturnToFocus,
   onRecordModuleProgress,
@@ -162,9 +164,9 @@ export function LinkedModuleShell({
         </button>
       </div>
 
-      {!meta ? (
+      {!meta||moduleId==='portfolio' ? (
         <>
-          <NoticeStudio key={source.storageKey} source={source} boundTask={boundTask} />
+           {moduleId==='portfolio'?<Portfolio key={source.storageKey} source={source} open={onNotice} focus={boundTask?.unitId}/>:<NoticeStudio key={source.storageKey} source={source} boundTask={boundTask} />}
           <details className="text-sm text-slate-300">
             <summary className="mb-3 cursor-pointer">Oaktown Brain SOP · {sop.title}</summary>
             <SopRail sop={sop} />

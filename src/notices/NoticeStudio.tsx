@@ -1,3 +1,5 @@
+import { memoryDraft, remember } from './drafts';
+import type { RawSupabaseRenewalRow } from '../services/supabaseMappers';
 import { useMemo, useRef, useState } from 'react';
 import { Files, FolderOpen, Download, Plus, Upload } from 'lucide-react';
 import type { OpsTask } from '../types/ops';
@@ -20,6 +22,9 @@ import './studio.css';
 
 export interface NoticeSource {
   storageKey: string;
+  update?: (d: Directory) => void;
+  cases?: RawSupabaseRenewalRow[];
+  selectedUnit?: string;
   demo?: boolean;
   partial?: boolean;
   directory?: Directory | null;
@@ -29,7 +34,8 @@ const steps = ['Select units', 'Edit details', 'Review & export'];
 const warning = 'Local saving unavailable. Export JSON before leaving.';
 function read(key: string) {
   try {
-    const stored = key && localStorage.getItem(key);
+    const legacy = key && localStorage.getItem(key);
+    const stored = key === 'ops.notices.demo' ? legacy : (memoryDraft(key) ?? legacy);
     return { batch: stored ? decodeBatch(stored, true) : emptyBatch(), stored, warning: '' };
   } catch {
     return { batch: emptyBatch(), stored: null, warning: 'Cannot open saved drafts. ' + warning };
@@ -38,11 +44,18 @@ function read(key: string) {
 
 export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boundTask: OpsTask | null }) {
   const { storageKey, demo, partial } = source;
-  const directory = demo ? fictionalDirectory : source.directory;
+  const directory = source.directory ?? (demo ? fictionalDirectory : null);
   const items = useMemo(() => (directory && !partial ? directoryItems(directory) : []), [directory, partial]);
   const [initial] = useState(() => read(storageKey));
   const [batch, setBatch] = useState(initial.batch);
-  const [step, setStep] = useState(initial.batch.selected ? 1 : 0);
+  const [step, setStep] = useState(initial.batch.selected && !source.selectedUnit ? 1 : 0);
+  const [legacy, setLegacy] = useState(() => {
+    try {
+      return !demo && storageKey && localStorage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [unsaved, setUnsaved] = useState(initial.warning);
@@ -70,13 +83,23 @@ export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boun
     setError('');
     setFeedback('');
     try {
+      if (!demo) {
+        remember(storageKey, next.notices.length || next.properties.length ? JSON.stringify(next) : null);
+        setUnsaved('');
+        return;
+      }
       if (localStorage.getItem(storageKey) !== stored.current) {
         setUnsaved('Saved drafts changed in another tab. Export JSON before leaving.');
         return;
       }
       const value = JSON.stringify(next);
-      localStorage.setItem(storageKey, value);
-      stored.current = value;
+      if (next.notices.length || next.properties.length) {
+        localStorage.setItem(storageKey, value);
+        stored.current = value;
+      } else {
+        localStorage.removeItem(storageKey);
+        stored.current = null;
+      }
       setUnsaved('');
     } catch {
       setUnsaved(warning);
@@ -138,8 +161,10 @@ export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boun
           </summary>
           <div className="ns-stack">
             <small className="ns-wide">
-              Drafts and saved addresses stay in this browser profile. Keep exported files private. Clear the
-              batch before sharing the device.
+              {demo
+                ? 'Fictional drafts stay in this browser profile.'
+                : 'Memory only. Export before leaving this session.'}{' '}
+              Keep exported files private. Clear the batch before sharing the device.
             </small>
             <button onClick={() => file.current?.click()}>
               <Upload />
@@ -229,10 +254,42 @@ export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boun
           </div>
         )}
         <small role="status">
-          {feedback || (n && !unsaved ? 'Saved on this browser · ' : '')}
+          {feedback ||
+            (n && !unsaved
+              ? demo
+                ? 'Saved on this browser · '
+                : 'In memory only · export before logout or reload · '
+              : '')}
           {demo ? 'Fictional demo' : 'Staging snapshot'} · No sending
         </small>
       </div>
+      {legacy && (
+        <div className="ns-actions">
+          <p role="alert">Earlier unencrypted batch on this device. Back it up before removal.</p>
+          <button
+            onClick={() => download(new Blob([legacy], { type: 'application/json' }), 'Earlier-notices.json')}
+          >
+            Download earlier copy
+          </button>
+          <button
+            onClick={() => {
+              if (confirm('Remove only the earlier browser copy? Export first.')) {
+                try {
+                  if (localStorage.getItem(storageKey) !== legacy) throw Error();
+                  localStorage.removeItem(storageKey);
+                  setLegacy(null);
+                  if (batch.notices.length || batch.properties.length)
+                    remember(storageKey, JSON.stringify(batch));
+                } catch {
+                  setError('Cannot remove the earlier copy. Check browser storage.');
+                }
+              }
+            }}
+          >
+            Remove earlier copy
+          </button>
+        </div>
+      )}
       {unsaved && <p role="alert">{unsaved}</p>}
       {error && <p role="alert">{error}</p>}
       {step === 0 && (
@@ -240,6 +297,7 @@ export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boun
           {partial && <p role="alert">Partial snapshot. Refresh the workspace before selecting units.</p>}
           <UnitPicker
             items={items}
+            initialId={source.selectedUnit}
             linkedId={boundTask?.unitId ?? undefined}
             manual={() => add(newNotice())}
             add={(units) => {
@@ -301,7 +359,7 @@ export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boun
         <Review
           batch={batch}
           n={n}
-          directory={directory}
+          directory={partial ? { properties: [], units: [] } : directory}
           change={change}
           edit={(item) => {
             update({ ...batch, selected: item.id });

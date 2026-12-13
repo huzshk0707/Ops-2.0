@@ -62,6 +62,7 @@ export interface StagingReadOnlySnapshot {
   properties: PropertyRecord[];
   units: UnitRecord[];
   renewals: RenewalWatchItem[];
+  cases?: RawSupabaseRenewalRow[];
   activities: WorkActivityEvent[];
   auditEvents: AuditEventRecord[];
   sodApproval: SodApprovalProof | null;
@@ -1440,6 +1441,7 @@ export class OaktownStagingReadOnlyClient {
       properties,
       units,
       renewals,
+      cases:renewalsRes.rows,
       activities,
       auditEvents,
       sodApproval,

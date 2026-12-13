@@ -5,6 +5,7 @@ import { search, type Item } from './directory';
 
 interface Props {
   items: Item[];
+  initialId?: string;
   linkedId?: string;
   add: (items: Item[]) => void;
   manual: () => void;
@@ -14,9 +15,11 @@ interface Match {
   matches: Item[];
   selectedId: string;
 }
-export function UnitPicker({ items, linkedId, add, manual }: Props) {
+export function UnitPicker({ items, initialId, linkedId, add, manual }: Props) {
   const [query, setQuery] = useState('');
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<string[]>(
+    initialId && items.some((i) => i.unit.id === initialId) ? [initialId] : [],
+  );
   const [paste, setPaste] = useState(false);
   const [input, setInput] = useState('');
   const [rows, setRows] = useState<Match[]>([]);

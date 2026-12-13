@@ -8,6 +8,8 @@ import { FocusStage } from './components/FocusStage';
 import { FullListView } from './components/FullListView';
 import { IntakeReviewModal, type IntakeCaptureSubmission } from './components/IntakeReviewModal';
 import { LeftRail } from './components/LeftRail';
+import {purgeDraft,warnBeforeReload} from './notices/drafts';
+import {demoDirectory} from './tools/portfolio';
 import { LinkedModuleShell } from './components/LinkedModuleShell';
 import { ParkItModal } from './components/ParkItModal';
 import { RoadmapView } from './components/RoadmapView';
@@ -142,6 +144,9 @@ export default function App() {
   } | null>(null);
 
   const stagingConfig = useMemo(() => stagingSupabaseClient.getConfig(), []);
+  const [directory,updateDirectory]=useState(demoDirectory);
+  const [noticeUnit,selectNoticeUnit]=useState<string>();
+  useEffect(()=>{window.addEventListener('beforeunload',warnBeforeReload);return ()=>window.removeEventListener('beforeunload',warnBeforeReload)},[]);
   const [operatingMode, setOperatingMode] = useState<OperatingMode>('synthetic_demo');
   const [stagingSnapshot, setStagingSnapshot] = useState<StagingReadOnlySnapshot | null>(null);
   const [backendState, setBackendState] = useState<BackendConnectionState>(() => ({
@@ -213,6 +218,7 @@ export default function App() {
   const isStagingWriteTest = operatingMode === 'staging_write_test';
   const isStagingReadOnly = operatingMode === 'staging_readonly';
   const isStagingMode = isStagingReadOnly || isStagingWriteTest;
+  useEffect(()=>{selectNoticeUnit(undefined);return ()=>{purgeDraft()}},[operatingMode,backendState.session?.userId]);
   const isStagingConnected =
     isStagingMode &&
     ((isStagingReadOnly && backendState.status === 'connected_readonly') ||
@@ -429,6 +435,7 @@ export default function App() {
       return;
     }
 
+    if(requested!==operatingMode&&!purgeDraft(true))return;
     // Switching modes ALWAYS invalidates in-flight requests and resets write-transport caches.
     stagingSupabaseClient.invalidateInFlight();
     stagingWriteTransport.resetSessionCache();
@@ -621,6 +628,7 @@ export default function App() {
   };
 
   const handleSignOutStaging = async () => {
+    if(!purgeDraft(true))return;
     stagingWriteTransport.resetSessionCache();
     setPendingServerSodReview(null);
     await stagingSupabaseClient.signOutStaff();
@@ -681,6 +689,7 @@ export default function App() {
   };
 
   const handleSelectModule = (mod: OpsModuleId) => {
+    selectNoticeUnit(undefined);
     setMobileNavOpen(false);
     if (mod !== 'command-deck' && mod !== 'roadmap' && activeTask) {
       setFocusReturnContext(
@@ -2120,11 +2129,13 @@ export default function App() {
           ) : state.activeModule !== 'command-deck' ? (
             <LinkedModuleShell
               moduleId={state.activeModule as LinkedToolModule}
+              onNotice={id=>{handleSelectModule('notices');selectNoticeUnit(id)}}
               source={isStagingMode ? {
+                selectedUnit:noticeUnit,cases:stagingSnapshot?.cases,
                 storageKey: backendState.session?.userId ? 'ops.notices.staging.' + backendState.session.userId : '',
                 directory: stagingSnapshot,
                 partial: snapshotIsPartial,
-              } : { storageKey: 'ops.notices.demo', demo: true }}
+              } : { storageKey: 'ops.notices.demo', demo: true,directory,update:updateDirectory,selectedUnit:noticeUnit }}
               boundTask={activeTask}
               onReturnToFocus={handleReturnToFocusFromTool}
               onRecordModuleProgress={(note) => {

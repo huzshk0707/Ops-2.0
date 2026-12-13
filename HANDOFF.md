@@ -1,3 +1,5 @@
+**Phase 3 claimed by Codex** · phase3/portfolio-leases-tools · base and latest verified 813ea5f755c272dd9c8e1b76e817ffec5f552316. Next step 3A, then 3B and 3C per PR #2.
+
 # Oaktown Ops · Phase 2 handoff
 
 **2026-12-13 · Codex · claim released for review.** [Draft PR #4](https://github.com/huzshk0707/Ops-2.0/pull/4) on `phase2/notices-firm-book` is stacked on [PR #3](https://github.com/huzshk0707/Ops-2.0/pull/3) at `7e0bac09f73fe32b04392820f5533d9a4054a938`. Verified implementation commit `55b7abf8eff83ab2f0333a7969ce5c968ed3d440`. The PR description records CI on the final documentation head.

@@ -8,10 +8,12 @@ on:
       - 'phase1b/**'
       - 'phase1c/**'
       - 'phase2/**'
+      - 'phase3/**'
   pull_request:
     branches:
       - main
       - phase1c/reviewed-execution-foundation
+      - phase2/notices-firm-book
   workflow_dispatch:
 
 permissions:
@@ -80,6 +82,7 @@ jobs:
           done
           BASE_URL="http://127.0.0.1:4173" node scripts/verify-browser.mjs
           BASE_URL="http://127.0.0.1:4173" node scripts/verify-notices.mjs
+          BASE_URL="http://127.0.0.1:4173" node scripts/verify-tools.mjs
 
       - name: Upload sanitized browser failure screenshot & trace (on failure only)
         if: failure()
