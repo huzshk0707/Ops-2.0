@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 1C-A.1 — Review corrections and executable database acceptance.** Read [the correction prompt](phase-1c-a1-review-corrections.md) and [Phase 1C](phase-1c.md) in full. Continue existing implementation PR #3; hosted browser checks failed and SQL candidate is incomplete. Phase 1C-B remains a separate stop gate. Do not execute remote migrations, change staff roles, enable staging writes, activate Brain sync or change production.
+**Phase 1C-A.2 — Complete hosted SQL acceptance.** Read [the current correction](phase-1c-a2-sql-acceptance.md), with [Phase 1C](phase-1c.md) and [A.1](phase-1c-a1-review-corrections.md) as reference. Continue implementation PR #3. Browser CI passed; disposable SQL failed and actual Staging lacks lease/tenancy tables. Phase 1C-B is not authorized. No remote migration, writes, role changes, deployment or production changes.
 
 ## Prompt history
 
@@ -12,7 +12,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | --- | --- | --- |
 | Phase 1B | [phase-1b.md](phase-1b.md) | Historical; completed read-only acceptance |
 | Phase 1C | [phase-1c.md](phase-1c.md) | Original specification; implementation PR #3 awaiting acceptance |
-| Phase 1C-A.1 | [phase-1c-a1-review-corrections.md](phase-1c-a1-review-corrections.md) | Current: corrections and local/CI SQL validation only |
+| Phase 1C-A.1 | [phase-1c-a1-review-corrections.md](phase-1c-a1-review-corrections.md) | Implemented; browser CI passed; SQL acceptance pending |
+| Phase 1C-A.2 | [phase-1c-a2-sql-acceptance.md](phase-1c-a2-sql-acceptance.md) | Current: fix SQL harness and staging schema compatibility |
 
 ## Builder workflow
 
