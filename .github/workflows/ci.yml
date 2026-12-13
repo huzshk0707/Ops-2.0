@@ -56,7 +56,7 @@ jobs:
         run: npm run build
 
       - name: Install Playwright Chromium for fictional-data UI regression
-        run: npx --yes playwright install --with-deps chromium
+        run: npx --no-install playwright install --with-deps chromium
 
       - name: Run browser regression checks against built preview (fictional data only)
         run: |
@@ -69,4 +69,4 @@ jobs:
             fi
             sleep 1
           done
-          BASE_URL="http://127.0.0.1:4173" npx --yes -p playwright node scripts/verify-browser.mjs
+          BASE_URL="http://127.0.0.1:4173" node scripts/verify-browser.mjs
