@@ -4,20 +4,23 @@ import { KNOWLEDGE_SYNC_STATUS } from '../services/knowledgeCache';
 import { MANAGED_KNOWLEDGE_AVAILABLE, readApprovedSop, type KnowledgeResult } from '../services/brainRead';
 import { stagingSupabaseClient } from '../services/supabaseClient';
 import type { KnowledgeSopRecord } from '../types/ops';
+import { checklistIdentity, visibleChecklist, type ChecklistState } from '../services/brainChecklist';
 
 interface SopRailProps {
   sop: KnowledgeSopRecord;
   compact?: boolean;
   managed?: boolean;
   moduleId?: string;
+  taskId?: string;
 }
 
-export function SopRail({ sop: preview, compact = false, managed = false, moduleId }: SopRailProps) {
+export function SopRail({ sop: preview, compact = false, managed = false, moduleId, taskId }: SopRailProps) {
   const module = moduleId ?? preview.module;
   const epoch = managed ? stagingSupabaseClient.getSessionEpoch() : -1;
   const [loaded,setLoaded]=useState<{key:string;result:KnowledgeResult}|null>(null);
   const [now,setNow]=useState(Date.now);
-  const key=epoch+':'+module;
+  const key=JSON.stringify([managed,epoch,module]);
+  const contextKey=JSON.stringify([key,taskId??null]);
   useEffect(()=>{
     if(!managed||!MANAGED_KNOWLEDGE_AVAILABLE)return;
     let active=true,sequence=0;
@@ -36,16 +39,32 @@ export function SopRail({ sop: preview, compact = false, managed = false, module
     Date.parse(loaded.result.record.expiresAt)>now&&stagingSupabaseClient.expiresAt()>Date.now()
     ?loaded.result.record:null;
   const sop=managed?approved:preview;
-  const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({});
-
-  useEffect(()=>setCheckedSteps({}),[key,sop?.sopId,sop?.version,sop?.approvedCommitSha]);
+  const [checklist, setChecklist] = useState<ChecklistState | null>(null);
+  const identity=sop?checklistIdentity(contextKey,sop):null;
+  const checkedSteps=visibleChecklist(checklist,identity);
+  // Hide checks immediately when context changes. A same-version refresh can
+  // retain them, but a denied/revoked/expired result requires a fresh review.
+  useEffect(()=>{
+    setChecklist(prev=>{
+      if(!prev)return null;
+      if(prev.context!==contextKey)return null;
+      if(loaded?.key===key&&loaded.result.status!=='approved'&&managed)return null;
+      if(loaded?.key===key&&loaded.result.status==='approved'&&managed&&!approved)return null;
+      if(identity!==null&&prev.identity!==identity)return null;
+      return prev;
+    });
+  },[contextKey,key,identity,loaded,managed,approved]);
   if(!sop)return <aside aria-label="Versioned Oaktown Brain SOP Rail" className="hud-panel rounded-xl p-5 text-xs text-slate-400 space-y-2">
     <h3 className="text-sm font-semibold text-slate-100">Oaktown Brain SOP</h3>
     <p>{!MANAGED_KNOWLEDGE_AVAILABLE?'Approved guidance is not connected. Brain sync is inactive.':loaded?.result.status==='stale'?'Approved guidance expired.':loaded?.result.status==='ambiguous'?'Multiple approved workflows require selection by a reviewer.':'Approved guidance is unavailable.'}</p>
     <p>Verify the workflow independently. No demo checklist is used for managed records.</p>
   </aside>;
   const toggleStep = (idx: number) => {
-    setCheckedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }));
+    if(identity===null)return;
+    setChecklist(prev=>{
+      const current=visibleChecklist(prev,identity);
+      return {context:contextKey,identity,steps:{...current,[idx]:!current[idx]}};
+    });
   };
 
   return (

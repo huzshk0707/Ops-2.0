@@ -9,3 +9,5 @@ ChatGPT resumed PR #6 at 675a6cd after Codex reached its limit. Authorized read-
 - Before activation: obtain private reviewed manifest and content classification sign-off, verify server-only credential and API schema exposure, exact candidate hash, real source availability, role/read gates, owner-only publication, durable review/version history, atomic revocation handling, expiry and real operator acceptance. No public source dump, real private cache population, remote migration, account change, OAuth change, deployment or sync in Phase 4.
 
 Recovery: disable managed knowledge build gate and use reviewed `revoke_knowledge.sql` only with explicit authorization. Retain private history. Scope this separately from tool receipts and Phase 1C.
+
+Checklist continuation: task/session/source/content-specific in-memory check state; same-version refresh preserves checks while missing, revoked, stale or changed guidance cannot reuse an earlier review. No managed activation.

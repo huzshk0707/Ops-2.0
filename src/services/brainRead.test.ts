@@ -28,3 +28,21 @@ test('knowledge RPC guard permits only exact authenticated scoped reads',()=>{
  for(const override of [{hasAccessToken:false},{body:{p_module:'secure-vault'}},{body:{p_module:'notices',write:true}},{method:'PATCH'},{path:params.path+'?select=*'}])
   assert.equal(guardStagingRequest({...params,...override}).allowed,false);
 });
+
+import { checklistIdentity, visibleChecklist } from './brainChecklist';
+test('SOP checks are scoped to exact task, session and approved content; a refresh preserves only the same checklist',()=>{
+ const result=validateBrainRead(envelope(),'notices',now);
+ assert.equal(result.status,'approved');
+ if(result.status!=='approved')throw new Error('Expected approved fixture');
+ const sop=result.record,context='staging:session1:notices:task1';
+ const identity=checklistIdentity(context,sop);
+ const state={context,identity,steps:{0:true}};
+ assert.deepEqual(visibleChecklist(state,checklistIdentity(context,{...sop,syncedAt:'2026-12-13T01:00:00Z'} as typeof sop)),{0:true});
+ assert.deepEqual(visibleChecklist(state,null),{});
+ for(const other of ['staging:session1:notices:task2','staging:session2:notices:task1','demo:session1:notices:task1']){
+   assert.deepEqual(visibleChecklist(state,checklistIdentity(other,sop)),{});
+ }
+ for(const altered of [{...sop,version:'2'},{...sop,steps:['Different instruction']},{...sop,sourceHash:'c'.repeat(64)},{...sop,approvedCommitSha:'d'.repeat(40)}]){
+   assert.deepEqual(visibleChecklist(state,checklistIdentity(context,altered)),{});
+ }
+});

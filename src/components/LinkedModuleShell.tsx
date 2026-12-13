@@ -125,7 +125,7 @@ export function LinkedModuleShell({
           )}
           <details className="text-sm text-slate-300">
             <summary className="mb-3 cursor-pointer">Oaktown Brain SOP · {source.demo?sop.title:'Approved guidance'}</summary>
-            <SopRail sop={sop} managed={!source.demo} moduleId={moduleId} />
+            <SopRail sop={sop} managed={!source.demo} moduleId={moduleId} taskId={boundTask?.id} />
           </details>
         </>
       ) : (
@@ -270,7 +270,7 @@ export function LinkedModuleShell({
           </div>
 
           {/* Pinned Versioned Oaktown Brain SOP Rail */}
-          <SopRail sop={sop} managed={!source.demo} moduleId={moduleId} />
+          <SopRail sop={sop} managed={!source.demo} moduleId={moduleId} taskId={boundTask?.id} />
         </div>
       )}
     </section>

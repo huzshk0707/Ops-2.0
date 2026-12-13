@@ -802,7 +802,7 @@ export function FocusStage({
         </div>
 
         {/* Right Column: Pinned Versioned Oaktown Brain SOP Rail */}
-        <SopRail sop={sop} managed={knowledgeManaged} moduleId={activeTask?.workflowModule ?? 'unavailable'} />
+        <SopRail sop={sop} managed={knowledgeManaged} moduleId={activeTask?.workflowModule ?? 'unavailable'} taskId={activeTask?.id} />
       </div>
     </section>
   );
