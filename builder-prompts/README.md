@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 4 — Supabase, ChatGPT and Oaktown Brain integration readiness.** [Read the current assignment](phase-4-integrations.md). Phase 3 development acceptance passed at PR #5 head ff96c58. Continue from #5 in a separate stacked draft. Prepare complete backend/client contracts, scoped MCP/manual intake and private Brain adapter; keep managed installation and activation pending separate approval. Local/CI only; no additional remote changes, deployment or intermediate operator testing.
+**Phase 5 — Consolidated integration, acceptance and release preparation.** [Read the current assignment](phase-5-consolidated-acceptance.md). Phase 4 development accepted at PR #6 head 9b5d86b (184 tests, both CI runs green). Continue from #6 in a separate stacked draft. Complete acceptance candidate, exact staging installation packet and one operator workday checklist. ChatGPT handles separately approved managed actions. No remote changes, activation, production access, deployments or merges under this preparation assignment.
 
 ## Prompt history
 
@@ -19,7 +19,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 1C-B installation | [phase-1c-b-installation-checkpoint.md](phase-1c-b-installation-checkpoint.md) | Installed; catalog confirmed; real write tests deferred |
 | Phase 2 | [phase-2-notices-firm-book.md](phase-2-notices-firm-book.md) | Development accepted; managed data and printing deferred |
 | Phase 3 | [phase-3-portfolio-leases-tools.md](phase-3-portfolio-leases-tools.md) | Development accepted; managed integration deferred |
-| Phase 4 | [phase-4-integrations.md](phase-4-integrations.md) | Current: backend transport, scoped ChatGPT and Brain integration readiness |
+| Phase 4 | [phase-4-integrations.md](phase-4-integrations.md) | Development accepted; managed activation deferred |
+| Phase 5 | [phase-5-consolidated-acceptance.md](phase-5-consolidated-acceptance.md) | Current: consolidated acceptance candidate, installation packet and rollout preparation |
 
 ## Builder workflow
 
