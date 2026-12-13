@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 5 — Consolidated integration, acceptance and release preparation.** [Read the current assignment](phase-5-consolidated-acceptance.md). Phase 4 development accepted at PR #6 head 9b5d86b (184 tests, both CI runs green). Continue from #6 in a separate stacked draft. Complete acceptance candidate, exact staging installation packet and one operator workday checklist. ChatGPT handles separately approved managed actions. No remote changes, activation, production access, deployments or merges under this preparation assignment.
+**Phase 5 — Managed staging backend installed; consolidated acceptance pending.** [Read installation checkpoint](phase-5-staging-installation.md). Phase 5 preparation accepted at PR #7 head fd00a40; 186 tests passed. Six required SQL units installed atomically in staging migration 20261213125211; existing records preserved. No replay. Next: private Viewer preview, separate Editor/fictional fixture approval, one operational acceptance shift. No production access, merges, deployment or other integration activation.
 
 ## Prompt history
 
@@ -20,7 +20,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 2 | [phase-2-notices-firm-book.md](phase-2-notices-firm-book.md) | Development accepted; managed data and printing deferred |
 | Phase 3 | [phase-3-portfolio-leases-tools.md](phase-3-portfolio-leases-tools.md) | Development accepted; managed integration deferred |
 | Phase 4 | [phase-4-integrations.md](phase-4-integrations.md) | Development accepted; managed activation deferred |
-| Phase 5 | [phase-5-consolidated-acceptance.md](phase-5-consolidated-acceptance.md) | Current: consolidated acceptance candidate, installation packet and rollout preparation |
+| Phase 5 | [phase-5-consolidated-acceptance.md](phase-5-consolidated-acceptance.md) | Development accepted; managed installation complete |
+| Phase 5 installation | [phase-5-staging-installation.md](phase-5-staging-installation.md) | Current: installed and catalog verified; native operational acceptance pending |
 
 ## Builder workflow
 
