@@ -97,8 +97,39 @@ export function hasRecordedDependency(task: OpsTask): boolean {
   );
 }
 
+const TERMINAL_RAW_STATUSES = new Set([
+  'completed',
+  'done',
+  'closed',
+  'cancelled',
+  'canceled',
+  'declined',
+]);
+
 export function isTaskActive(task: OpsTask): boolean {
-  return !task.archived && task.status !== 'completed' && task.status !== 'deferred';
+  if (task.archived) return false;
+  if (task.status === 'completed' || task.status === 'deferred') return false;
+  const raw = (task.rawStatus ?? '').trim().toLowerCase();
+  if (raw && TERMINAL_RAW_STATUSES.has(raw)) return false;
+  return true;
+}
+
+/**
+ * Matches V1 `today-model.js` `scheduled(task)` and `morning_priority_snapshot.sql`:
+ * Picks the earliest valid Eastern date across `dueDate` and `followUpDate`.
+ * Undated tasks return `null` and are NEVER treated as late.
+ */
+export function getEarliestScheduleDate(task: Pick<OpsTask, 'dueDate' | 'followUpDate'>): string | null {
+  const candidates: string[] = [];
+  if (task.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)) {
+    candidates.push(task.dueDate);
+  }
+  if (task.followUpDate && /^\d{4}-\d{2}-\d{2}$/.test(task.followUpDate)) {
+    candidates.push(task.followUpDate);
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort();
+  return candidates[0];
 }
 
 export type FocusLane =
@@ -112,13 +143,14 @@ export type FocusLane =
 
 export function classifyFocusLane(task: OpsTask, easternDay: string): FocusLane {
   if (hasRecordedDependency(task)) return 'waiting';
-  if (task.dueDate && task.dueDate < easternDay) return 'overdue';
-  if (task.dueDate && task.dueDate === easternDay) return 'today';
+  const scheduleDate = getEarliestScheduleDate(task);
+  if (scheduleDate && scheduleDate < easternDay) return 'overdue';
+  if (scheduleDate && scheduleDate === easternDay) return 'today';
   if (task.priorityLevel === 1) return 'urgent';
-  if (task.priorityLevel === 2 && task.nextAction.trim().length > 0 && !task.dueDate) {
+  if (task.priorityLevel === 2 && task.nextAction.trim().length > 0 && !scheduleDate) {
     return 'high_actionable';
   }
-  if (task.dueDate && task.dueDate > easternDay) return 'upcoming';
+  if (scheduleDate && scheduleDate > easternDay) return 'upcoming';
   return 'undated';
 }
 
@@ -133,8 +165,8 @@ const LANE_RANK: Record<FocusLane, number> = {
 };
 
 /**
- * Preserves Oaktown-ops Focus Board ordering + oldest valid updatedAt tie-breaker
- * for equally ranked undated tasks.
+ * Preserves Oaktown-ops Focus Board ordering + earliest schedule tie-breaker +
+ * oldest valid updatedAt tie-breaker for equally ranked undated tasks.
  */
 export function sortFocusQueue(tasks: OpsTask[], easternDay: string): OpsTask[] {
   return [...tasks]
@@ -142,10 +174,12 @@ export function sortFocusQueue(tasks: OpsTask[], easternDay: string): OpsTask[] 
     .sort((a, b) => {
       const laneDiff = LANE_RANK[classifyFocusLane(a, easternDay)] - LANE_RANK[classifyFocusLane(b, easternDay)];
       if (laneDiff !== 0) return laneDiff;
-      if (a.priorityLevel !== b.priorityLevel) return a.priorityLevel - b.priorityLevel;
-      if (a.dueDate && b.dueDate && a.dueDate !== b.dueDate) {
-        return a.dueDate.localeCompare(b.dueDate);
+      const aSched = getEarliestScheduleDate(a);
+      const bSched = getEarliestScheduleDate(b);
+      if (aSched && bSched && aSched !== bSched) {
+        return aSched.localeCompare(bSched);
       }
+      if (a.priorityLevel !== b.priorityLevel) return a.priorityLevel - b.priorityLevel;
       const aTime = Date.parse(a.updatedAt);
       const bTime = Date.parse(b.updatedAt);
       if (Number.isFinite(aTime) && Number.isFinite(bTime) && aTime !== bTime) {

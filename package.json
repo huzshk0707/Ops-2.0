@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/domain/opsEngine.test.ts src/domain/v1Parity.test.ts src/domain/v1Contracts.test.ts src/services/supabaseMappers.test.ts"
+    "test": "tsx --test src/domain/opsEngine.test.ts src/domain/v1Parity.test.ts src/domain/v1Contracts.test.ts src/services/supabaseMappers.test.ts src/services/supabaseClient.test.ts",
+    "verify:guards": "node -e \"const fs=require('fs');const p=fs.readFileSync('src/domain/v1Parity.ts','utf8');if(!p.includes('export const LIVE_OPERATIONS_ENABLED = false;'))process.exit(1);const c=fs.readFileSync('src/services/supabaseClient.ts','utf8');if(!c.includes(\\\"ALLOWED_STAGING_PROJECT_REF = 'plfzlbuoqqxfckslfrev'\\\"))process.exit(1);console.log('Guards verified: Live disabled + Staging pinned to plfzlbuoqqxfckslfrev');\""
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -28,7 +29,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",

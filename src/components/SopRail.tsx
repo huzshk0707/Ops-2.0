@@ -36,13 +36,14 @@ export function SopRail({ sop, compact = false }: SopRailProps) {
       <div className="rounded-lg border border-slate-800 bg-[#080E18] p-3 text-[11px] space-y-1">
         <div className="flex items-center gap-1.5 font-medium text-amber-300">
           <GitCommitHorizontal className="h-3.5 w-3.5 shrink-0" />
-          <span>Production sync inactive (Phase 1 preview)</span>
+          <span>Synthetic preview placeholder · Brain sync inactive</span>
         </div>
         <p className="font-mono-tabular text-slate-400 break-all">
-          {KNOWLEDGE_SYNC_STATUS.sourceRepo}/{sop.repoPath}
+          Unverified placeholder path: {sop.repoPath}
         </p>
         <p className="text-slate-500">
-          Target: private GitHub read-only server sync → Supabase <code className="text-slate-300">{KNOWLEDGE_SYNC_STATUS.cacheTable}</code> (pending authorized Oaktownbrain audit)
+          Not authoritative Oaktown Brain content. Server-side read-only sync into Supabase{' '}
+          <code className="text-slate-300">{KNOWLEDGE_SYNC_STATUS.cacheTable}</code> activates only in Phase 4 after explicit approval.
         </p>
       </div>
 

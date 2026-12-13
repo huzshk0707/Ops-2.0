@@ -81,11 +81,15 @@ export default function App() {
     mode: 'synthetic_demo',
     status: 'demo',
     endpointHost: stagingConfig.endpointHost,
+    hostVerified: stagingConfig.hostVerified,
     session: null,
     errorCode: null,
     errorMessage: null,
     lastSyncedAt: null,
     recordCounts: { tasks: 0, properties: 0, units: 0, renewals: 0, events: 0, sodApprovals: 0 },
+    collections: null,
+    sodHeadStatus: 'unverified',
+    sodReadNote: null,
   }));
 
   // Live 1-second clock + timer tick
@@ -228,7 +232,7 @@ export default function App() {
   const guardStagingWrite = (actionLabel: string): boolean => {
     if (!isStagingMode) return false;
     setReadOnlyNotice(
-      `Read-only protection: "${actionLabel}" is disabled while viewing Staging Supabase in Phase 1.5 (zero database writes).`,
+      `Read-only protection: "${actionLabel}" is disabled while viewing Staging Supabase in Phase 1B (zero database writes).`,
     );
     return true;
   };
@@ -240,44 +244,56 @@ export default function App() {
       setBackendState((prev) => ({
         ...prev,
         errorCode: 'live_disabled',
-        errorMessage: check.reason ?? 'Live Operations is disabled in Phase 1.5.',
+        errorMessage: check.reason ?? 'Live Operations is disabled in Phase 1B.',
       }));
       return;
     }
 
     setOperatingMode(requested);
     if (requested === 'synthetic_demo') {
+      // Invalidate any in-flight staging requests so late responses can never overwrite demo state
+      stagingSupabaseClient.invalidateInFlight();
+      setStagingSnapshot(null);
       setBackendState((prev) => ({
         ...prev,
         mode: 'synthetic_demo',
         status: 'demo',
+        hostVerified: stagingConfig.hostVerified,
         errorCode: null,
         errorMessage: null,
+        collections: null,
+        sodHeadStatus: 'unverified',
+        sodReadNote: null,
       }));
       return;
     }
 
-    // Staging / Test Backend (Read-Only): never display demo tasks; require config + staff auth
+    // Staging / Test Backend (Read-Only): never display demo tasks; require config + pinned host + staff auth
     const existingSession = stagingSupabaseClient.getSession();
     if (!stagingConfig.configured) {
       setStagingSnapshot(null);
       setBackendState({
         mode: 'staging_readonly',
         status: 'unconfigured',
-        endpointHost: null,
+        endpointHost: stagingConfig.endpointHost,
+        hostVerified: false,
         session: null,
-        errorCode: stagingConfig.validationError ? 'invalid_url' : 'unconfigured',
+        errorCode: stagingConfig.validationErrorCode ?? 'unconfigured',
         errorMessage:
           stagingConfig.validationError ??
           'Staging Supabase variables (VITE_SUPABASE_STAGING_URL and VITE_SUPABASE_STAGING_ANON_KEY) are not configured. No fictional fallback data is loaded.',
         lastSyncedAt: null,
         recordCounts: { tasks: 0, properties: 0, units: 0, renewals: 0, events: 0, sodApprovals: 0 },
+        collections: null,
+        sodHeadStatus: 'unverified',
+        sodReadNote: null,
       });
     } else if (existingSession && stagingSnapshot) {
       setBackendState((prev) => ({
         ...prev,
         mode: 'staging_readonly',
         status: 'connected_readonly',
+        hostVerified: stagingConfig.hostVerified,
         session: existingSession,
         errorCode: null,
         errorMessage: null,
@@ -288,11 +304,15 @@ export default function App() {
         mode: 'staging_readonly',
         status: 'unauthenticated',
         endpointHost: stagingConfig.endpointHost,
+        hostVerified: stagingConfig.hostVerified,
         session: existingSession,
         errorCode: null,
         errorMessage: null,
         lastSyncedAt: null,
         recordCounts: { tasks: 0, properties: 0, units: 0, renewals: 0, events: 0, sodApprovals: 0 },
+        collections: null,
+        sodHeadStatus: 'unverified',
+        sodReadNote: null,
       });
     }
   };
@@ -302,6 +322,7 @@ export default function App() {
       ...prev,
       mode: 'staging_readonly',
       status: 'connecting',
+      hostVerified: stagingConfig.hostVerified,
       errorCode: null,
       errorMessage: null,
     }));
@@ -312,6 +333,7 @@ export default function App() {
         mode: 'staging_readonly',
         status: 'connected_readonly',
         endpointHost: stagingConfig.endpointHost,
+        hostVerified: stagingConfig.hostVerified,
         session: stagingSupabaseClient.getSession(),
         errorCode: null,
         errorMessage: null,
@@ -324,18 +346,29 @@ export default function App() {
           events: snap.auditEvents.length,
           sodApprovals: snap.sodApproval ? 1 : 0,
         },
+        collections: snap.diagnostics,
+        sodHeadStatus: snap.sodHeadStatus,
+        sodReadNote: snap.sodReadNote,
       });
     } catch (err) {
+      if (err instanceof StagingBackendError && err.code === 'session_superseded') {
+        // Stale in-flight response discarded cleanly after logout or mode switch
+        return;
+      }
       setStagingSnapshot(null);
       const isTyped = err instanceof StagingBackendError;
       setBackendState((prev) => ({
         ...prev,
         mode: 'staging_readonly',
         status: 'error',
+        hostVerified: stagingConfig.hostVerified,
         session: stagingSupabaseClient.getSession(),
         errorCode: isTyped ? err.code : 'network_error',
         errorMessage: err instanceof Error ? err.message : 'Failed to load Staging read-only snapshot.',
         recordCounts: { tasks: 0, properties: 0, units: 0, renewals: 0, events: 0, sodApprovals: 0 },
+        collections: null,
+        sodHeadStatus: 'unverified',
+        sodReadNote: null,
       }));
     }
   };
@@ -346,6 +379,7 @@ export default function App() {
       ...prev,
       mode: 'staging_readonly',
       status: 'connecting',
+      hostVerified: stagingConfig.hostVerified,
       errorCode: null,
       errorMessage: null,
     }));
@@ -353,17 +387,24 @@ export default function App() {
       await stagingSupabaseClient.signInStaff(email, password);
       await loadStagingSnapshot();
     } catch (err) {
+      if (err instanceof StagingBackendError && err.code === 'session_superseded') {
+        return;
+      }
       setStagingSnapshot(null);
       const isTyped = err instanceof StagingBackendError;
       setBackendState({
         mode: 'staging_readonly',
         status: 'error',
         endpointHost: stagingConfig.endpointHost,
+        hostVerified: stagingConfig.hostVerified,
         session: null,
         errorCode: isTyped ? err.code : 'network_error',
         errorMessage: err instanceof Error ? err.message : 'Staging staff sign-in failed.',
         lastSyncedAt: null,
         recordCounts: { tasks: 0, properties: 0, units: 0, renewals: 0, events: 0, sodApprovals: 0 },
+        collections: null,
+        sodHeadStatus: 'unverified',
+        sodReadNote: null,
       });
     }
   };
@@ -375,11 +416,15 @@ export default function App() {
       mode: operatingMode,
       status: operatingMode === 'staging_readonly' ? 'unauthenticated' : 'demo',
       endpointHost: stagingConfig.endpointHost,
+      hostVerified: stagingConfig.hostVerified,
       session: null,
       errorCode: null,
       errorMessage: null,
       lastSyncedAt: null,
       recordCounts: { tasks: 0, properties: 0, units: 0, renewals: 0, events: 0, sodApprovals: 0 },
+      collections: null,
+      sodHeadStatus: 'unverified',
+      sodReadNote: null,
     });
   };
 
@@ -1057,20 +1102,26 @@ export default function App() {
         {/* Subtle Staging Read-Only Strip & Write-Guard Feedback */}
         {isStagingConnected && backendState.session && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 bg-emerald-500/8 px-6 py-2 text-xs text-emerald-200">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span>
-                <strong>Staging Read-Only</strong> · {backendState.session.email} ({backendState.session.staffRole}) ·{' '}
+                <strong>Staging Read-Only</strong> ({backendState.endpointHost}) · {backendState.session.email} ({backendState.session.staffRole}) ·{' '}
                 {backendState.recordCounts.tasks} tasks · {backendState.recordCounts.properties} properties ·{' '}
-                {backendState.recordCounts.units} units · {backendState.recordCounts.renewals} renewals
+                {backendState.recordCounts.units} units · {backendState.recordCounts.renewals} renewals · SOD: {backendState.sodHeadStatus}
               </span>
+              {backendState.collections &&
+                Object.values(backendState.collections).some((c) => c.truncated || c.status === 'permission_denied' || c.status === 'unavailable') && (
+                  <span className="font-mono-tabular text-[11px] text-amber-300">
+                    (Partial/degraded collection — inspect connection)
+                  </span>
+                )}
             </div>
             <button
               type="button"
               onClick={() => setBackendModalOpen(true)}
               className="font-medium text-emerald-300 hover:underline whitespace-nowrap"
             >
-              Manage connection
+              Inspect diagnostics
             </button>
           </div>
         )}

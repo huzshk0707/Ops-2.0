@@ -24,6 +24,41 @@ export type OperatingMode = 'synthetic_demo' | 'staging_readonly' | 'live_operat
 
 export type StaffRole = 'admin' | 'editor' | 'viewer';
 
+export type SopSourceStatus = 'synthetic_preview' | 'unverified_suggestion';
+
+export type CollectionDiagnosticStatus =
+  | 'complete'
+  | 'partial'
+  | 'empty'
+  | 'permission_denied'
+  | 'unavailable';
+
+export interface CollectionDiagnostic {
+  collection: 'ops_tasks' | 'properties' | 'units' | 'renewal_cases' | 'ops_events';
+  status: CollectionDiagnosticStatus;
+  totalReturned: number;
+  pagesFetched: number;
+  truncated: boolean;
+  legacyFallbackUsed?: boolean;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+}
+
+export type SodHeadStatus =
+  | 'approved'
+  | 'empty'
+  | 'permission_denied'
+  | 'unavailable'
+  | 'unverified';
+
+export interface StagingCollectionDiagnostics {
+  ops_tasks: CollectionDiagnostic;
+  properties: CollectionDiagnostic;
+  units: CollectionDiagnostic;
+  renewal_cases: CollectionDiagnostic;
+  ops_events: CollectionDiagnostic;
+}
+
 export interface BackendAuthSession {
   userId: string;
   email: string;
@@ -54,21 +89,28 @@ export interface BackendConnectionState {
   mode: OperatingMode;
   status: BackendConnectionStatus;
   endpointHost: string | null;
+  hostVerified: boolean;
   session: BackendAuthSession | null;
   errorCode:
     | null
     | 'unconfigured'
     | 'invalid_url'
+    | 'production_blocked'
+    | 'invalid_key'
     | 'invalid_credentials'
     | 'inactive_staff'
     | 'network_error'
     | 'rls_denied'
     | 'schema_error'
     | 'live_disabled'
-    | 'write_blocked_readonly';
+    | 'write_blocked_readonly'
+    | 'session_superseded';
   errorMessage: string | null;
   lastSyncedAt: string | null;
   recordCounts: BackendRecordCounts;
+  collections: StagingCollectionDiagnostics | null;
+  sodHeadStatus: SodHeadStatus;
+  sodReadNote: string | null;
 }
 
 export interface PropertyRecord {
@@ -116,7 +158,12 @@ export interface ExternalLinkRef {
 
 export interface OpsTask {
   id: string;
+  /** UI display code (persisted task_code when present, otherwise a non-authoritative short display fallback) */
   code: string;
+  /** Actual persisted DB task_code (e.g. M01/W02/A03), or null when the DB row has no task_code */
+  taskCode?: string | null;
+  /** True only when `code` came from an actual persisted DB task_code (never an invented fallback) */
+  hasPersistedTaskCode?: boolean;
   title: string;
   nextAction: string;
   priorityLevel: PriorityLevel;
@@ -135,17 +182,26 @@ export interface OpsTask {
   externalLinks: ExternalLinkRef[];
   sourceNote: string;
   sopId: string;
+  /** Explicitly distinguishes synthetic/unverified preview SOP suggestions from authoritative Brain records */
+  sopSourceStatus?: SopSourceStatus;
   archived?: boolean;
   // Preserved V1 backend relational IDs & audit metadata
+  parentTaskId?: string | null;
+  assignedUserId?: string | null;
   propertyId?: string | null;
   unitId?: string | null;
   leaseId?: string | null;
   renewalCaseId?: string | null;
   rawStatus?: string | null;
   rawPriority?: string | null;
+  rawWaitingOn?: string | null;
+  rawWorkflowKey?: string | null;
+  statusUnrecognized?: boolean;
+  priorityUnrecognized?: boolean;
   assignedLabel?: string | null;
   dueAt?: string | null;
   followUpDate?: string | null;
+  completedAt?: string | null;
   taskReceiptId?: string | null;
   auditEventCount?: number;
   dataSource?: 'synthetic_demo' | 'staging_supabase';
@@ -239,6 +295,8 @@ export interface SodApprovalProof {
   contentHash: string;
   approvedQueueIds: string[];
   intakeReviewedCount: number;
+  eventId?: string;
+  requestId?: string;
 }
 
 export interface UndoSnapshot {
@@ -262,6 +320,7 @@ export interface KnowledgeSopRecord {
   approvedCommitSha: string;
   approvedBy: string;
   approvedAt: string;
+  sourceStatus: SopSourceStatus;
   summary: string;
   steps: string[];
   exceptions: string[];
@@ -274,7 +333,7 @@ export interface KnowledgeSyncMetadata {
   cacheTable: 'ops_knowledge_cache';
   sourceRepo: 'huzshk0707/Oaktownbrain';
   productionSyncActive: false;
-  auditStatus: 'awaiting_direct_authorized_audit_before_phase_2';
+  auditStatus: 'inactive_pending_authorized_phase4_sync';
   lastSyncedLabel: string;
 }
 

@@ -40,11 +40,11 @@ const ROADMAP_PHASES = [
     gate: 'Oaktownbrain returned HTTP 404 (private repo) — honestly flagged as blocker; zero Brain content fabricated.',
   },
   {
-    phase: 'Phase 1 (Foundation Ready · Staging RO Next)',
-    title: 'Unified Command Deck & V1 Operational Contract Layer',
+    phase: 'Phase 1B (Corrections Complete · Live Staging Sign-In Pending)',
+    title: 'Unified Command Deck, V1 Parity Corrections & Read-Only Staging Guard',
     detail:
-      'Preserved 100% of V2 Command Deck UX (Boot, Scan, Focus, Debrief, Dual Clocks, Interruption Stack, Park It, Low-Stim, Full List, SOP Rail) and ported V1 core contracts (microsecond version checks, reviewed-write idempotency machine, intake validator, PR #92 archive/restore, PR #96 Morning Snapshot partition, plan review/receipt proof, non-completing Focus-to-tool return).',
-    gate: 'Zero production writes, Live Operations hard-locked, V1 unchanged; next step is authorized read-only Staging verification on plfzlbuoqqxfckslfrev.',
+      'Preserved 100% of V2 Command Deck UX (Boot, Scan, Focus, Debrief, Dual Clocks, Interruption Stack, Park It, Low-Stim, Full List, SOP Rail), reconciled all governance docs to permanent repo Ops-2.0, pinned Staging strictly to plfzlbuoqqxfckslfrev (blocking wjdzaexhhjsjtdgxivyw), fixed V1 mapper/restore/pagination/session-epoch parity bugs, and added CI + lockfile.',
+    gate: 'Zero production writes, Live Operations hard-locked, V1 unchanged; next step is user-operated authenticated read-only sign-in on Staging plfzlbuoqqxfckslfrev.',
   },
   {
     phase: 'Phase 2',
@@ -114,14 +114,15 @@ export function RoadmapView({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
-            OAKTOWN OPS · PHASE 0 CONSOLIDATION AUDIT &amp; PHASE 1 FOUNDATION
+            OAKTOWN OPS · PERMANENT REPO OPS-2.0 · PHASE 1B FOUNDATION CORRECTIONS
           </p>
           <h1 id="roadmap-heading" className="mt-1.5 font-display text-2xl font-semibold text-slate-100">
             Unified Parity Matrix, Backend Audit &amp; Terminology Review
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            V1 <code className="text-slate-200">{AUDITED_SOURCE_COMMITS.v1Repo}@{AUDITED_SOURCE_COMMITS.v1Sha.slice(0, 7)}</code> · V2{' '}
-            <code className="text-slate-200">{AUDITED_SOURCE_COMMITS.v2Repo}@{AUDITED_SOURCE_COMMITS.v2Sha.slice(0, 7)}</code> · Zero production changes
+            Active <code className="text-[#38BDF8]">{AUDITED_SOURCE_COMMITS.unifiedRepo}@{AUDITED_SOURCE_COMMITS.unifiedSha.slice(0, 7)}</code> · Ref V1{' '}
+            <code className="text-slate-200">{AUDITED_SOURCE_COMMITS.v1Repo}@{AUDITED_SOURCE_COMMITS.v1Sha.slice(0, 7)}</code> · Ref V2{' '}
+            <code className="text-slate-200">{AUDITED_SOURCE_COMMITS.v2Repo}@{AUDITED_SOURCE_COMMITS.v2Sha.slice(0, 7)}</code>
           </p>
         </div>
 
@@ -242,10 +243,10 @@ export function RoadmapView({
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
             <div className="space-y-1">
               <p className="font-semibold text-amber-300">
-                Access Blocker Reported Honestly: huzshk0707/Oaktownbrain (HTTP 404 — Private Repository)
+                Oaktown Brain Boundary: ChatGPT Read Access (7bda9f9e) · AI Studio Builder HTTP 404 · Sync INACTIVE
               </p>
               <p className="leading-relaxed text-amber-100/90">
-                Unauthenticated GitHub access to Oaktown Brain is unavailable from this environment. No Brain SOPs or workflow IDs were fabricated, and server-side ops_knowledge_cache synchronization remains strictly INACTIVE until authorized read-only audit &amp; approval.
+                The private repository huzshk0707/Oaktownbrain is readable via ChatGPT’s connected GitHub account (7bda9f9e) for governance planning, while this AI Studio builder environment receives HTTP 404. No Brain SOPs or workflow IDs were fabricated; all UI SOP cards are labeled as synthetic preview placeholders, and server-side ops_knowledge_cache synchronization remains strictly INACTIVE until Phase 4 approval.
               </p>
             </div>
           </div>

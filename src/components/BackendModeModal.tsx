@@ -71,13 +71,13 @@ export function BackendModeModal({
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
-              PHASE 1.5 · OPERATING MODE &amp; BACKEND PARITY
+              PHASE 1B · OPERATING MODE &amp; STAGING READ-ONLY VERIFICATION
             </p>
             <h2 className="mt-1 font-display text-lg font-semibold text-slate-100">
               Select Operating Environment
             </h2>
             <p className="mt-1 text-xs text-slate-400">
-              Explicit mode separation prevents accidental production writes and guarantees failed backend connections never silently fall back to fictional data.
+              Explicit mode separation pins Staging strictly to plfzlbuoqqxfckslfrev.supabase.co, hard-blocks Production, and guarantees failed connections never silently fall back to fictional data.
             </p>
           </div>
           <button
@@ -158,7 +158,7 @@ export function BackendModeModal({
             </div>
             <p className="text-sm font-semibold text-slate-300">Live Operations</p>
             <p className="text-[11px] leading-relaxed text-slate-500">
-              Locked in Phase 1.5. Requires verified Staging read/write parity and explicit operator approval.
+              Locked in Phase 1B. Production host (wjdzaexhhjsjtdgxivyw) is hard-blocked until Staging parity and operator sign-off are complete.
             </p>
           </button>
         </div>
@@ -173,13 +173,15 @@ export function BackendModeModal({
                 </p>
                 <p className="font-mono-tabular text-[11px] text-slate-400">
                   {stagingConfig.configured
-                    ? `Endpoint: ${stagingConfig.endpointHost} · Publishable anon key detected`
-                    : 'Not configured · Set VITE_SUPABASE_STAGING_URL and VITE_SUPABASE_STAGING_ANON_KEY'}
+                    ? `Host verified: ${stagingConfig.endpointHost} · Publishable anon key validated`
+                    : stagingConfig.validationErrorCode === 'production_blocked'
+                      ? 'BLOCKED: Production host rejected — only plfzlbuoqqxfckslfrev.supabase.co is permitted'
+                      : 'Not configured · Set VITE_SUPABASE_STAGING_URL and VITE_SUPABASE_STAGING_ANON_KEY'}
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700/90 bg-[#0D1524] px-2.5 py-1 text-[11px] font-medium text-slate-300">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#38BDF8]" />
-                Read-Only Guard Active
+                {stagingConfig.hostVerified ? 'Host Verified · Read-Only' : 'Read-Only Guard Active'}
               </span>
             </div>
 
@@ -204,11 +206,11 @@ export function BackendModeModal({
                   To test against your Staging Supabase project, define publishable environment variables in <code className="text-[#38BDF8]">.env.local</code> (never commit real credentials or <code className="text-amber-300">service_role</code> keys):
                 </p>
                 <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-[#05080F] p-3 font-mono-tabular text-[11px] text-slate-300">
-{`VITE_SUPABASE_STAGING_URL="https://<staging-ref>.supabase.co"
+{`VITE_SUPABASE_STAGING_URL="https://plfzlbuoqqxfckslfrev.supabase.co"
 VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"`}
                 </pre>
                 <p className="text-[11px] text-slate-400">
-                  Because Staging is not configured in this environment, fictional demo records are withheld while Staging mode is selected.
+                  Only the dedicated Staging project is allowed. Fictional demo records are withheld while Staging mode is selected.
                 </p>
               </div>
             ) : backendState.session ? (
@@ -243,20 +245,36 @@ VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"`}
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 text-center">
                   {(
                     [
-                      ['Tasks', backendState.recordCounts.tasks],
-                      ['Properties', backendState.recordCounts.properties],
-                      ['Units', backendState.recordCounts.units],
-                      ['Renewals', backendState.recordCounts.renewals],
-                      ['Events', backendState.recordCounts.events],
-                      ['SOD Proof', backendState.recordCounts.sodApprovals],
+                      ['Tasks', backendState.recordCounts.tasks, backendState.collections?.ops_tasks.status ?? 'unverified'],
+                      ['Properties', backendState.recordCounts.properties, backendState.collections?.properties.status ?? 'unverified'],
+                      ['Units', backendState.recordCounts.units, backendState.collections?.units.status ?? 'unverified'],
+                      ['Renewals', backendState.recordCounts.renewals, backendState.collections?.renewal_cases.status ?? 'unverified'],
+                      ['Events', backendState.recordCounts.events, backendState.collections?.ops_events.status ?? 'unverified'],
+                      ['SOD Head', backendState.recordCounts.sodApprovals, backendState.sodHeadStatus],
                     ] as const
-                  ).map(([label, count]) => (
-                    <div key={label} className="rounded-lg border border-slate-800 bg-[#0B121E] px-2 py-2">
+                  ).map(([label, count, diagStatus]) => (
+                    <div key={label} className="rounded-lg border border-slate-800 bg-[#0B121E] px-2 py-2 space-y-0.5">
                       <p className="font-mono-tabular text-sm font-semibold text-slate-100">{count}</p>
                       <p className="text-[10px] text-slate-400">{label}</p>
+                      <p
+                        className={`font-mono-tabular text-[9px] uppercase tracking-wider ${
+                          diagStatus === 'complete' || diagStatus === 'approved'
+                            ? 'text-emerald-300'
+                            : diagStatus === 'empty'
+                              ? 'text-slate-400'
+                              : 'text-amber-300'
+                        }`}
+                      >
+                        {diagStatus === 'partial' ? 'partial/trunc' : diagStatus}
+                      </p>
                     </div>
                   ))}
                 </div>
+                {backendState.sodReadNote && (
+                  <p className="text-[11px] text-amber-200/90">
+                    SOD diagnostic: {backendState.sodReadNote}
+                  </p>
+                )}
               </div>
             ) : (
               <form onSubmit={handleSubmitSignIn} className="space-y-3">
@@ -297,7 +315,7 @@ VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"`}
                 </div>
                 <div className="flex items-center justify-between gap-3 pt-1">
                   <span className="text-[11px] text-slate-400">
-                    Read-only SELECT &amp; `ops_morning_plan` head/list only.
+                    Read-only SELECT &amp; <code className="text-slate-300">ops_morning_plan</code> (<code className="text-slate-300">action: &quot;head&quot;</code> only).
                   </span>
                   <button
                     type="submit"

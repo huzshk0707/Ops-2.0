@@ -1,0 +1,72 @@
+name: Oaktown Ops CI (No Auto-Deploy)
+
+on:
+  push:
+    branches:
+      - main
+      - 'phase1/**'
+      - 'phase1b/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oaktown-ops-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, Unit Tests, Build & Fictional-Data Browser Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Explicitly enforce zero live/staging credentials in hosted CI
+      VITE_SUPABASE_LIVE_ENABLED: 'false'
+      VITE_SUPABASE_STAGING_URL: ''
+      VITE_SUPABASE_STAGING_ANON_KEY: ''
+      OAKTOWN_BRAIN_SYNC_ACTIVE: 'false'
+
+    steps:
+      - name: Checkout Ops-2.0
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Reproducible dependency install (npm ci)
+        run: npm ci
+
+      - name: Verify safety guards (Live disabled + Staging host pinned)
+        run: npm run verify:guards
+
+      - name: TypeScript typecheck (lint)
+        run: npm run lint
+
+      - name: Run unit and parity regression test suite
+        run: npm test
+
+      - name: Production bundle build check (no deploy)
+        run: npm run build
+
+      - name: Install Playwright Chromium for fictional-data UI regression
+        run: npx --yes playwright install --with-deps chromium
+
+      - name: Run browser regression checks against built preview (fictional data only)
+        run: |
+          npm run preview -- --port 4173 --host 127.0.0.1 &
+          PREVIEW_PID=$!
+          trap "kill $PREVIEW_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4173 >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          BASE_URL="http://127.0.0.1:4173" npx --yes -p playwright node scripts/verify-browser.mjs

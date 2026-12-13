@@ -6,25 +6,25 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP:** `P1-STAGE-RO-VERIFY` — Push `phase1/unified-foundation` Draft PR to `huzshk0707/OAK-OPS-`, review `docs/TERMINOLOGY.md` proposals with Huzy, resolve `Oaktownbrain` read-only audit access, and execute authorized staff read-only Staging verification against `plfzlbuoqqxfckslfrev.supabase.co`.
+- **NEXT STEP:** `P1B-LIVE-STAGING-SIGNOFF` — Sync Phase 1B checkpoint to branch `phase1b/foundation-corrections` on `huzshk0707/Ops-2.0`, open a Draft PR to run `.github/workflows/ci.yml`, and execute Huzy's authenticated read-only Staging verification against `https://plfzlbuoqqxfckslfrev.supabase.co`.
 
 ---
 
 ## Phase 0 — Comprehensive Consolidation Audit & Governance
 
-- [x] **P0-AUDIT-REPOS:** Inspect V1 (`d1c01a3`, tag `v0.5.6`), V2 (`2adb686`), open/merged PRs (#98 merged, #97 open draft, #96/#93/#92 merged), issues (#95, #83), migrations, Edge Functions, plugins, and tests.
-- [x] **P0-BLOCKER-CHECK:** Verify repository access to `huzshk0707/Oaktownbrain` — documented exact HTTP 404 private-repo blocker without fabricating Brain contents.
-- [x] **P0-GOVERNANCE-DOCS:** Establish durable coordination suite (`AGENTS.md`, `HANDOFF.md`, `TASKS.md`, `docs/MASTER-ROADMAP.md`, `docs/FEATURE-PARITY-MATRIX.md`, `docs/ARCHITECTURE.md`, `docs/INTEGRATION-STATUS.md`, `docs/DECISION-LOG.md`, `docs/TERMINOLOGY.md`, `docs/RELEASE-AND-ROLLBACK.md`).
-- [ ] **P0-BRAIN-AUDIT (Blocked):** Complete direct authorized audit of private `huzshk0707/Oaktownbrain` (`AGENTS.md`, `config/source-of-truth.md`, `knowledge/WORKFLOW-CATALOG.md`, `integrations/oaktown-ops.md`, `integrations/chatgpt-projects.md`).
+- [x] **P0-AUDIT-REPOS:** Inspect V1 (`d1c01a3`, tag `v0.5.6`), original V2 (`OAK-OPS-` @ `2adb686`), permanent unified repo (`Ops-2.0` @ `d5114e1`), open/merged PRs (#98 merged, #97 open draft, #96/#93/#92 merged), issues (#95, #83), migrations, Edge Functions, plugins, and tests.
+- [x] **P0-BLOCKER-CHECK:** Document exact `huzshk0707/Oaktownbrain` access split (ChatGPT connected GitHub observed `7bda9f9e05c7ec6497cdb9f6962b6c8e0d2de842`; AI Studio builder gets HTTP 404 — zero Brain workflow IDs fabricated, sync inactive).
+- [x] **P0-GOVERNANCE-DOCS:** Establish durable coordination suite reconciled to `huzshk0707/Ops-2.0` (`AGENTS.md`, `HANDOFF.md`, `TASKS.md`, `docs/MASTER-ROADMAP.md`, `docs/FEATURE-PARITY-MATRIX.md`, `docs/ARCHITECTURE.md`, `docs/INTEGRATION-STATUS.md`, `docs/DECISION-LOG.md`, `docs/TERMINOLOGY.md`, `docs/RELEASE-AND-ROLLBACK.md`).
+- [ ] **P0-BRAIN-AUDIT (Deferred to Phase 4 / Authorized Session):** Complete cross-repo workflow catalog audit of private `huzshk0707/Oaktownbrain` (`7bda9f9e`) in an authorized session before activating any Brain sync.
 
 ## Phase 1 — Unified Command Deck & Task Execution Foundation
 
-- [x] **P1-PRESERVE-V2:** Preserve complete V2 Command Deck UX (Boot, Scan, Focus, Debrief, LeftRail, Dual Clocks, Arc-Reactor Focus Timer, Interruption Stack, Park It, Low-Stim, Command Palette, Full List, SOP Rail, Linked Module Shells, 3 Operating Modes).
-- [x] **P1-V1-CONTRACTS:** Port and unit-test missing V1 core contracts into `src/domain/v1Contracts.ts` (microsecond version normalization, reviewed-write state machine & immutable `request_ref` idempotency, deterministic task intake validation, task edit/archive/restore contracts per PR #92, Morning Priority Snapshot dependency-first partition per PR #96, `oaktown.plan-review.v1` / receipt validation, and Focus-to-tool non-completing context verification).
-- [x] **P1-VERIFY-LOCAL:** Pass TypeScript lint (`tsc --noEmit`), full Node unit test suite (`opsEngine`, `v1Parity`, `v1Contracts`, `supabaseMappers`), production build (`vite build`), and Playwright Chromium end-to-end visual + interactive verification in Synthetic Demo & Staging Gate modes.
+- [x] **P1-PRESERVE-V2:** Preserve complete V2 Command Deck UX (Boot, Scan, Focus, Debrief, LeftRail, Dual Clocks, Focus Timer, Interruption Stack, Park It, Low-Stim, Command Palette, Full List, SOP Rail, Linked Module Shells, 3 Operating Modes).
+- [x] **P1B-CONTRACT-CORRECTIONS:** Fix V1 contract & mapper parity (`task_code`/`parent_task_id`/`assigned_user_id` SELECT + legacy fallback, real vs display code separation, unknown status/priority/terminal status preservation, `ops_morning_plan(head)` real `plan_event`/`review_proof` parsing, `ops_task_set_archived` status-preserving restore, `dueDate`/`followUpDate` earliest schedule parity, synthetic SOP preview labeling).
+- [x] **P1B-STAGING-GUARDS-CI:** Pin strict staging host allowlist (`https://plfzlbuoqqxfckslfrev.supabase.co`), block production (`wjdzaexhhjsjtdgxivyw`), add POST body/action allowlist (`ops_morning_plan` `action: "head"` only), bounded pagination with explicit `complete/partial/empty/permission_denied/unavailable` diagnostics, session-epoch race protection, committed `package-lock.json`, CI-only `.github/workflows/ci.yml`, and full unit + repeatable browser regression tests.
+- [ ] **P1B-LIVE-STAGING-SIGNOFF:** Sync branch to `huzshk0707/Ops-2.0` Draft PR (verify hosted CI) and complete user-operated authenticated read-only Staging sign-in against `plfzlbuoqqxfckslfrev.supabase.co`.
 - [ ] **P1-TERMINOLOGY-REVIEW:** Review proposed terminology changes in `docs/TERMINOLOGY.md` with Huzy; apply only explicitly approved labels.
-- [ ] **P1-STAGE-RO-VERIFY:** Verify authorized staff read-only Staging sign-in and snapshot loading against `plfzlbuoqqxfckslfrev.supabase.co` with zero fallback.
-- [ ] **P1-WRITES-STAGING:** Wire reviewed write adapters (`ops_task_intake`, `ops_task_update_v1`, `ops_task_set_archived`, `ops_morning_plan` prepare/approve) strictly in isolated Staging with fictional fixtures, concurrency tests, and receipt verification.
+- [ ] **P1C-WRITES-STAGING:** Wire reviewed write adapters (`ops_task_intake`, `ops_task_update_v1`, `ops_task_set_archived`, `ops_morning_plan` prepare/approve) strictly in isolated Staging after Phase 1B sign-off.
 
 ## Phase 2 — Notices & Working Document Generators
 

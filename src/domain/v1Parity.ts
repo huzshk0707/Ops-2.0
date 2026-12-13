@@ -2,7 +2,7 @@ import type { OperatingMode, OpsTask, UndoSnapshot } from '../types/ops';
 import { sameVersion } from './v1Contracts';
 
 /**
- * Live Operations is strictly hard-disabled in Phase 1.5 until staging parity is
+ * Live Operations is strictly hard-disabled in Phase 1B until staging parity is
  * verified and production cutover is explicitly approved.
  */
 export const LIVE_OPERATIONS_ENABLED = false;
@@ -398,7 +398,7 @@ export function validateOperatingModeTransition(requested: OperatingMode): {
       allowed: false,
       effectiveMode: 'synthetic_demo',
       reason:
-        'Live Operations is disabled in Phase 1.5 until Staging parity is verified and production cutover is explicitly approved.',
+        'Live Operations is disabled in Phase 1B until Staging parity is verified and production cutover is explicitly approved.',
     };
   }
   return { allowed: true, effectiveMode: requested };

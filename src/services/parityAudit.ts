@@ -32,87 +32,89 @@ export interface TerminologyProposalRow {
 }
 
 export const AUDITED_SOURCE_COMMITS = {
+  unifiedRepo: 'huzshk0707/Ops-2.0',
+  unifiedSha: 'd5114e1f90972eb367de2ca9d045ec3cf1fd6a45',
   v1Repo: 'huzshk0707/Oaktown-ops',
   v1Sha: 'd1c01a334e3c0a2b2c272cedc602569ef5002522',
   v1Tag: 'v0.5.6 (PR #98 merged)',
   v2Repo: 'huzshk0707/OAK-OPS-',
   v2Sha: '2adb686eda978e48fb5800ed626662a75cef4678',
   brainRepo: 'huzshk0707/Oaktownbrain',
-  brainStatus: 'BLOCKED (HTTP 404 — private repository; not fabricated)',
+  brainStatus: 'Private repo · ChatGPT GitHub read access (7bda9f9e); AI Studio builder HTTP 404 · Sync INACTIVE',
 } as const;
 
 export const V1_BACKEND_AUDIT_ITEMS: V1BackendAuditItem[] = [
   {
-    surface: 'Staff Auth & Active Membership Check',
+    surface: 'Staff Auth, Host Allowlist & Session Epoch',
     v1Source: 'cloud.js (POST /auth/v1/token, GET /auth/v1/user, GET /rest/v1/staff_memberships)',
     classification: 'Read-Only Wired',
     summary:
-      'V2 replicates V1 staff authentication and staff_memberships.is_active + role (admin/editor/viewer) verification against dedicated Staging Supabase (plfzlbuoqqxfckslfrev).',
+      'Ops-2.0 pins Staging exclusively to https://plfzlbuoqqxfckslfrev.supabase.co (hard-blocking production wjdzaexhhjsjtdgxivyw) and verifies active staff_memberships (admin/editor/viewer).',
     safeguard:
-      'Upgraded to memory-only JWT storage (zero localStorage/sessionStorage token persistence) and fails closed with zero fictional demo fallback.',
+      'Memory-only JWT storage, monotonic sessionEpoch stale-response guard on logout/mode switch, and zero fictional demo fallback.',
   },
   {
-    surface: 'Relational Core Tables & Keyset Reader',
+    surface: 'Relational Core Tables & Bounded Keyset Reader',
     v1Source: 'migrations/20261026171822 + ops-task-reader.js',
     classification: 'Read-Only Wired',
     summary:
-      'Keyset-paginated read of ops_tasks plus properties, units, renewal_cases, and ops_events under ops_staff_read_* RLS policies.',
+      'Bounded keyset pagination across ops_tasks (including task_code, parent_task_id, assigned_user_id + V1 400/404 legacy fallback), properties, units, renewal_cases, and ops_events.',
     safeguard:
-      'Preserves exact UUIDs, task_code, microsecond updated_at, intake_details, and relational IDs without altering production wjdzaexhhjsjtdgxivyw.',
+      'Explicit complete/partial/empty/permission_denied/unavailable diagnostics per collection; preserves raw status/priority/waiting strings without silent coercion.',
   },
   {
-    surface: 'Reviewed-Write, Concurrency, Intake & Archive Contracts',
-    v1Source: 'reviewed-write-model.js, focus-actions-model.js, task-intake-model.js, task-edit-model.js, PR #92',
+    surface: 'Reviewed-Write, Concurrency, Intake & Status-Preserving Archive',
+    v1Source: 'reviewed-write-model.js, focus-actions-model.js, task-intake-model.js, task-edit-model.js, today-history.js, task_cleanup_v1.sql',
     classification: 'Ported to V2',
     summary:
-      'Pure TypeScript adapters in v1Parity.ts & v1Contracts.ts enforce microsecond sameVersion checks, reviewed-write state transitions, immutable request_ref idempotency, deterministic intake validation, archive/restore to in_progress, and oaktown.task-receipt.v1 verification.',
+      'Pure TS adapters in v1Parity.ts & v1Contracts.ts enforce microsecond sameVersion checks, 200-char title limits, status-preserving archive restore, client UI reviewed-write transitions, and receipt validation.',
     safeguard:
-      'Remote write RPCs (ops_task_intake, ops_task_update_v1, ops_task_set_archived) remain gated until read-only Staging verification completes.',
+      'Client state machine is clearly separated from server-side RPC idempotency; remote write RPCs remain blocked until Phase 1C after live Staging read-only sign-off.',
   },
   {
     surface: 'Morning Priority Snapshot & SOD Review Proof (PR #93, #96)',
     v1Source: 'migrations/20261116012926, 20261122064143, 20261122070313 + plan-review-api.js + morning-model.js',
     classification: 'Read-Only Wired',
     summary:
-      'Reads ops_morning_plan(head) in Staging; ports PR #96 dependency-first partition (attention vs high-actionable vs waiting, undated never late) and oaktown.plan-review.v1 / approval receipt verification.',
+      'Calls ops_morning_plan ONLY when JSON body is { action: "head", payload: { work_date } }; parses real V1 plan_event + review_proof + event_metadata.plan.rows and distinguishes approved vs empty vs unavailable.',
     safeguard:
-      'Native prepare/approve RPC writes remain gated until Phase 1.6 isolated Staging write verification.',
+      'Blocks prepare/approve/consent/configure actions in Phase 1B; earliest dueDate/followUpDate schedule matches V1 while undated never implies late.',
   },
   {
     surface: 'Performer Attribution & Personal EOD',
-    v1Source: 'migrations/20261123030000_reviewed_activity_performer.sql + eod-model.js',
+    v1Source: 'migrations/20261123030000_reviewed_activity_performer.sql + eod-model.js + today-model.js',
     classification: 'Ported to V2',
     summary:
-      'Reads ops_events.event_metadata.activity.completed_by and intake_details.eod.completed_by on America/New_York dates; strictly excludes Leslie and Garry entries from Huzy EOD.',
+      'Reads ops_events (task_work_recorded, activity.work_date / completed_by) and explicit intake_details.eod.work_date on America/New_York dates; strictly excludes Leslie and Garry entries from Huzy EOD.',
     safeguard:
-      'Manual copy-only draft; never auto-sends emails and never fabricates completion or time.',
+      'Never fabricates EOD work_date from completed_at; manual copy-only draft; never auto-sends emails.',
   },
   {
     surface: 'ChatGPT Scoped MCP Task API (oaktown-task-api)',
-    v1Source: 'supabase/functions/oaktown-task-api/ (ACTIVE v3) + plugins/oaktown-ops/ + docs/CHATGPT-TASK-CONNECTION.md',
+    v1Source: 'supabase/functions/oaktown-task-api/ + plugins/oaktown-ops/ + docs/CHATGPT-TASK-CONNECTION.md',
     classification: 'Blocked / Deferred',
     summary:
-      'Edge Function v3 is ACTIVE on wjdzaexhhjsjtdgxivyw, but ops_agent_private.clients allowlist = 0, auth.oauth_consents = 0, token-hook dashboard setting is unverified, and Huzy ChatGPT Go plan is not eligible for write-capable custom MCP.',
+      'Dated historical Nov 22 V1 audit recorded Edge Function v3 active on wjdzaexhhjsjtdgxivyw, clients allowlist = 0, oauth_consents = 0, token-hook unverified, and ChatGPT Go ineligible for write MCP (current live state unverified).',
     safeguard:
-      'Distinguish Admin Supabase connector vs Scoped MCP vs Staff session. Never rotate credentials or change V1 OAuth Site URL without Phase 4 compatibility plan.',
+      'Keep 3-path separation (Admin Supabase connector vs Scoped MCP vs Staff browser session). Never rotate credentials or alter V1 OAuth Site URL without Phase 4 compatibility plan.',
   },
   {
     surface: 'Oaktown Brain Private Repository & Knowledge Cache',
     v1Source: 'huzshk0707/Oaktownbrain -> planned ops_knowledge_cache',
     classification: 'Blocked / Deferred',
     summary:
-      'Direct repository inspection returned HTTP 404 (private repo). No Brain SOPs or workflow IDs were fabricated; production sync remains strictly INACTIVE.',
+      'ChatGPT connected GitHub account has read access (observed main 7bda9f9e); AI Studio builder gets HTTP 404. Preview SOP mappings are explicitly labeled synthetic/unverified; production sync remains strictly INACTIVE.',
     safeguard:
-      'Zero GitHub tokens in frontend bundle; activate only after authorized read-only audit, security review, and explicit operator approval.',
+      'Zero GitHub tokens in frontend bundle; activate only after authorized cross-repo review, security check, and explicit operator approval.',
   },
   {
     surface: 'Pending Page 8 Migration & Open Draft PR #97 (Secure Records)',
     v1Source: 'migrations/20261116060547 + V1 Draft PR #97 (6c1ea87)',
     classification: 'Blocked / Deferred',
     summary:
-      'Page 8 DB migration 20261116060547 is staged/not live; Draft PR #97 (Secure Records vault design outside migrations) was inspected read-only and left unmerged/inactive.',
+      'Dated historical Nov 22 V1 audit recorded Page 8 DB migration 20261116060547 as staged/not live (current live DB state unverified); Draft PR #97 (Secure Records) inspected read-only and left unmerged/inactive.',
     safeguard:
-      'Zero unapproved migrations executed; zero Secure Records infrastructure activated in Phase 0/1.',
+      'Zero unapproved migrations executed; zero Secure Records infrastructure activated in Phase 1B.',
   },
 ];
 
@@ -146,16 +148,16 @@ export const FEATURE_PARITY_MATRIX: ParityMatrixRow[] = [
     v1Foundation: 'task-intake-model.js, task-edit-model.js, reviewed-write-model.js, today-history.js (PR #92)',
     v2Status: 'Contract Ported (Phase 1)',
     details:
-      'Phase 1 pure TS adapters in v1Contracts.ts verify microsecond updated_at precision, immutable request_ref idempotency, intake duplicate detection, PR #92 restore-to-in_progress, and non-completing Focus-to-tool return.',
-    integrationRequirement: 'Bind UI edit/archive/intake drawers to Staging RPCs in Phase 1.6 after read-only Staging sign-off.',
+      'Phase 1B pure TS adapters in v1Contracts.ts verify microsecond updated_at precision, 200-char title cap, client-side reviewed-write lifecycle (distinct from server RPC idempotency), intake duplicate detection, PR #92 restore-status preservation, and non-completing Focus-to-tool return.',
+    integrationRequirement: 'Bind UI edit/archive/intake drawers to Staging RPCs in Phase 1C after read-only Staging sign-off.',
   },
   {
     module: 'SOD Composition, Morning Priority Snapshot & Personal EOD',
     v1Foundation: 'sod-model.js, morning-model.js (PR #96), eod-model.js, ops_morning_plan RPC (PR #93)',
     v2Status: 'Staging Read-Only Ready',
     details:
-      'Reads ops_morning_plan(head) & ops_events in Staging; ports PR #96 dependency-first snapshot partition, plan review/receipt validation, and Huzy-only Eastern-date EOD excluding Leslie/Garry.',
-    integrationRequirement: 'Bind native prepare/approve plan review UI to Staging RPC in Phase 1.6.',
+      'Reads ops_morning_plan(action:"head") & ops_events in Staging with explicit approved/empty/permission_denied/unavailable diagnostics; ports PR #96 dependency-first snapshot partition, earliest due/follow-up date, plan review/receipt validation, and Huzy-only Eastern-date EOD.',
+    integrationRequirement: 'Bind native prepare/approve plan review UI to Staging RPC in Phase 1C.',
   },
   {
     module: 'Full List & Bulk Mode',
@@ -163,7 +165,7 @@ export const FEATURE_PARITY_MATRIX: ParityMatrixRow[] = [
     v2Status: 'Working (Ported)',
     details:
       '1-click toggle from Command Deck with search, filters, multi-select checkboxes, and reviewed bulk actions (blocked safely in Staging Read-Only).',
-    integrationRequirement: 'Wire bulk updates to ops_task_update_v1 with per-task microsecond expected_updated_at in Phase 1.6.',
+    integrationRequirement: 'Wire bulk updates to ops_task_update_v1 with per-task microsecond expected_updated_at in Phase 1C.',
   },
   {
     module: '7-Day Notices, CSV Statement Import, PDF/ZIP & PR #98 Firm Book',
@@ -178,7 +180,7 @@ export const FEATURE_PARITY_MATRIX: ParityMatrixRow[] = [
     v1Foundation: 'portfolio.js + save_property RPC + operations.js',
     v2Status: 'Placeholder Shell',
     details:
-      'Staging properties & units load read-only into Command Deck; multi-unit editing & addressee management remain in V1.',
+      'Staging properties & units load read-only with bounded keyset pagination; multi-unit editing & addressee management remain in V1.',
     integrationRequirement: 'Phase 3: build V2 Portfolio workspace backed by save_property RPC and staff role guards.',
   },
   {
@@ -210,8 +212,8 @@ export const FEATURE_PARITY_MATRIX: ParityMatrixRow[] = [
     v1Foundation: 'Private repo huzshk0707/Oaktownbrain',
     v2Status: 'Placeholder Shell',
     details:
-      'SOP Rail contract modeled; direct repo audit blocked (HTTP 404 private repo); live synchronization strictly INACTIVE.',
-    integrationRequirement: 'Phase 4: authorized Oaktownbrain audit -> security review -> operator approval -> server-side read-only sync.',
+      'SOP Rail renders clearly labeled synthetic preview placeholders; ChatGPT has read access (7bda9f9e) while AI Studio builder receives HTTP 404; live synchronization strictly INACTIVE.',
+    integrationRequirement: 'Phase 4: authorized source-backed workflow sync -> security review -> operator approval -> server-side read-only sync.',
   },
   {
     module: 'Phase 6 Future Expansions (Maintenance, Inspections, Accounting #83, Secure Records PR #97)',

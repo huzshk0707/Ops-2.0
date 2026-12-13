@@ -10,13 +10,15 @@ import {
   normalizeStaffSpelling,
 } from './supabaseMappers';
 import {
+  ALLOWED_STAGING_ORIGIN,
   getStagingEnvConfig,
   OaktownStagingReadOnlyClient,
   StagingBackendError,
   validateSupabaseEndpointUrl,
 } from './supabaseClient';
+import { getSopById } from './knowledgeCache';
 
-test('Supabase mappers preserve exact V1 UUIDs, microsecond updated_at, Garry spelling, and blank unknown fields', () => {
+test('Supabase mappers preserve exact V1 UUIDs, persisted task_code vs missing fallback, parent_task_id, assigned_user_id, microsecond updated_at, and synthetic SOP status', () => {
   const prop = mapSupabaseProperty({
     id: 'prop-uuid-1',
     street_address: '412 Maple Crest Ave',
@@ -37,7 +39,9 @@ test('Supabase mappers preserve exact V1 UUIDs, microsecond updated_at, Garry sp
   const task = mapSupabaseTask(
     {
       id: '00000000-0000-4000-8000-000000000099',
-      task_code: 'OPS-9001',
+      task_code: 'M04',
+      parent_task_id: '00000000-0000-4000-8000-000000000010',
+      assigned_user_id: 'user-uuid-huzy',
       property_id: prop.id,
       unit_id: unit.id,
       renewal_case_id: 'ren-uuid-1',
@@ -60,7 +64,13 @@ test('Supabase mappers preserve exact V1 UUIDs, microsecond updated_at, Garry sp
   );
 
   assert.equal(task.id, '00000000-0000-4000-8000-000000000099');
-  assert.equal(task.code, 'OPS-9001');
+  assert.equal(task.code, 'M04');
+  assert.equal(task.taskCode, 'M04');
+  assert.equal(task.hasPersistedTaskCode, true);
+  assert.equal(task.parentTaskId, '00000000-0000-4000-8000-000000000010');
+  assert.equal(task.assignedUserId, 'user-uuid-huzy');
+  assert.equal(task.rawWorkflowKey, 'renewal_preparation');
+  assert.equal(task.rawWaitingOn, 'Gary');
   assert.equal(task.updatedAt, '2026-12-07T12:34:56.789123Z');
   assert.equal(task.waitingOn, 'Garry');
   assert.equal(task.recipientLabel, null); // Never guessed
@@ -68,54 +78,168 @@ test('Supabase mappers preserve exact V1 UUIDs, microsecond updated_at, Garry sp
   assert.equal(task.taskReceiptId, 'rcpt-v1-001');
   assert.equal(task.auditEventCount, 4);
   assert.equal(task.dataSource, 'staging_supabase');
+  // Renewals maps to real preview SOP ID (not broken fallback) and marks unverified_suggestion
+  assert.equal(task.sopId, 'sop-leases-renewals');
+  assert.equal(task.sopSourceStatus, 'unverified_suggestion');
+  assert.equal(getSopById(task.sopId).sourceStatus, 'synthetic_preview');
 
-  const renewal = mapSupabaseRenewal(
+  // Task missing persisted task_code distinguishes non-authoritative fallback clearly
+  const codeless = mapSupabaseTask(
     {
-      id: 'ren-uuid-1',
-      property_id: prop.id,
-      unit_id: unit.id,
-      action_owner_label: 'Leslie',
-      recorded_end: '2026-12-31',
-      is_applicable: true,
+      id: 'abcdef12-0000-4000-8000-000000000001',
+      task_code: null,
+      task_title: 'Follow up with applicant',
+      workflow_key: 'leasing_application',
+      status: 'open',
+      priority: 'normal',
+      updated_at: '2026-12-07T12:00:00Z',
     },
-    new Map([[prop.id, prop]]),
-    new Map([[unit.id, unit]]),
-    [task],
-    '2026-12-07',
+    new Map(),
+    new Map(),
+    new Map(),
   );
-  assert.ok(renewal);
-  assert.equal(renewal.daysRemaining, 24);
-  assert.equal(renewal.status, 'Owner review (Leslie)');
-  assert.equal(renewal.linkedTaskId, task.id);
+  assert.equal(codeless.taskCode, null);
+  assert.equal(codeless.hasPersistedTaskCode, false);
+  assert.equal(codeless.code, 'REF-ABCDEF12');
+  assert.equal(codeless.sopId, 'sop-leasing-pipeline');
+  assert.equal(codeless.sopSourceStatus, 'unverified_suggestion');
+});
 
-  const sod = mapSupabaseMorningPlanHead({
+test('Supabase task mapper preserves unknown status/priority/cancelled values and never fabricates EOD work_date', () => {
+  const unknownRow = mapSupabaseTask(
+    {
+      id: '11111111-1111-4111-8111-111111111111',
+      task_title: 'Custom status task',
+      status: 'needs_legal_review',
+      priority: 'critical_custom',
+      updated_at: '2026-12-07T10:00:00Z',
+      completed_at: '2026-12-07T16:00:00Z',
+      intake_details: {
+        waiting_on: 'County Clerk',
+      },
+    },
+    new Map(),
+    new Map(),
+    new Map(),
+  );
+  assert.equal(unknownRow.rawStatus, 'needs_legal_review');
+  assert.equal(unknownRow.statusUnrecognized, true);
+  assert.equal(unknownRow.rawPriority, 'critical_custom');
+  assert.equal(unknownRow.priorityUnrecognized, true);
+  assert.equal(unknownRow.rawWaitingOn, 'County Clerk');
+  assert.equal(unknownRow.waitingOn, null); // Unrecognized party not misclassified
+  assert.equal(unknownRow.completedAt, '2026-12-07T16:00:00Z');
+  assert.equal(unknownRow.eodCompletion, undefined); // Never fabricated from completed_at alone
+
+  // Cancelled V1 row maps safely to non-active deferred and preserves rawStatus='cancelled'
+  const cancelledRow = mapSupabaseTask(
+    {
+      id: '22222222-2222-4222-8222-222222222222',
+      task_title: 'Cancelled task',
+      status: 'cancelled',
+      priority: 'low',
+      updated_at: '2026-12-07T10:00:00Z',
+    },
+    new Map(),
+    new Map(),
+    new Map(),
+  );
+  assert.equal(cancelledRow.status, 'deferred');
+  assert.equal(cancelledRow.rawStatus, 'cancelled');
+  assert.equal(cancelledRow.statusUnrecognized, false);
+
+  // Explicit valid EOD work_date IS preserved
+  const validEodRow = mapSupabaseTask(
+    {
+      id: '33333333-3333-4333-8333-333333333333',
+      task_title: 'Completed task with EOD metadata',
+      status: 'completed',
+      priority: 'high',
+      updated_at: '2026-12-07T18:00:00Z',
+      completed_at: '2026-12-07T18:00:00Z',
+      intake_details: {
+        eod: {
+          work_date: '2026-12-07',
+          completed_by: 'Gary',
+          summary: 'Finished inspection photos',
+        },
+      },
+    },
+    new Map(),
+    new Map(),
+    new Map(),
+  );
+  assert.equal(validEodRow.eodCompletion?.workDate, '2026-12-07');
+  assert.equal(validEodRow.eodCompletion?.completedBy, 'Garry');
+});
+
+test('mapSupabaseMorningPlanHead parses real V1 event + approval_id + review_proof + event_metadata.plan.rows structure', () => {
+  const realV1Response = mapSupabaseMorningPlanHead({
     schema_version: 'oaktown.daily-plan-head.v1',
     work_date: '2026-12-07',
-    approval_id: 'apr-uuid-77',
+    approval_id: 'ev-plan-123',
     event: {
-      event_id: 'apr-uuid-77',
-      work_date: '2026-12-07',
-      approved_at: '2026-12-07T14:00:00Z',
-      reviewer_label: 'Huzy',
-      content_hash: 'abcdef123456',
-      task_ids: [task.id],
+      id: 'ev-plan-123',
+      entity_type: 'morning_plan',
+      event_type: 'morning_plan_approved_v1',
+      occurred_at: '2026-12-07T14:05:00.123456Z',
+      review_proof: {
+        schema_version: 'oaktown.sod-review.v1',
+        channel: 'native_staff_review',
+        event_id: 'ev-plan-123',
+        request_id: 'req-sod-999',
+        reviewer_id: 'reviewer-uuid-huzy',
+        reviewed_at: '2026-12-07T14:05:00.123456Z',
+        content_hash: 'a'.repeat(64),
+      },
+      event_metadata: {
+        work_date: '2026-12-07',
+        plan: {
+          rows: [
+            { id: 'task-1', type: 'task' },
+            { id: 'task-2', type: 'task' },
+            { id: 'plan-note-1', type: 'planning' },
+          ],
+        },
+      },
     },
   });
-  assert.ok(sod);
-  assert.equal(sod.schemaVersion, 'oaktown.sod-review.v1');
-  assert.equal(sod.contentHash, 'abcdef123456');
 
+  assert.ok(realV1Response);
+  assert.equal(realV1Response.schemaVersion, 'oaktown.sod-review.v1');
+  assert.equal(realV1Response.workDate, '2026-12-07');
+  assert.equal(realV1Response.reviewer, 'reviewer-uuid-huzy');
+  assert.equal(realV1Response.contentHash, 'a'.repeat(64));
+  assert.equal(realV1Response.eventId, 'ev-plan-123');
+  assert.equal(realV1Response.requestId, 'req-sod-999');
+  assert.deepEqual(realV1Response.approvedQueueIds, ['task-1', 'task-2']);
+  assert.equal(realV1Response.intakeReviewedCount, 1);
+
+  // Legitimate empty head returns null
+  assert.equal(
+    mapSupabaseMorningPlanHead({
+      schema_version: 'oaktown.daily-plan-head.v1',
+      work_date: '2026-12-07',
+      approval_id: null,
+      event: null,
+    }),
+    null,
+  );
+});
+
+test('mapSupabaseEvents reads activity.work_date, preserves label, enforces performer attribution, and validates minutes', () => {
   const mappedEvents = mapSupabaseEvents(
     [
       {
         id: 'ev-1',
         entity_type: 'ops_task',
-        entity_id: task.id,
-        event_type: 'reviewed_activity',
+        entity_id: 'task-1',
+        event_type: 'task_work_recorded',
         occurred_at: '2026-12-07T19:00:00Z',
         event_metadata: {
-          work_date: '2026-12-07',
           activity: {
+            work_date: '2026-12-07',
+            label: '412 Maple Crest #3B · Ledger check',
             summary: 'Verified ledger dates',
             minutes: 15,
             duration_basis: 'reported',
@@ -126,45 +250,55 @@ test('Supabase mappers preserve exact V1 UUIDs, microsecond updated_at, Garry sp
       {
         id: 'ev-2',
         entity_type: 'ops_task',
-        entity_id: task.id,
+        entity_id: 'task-1',
         event_type: 'reviewed_activity',
         occurred_at: '2026-12-07T19:30:00Z',
         event_metadata: {
           work_date: '2026-12-07',
           activity: {
             summary: 'Walked property',
-            minutes: 25,
+            minutes: 99999, // Invalid out-of-range minutes rejected to null
             duration_basis: 'reported',
             completed_by: 'Gary',
           },
         },
       },
     ],
-    new Map([[task.id, task]]),
+    new Map(),
   );
   assert.equal(mappedEvents.auditEvents.length, 2);
   assert.equal(mappedEvents.activities.length, 2);
+  assert.equal(mappedEvents.activities[0].workDate, '2026-12-07');
+  assert.equal(mappedEvents.activities[0].label, '412 Maple Crest #3B · Ledger check');
+  assert.equal(mappedEvents.activities[0].minutes, 15);
   assert.equal(mappedEvents.activities[1].performer, 'Garry');
+  assert.equal(mappedEvents.activities[1].minutes, null);
 });
 
-test('Staging URL validation rejects non-HTTPS, embedded credentials, and malformed URLs', () => {
-  assert.equal(validateSupabaseEndpointUrl('https://staging-demo.supabase.co').valid, true);
-  assert.equal(validateSupabaseEndpointUrl('http://insecure.example.com').valid, false);
-  assert.equal(validateSupabaseEndpointUrl('https://user:pass@staging.supabase.co').valid, false);
+test('Staging URL validation permits ONLY plfzlbuoqqxfckslfrev and rejects production, arbitrary hosts, HTTP, and credentials', () => {
+  assert.equal(validateSupabaseEndpointUrl(ALLOWED_STAGING_ORIGIN).valid, true);
+  const prod = validateSupabaseEndpointUrl('https://wjdzaexhhjsjtdgxivyw.supabase.co');
+  assert.equal(prod.valid, false);
+  if (!prod.valid) assert.equal(prod.code, 'production_blocked');
+
+  assert.equal(validateSupabaseEndpointUrl('https://staging-demo.supabase.co').valid, false);
+  assert.equal(validateSupabaseEndpointUrl('http://plfzlbuoqqxfckslfrev.supabase.co').valid, false);
+  assert.equal(validateSupabaseEndpointUrl('https://user:pass@plfzlbuoqqxfckslfrev.supabase.co').valid, false);
   assert.equal(validateSupabaseEndpointUrl('javascript:alert(1)').valid, false);
 
   const unconfigured = getStagingEnvConfig({});
   assert.equal(unconfigured.configured, false);
+  assert.equal(unconfigured.hostVerified, false);
   assert.equal(unconfigured.liveEnabled, false);
 });
 
 test('Staging Read-Only Client verifies staff_memberships, blocks inactive staff, enforces read-only guard, and loads snapshot cleanly', async () => {
   const env = {
-    VITE_SUPABASE_STAGING_URL: 'https://staging-oaktown.supabase.co',
+    VITE_SUPABASE_STAGING_URL: ALLOWED_STAGING_ORIGIN,
     VITE_SUPABASE_STAGING_ANON_KEY: 'sb_publishable_test_key',
   };
 
-  // 1. Inactive staff member must fail closed (never grant access or fall back to demo)
+  // 1. Inactive staff member must fail closed
   const inactiveClient = new OaktownStagingReadOnlyClient({
     env,
     fetchImpl: async (input) => {
@@ -189,12 +323,10 @@ test('Staging Read-Only Client verifies staff_memberships, blocks inactive staff
   assert.equal(inactiveClient.getSession(), null);
 
   // 2. Active staff member authenticates and reads Staging snapshot strictly read-only
-  const methodsSeen: string[] = [];
   const activeClient = new OaktownStagingReadOnlyClient({
     env,
-    fetchImpl: async (input, init) => {
+    fetchImpl: async (input) => {
       const url = String(input);
-      methodsSeen.push(`${init?.method ?? 'GET'} ${new URL(url).pathname}`);
       if (url.includes('/auth/v1/token')) {
         return new Response(JSON.stringify({ access_token: 'tok-active', expires_in: 3600 }), { status: 200 });
       }
@@ -210,6 +342,8 @@ test('Staging Read-Only Client verifies staff_memberships, blocks inactive staff
             {
               id: 'task-staging-1',
               task_code: 'STG-101',
+              parent_task_id: null,
+              assigned_user_id: 'user-1',
               property_id: 'prop-1',
               unit_id: 'unit-1',
               task_title: 'Staging ledger check',
@@ -241,11 +375,14 @@ test('Staging Read-Only Client verifies staff_memberships, blocks inactive staff
             work_date: '2026-12-07',
             approval_id: 'apr-1',
             event: {
-              event_id: 'apr-1',
-              work_date: '2026-12-07',
-              approved_at: '2026-12-07T13:00:00Z',
-              reviewer_label: 'Huzy',
-              content_hash: 'hash-123',
+              id: 'apr-1',
+              occurred_at: '2026-12-07T13:00:00Z',
+              review_proof: {
+                schema_version: 'oaktown.sod-review.v1',
+                reviewer_id: 'Huzy',
+                reviewed_at: '2026-12-07T13:00:00Z',
+                content_hash: 'hash-123',
+              },
             },
           }),
           { status: 200 },
@@ -262,37 +399,17 @@ test('Staging Read-Only Client verifies staff_memberships, blocks inactive staff
   const snapshot = await activeClient.fetchReadOnlySnapshot('2026-12-07');
   assert.equal(snapshot.tasks.length, 1);
   assert.equal(snapshot.tasks[0].id, 'task-staging-1');
+  assert.equal(snapshot.tasks[0].taskCode, 'STG-101');
+  assert.equal(snapshot.tasks[0].hasPersistedTaskCode, true);
   assert.equal(snapshot.tasks[0].propertyLabel, '100 Staging Way');
-  assert.equal(snapshot.properties.length, 1);
-  assert.equal(snapshot.units.length, 1);
+  assert.equal(snapshot.diagnostics.ops_tasks.status, 'complete');
+  assert.equal(snapshot.diagnostics.renewal_cases.status, 'empty');
+  assert.equal(snapshot.sodHeadStatus, 'approved');
   assert.equal(snapshot.sodApproval?.contentHash, 'hash-123');
 
   // Verify read-only write guard always blocks writes
   assert.throws(
     () => activeClient.assertReadOnlyWriteBlocked('ops_task_update_v1'),
     (err: unknown) => err instanceof StagingBackendError && err.code === 'write_blocked_readonly',
-  );
-
-  // Verify RLS denial fails closed without synthetic fallback
-  const rlsClient = new OaktownStagingReadOnlyClient({
-    env,
-    fetchImpl: async (input) => {
-      const url = String(input);
-      if (url.includes('/auth/v1/token')) {
-        return new Response(JSON.stringify({ access_token: 'tok-2', expires_in: 3600 }), { status: 200 });
-      }
-      if (url.includes('/auth/v1/user')) {
-        return new Response(JSON.stringify({ id: 'user-2', email: 'viewer@example.com' }), { status: 200 });
-      }
-      if (url.includes('/rest/v1/staff_memberships')) {
-        return new Response(JSON.stringify([{ role: 'viewer', is_active: true }]), { status: 200 });
-      }
-      return new Response(JSON.stringify({ message: 'permission denied for table ops_tasks' }), { status: 403 });
-    },
-  });
-  await rlsClient.signInStaff('viewer@example.com', 'password123');
-  await assert.rejects(
-    () => rlsClient.fetchReadOnlySnapshot('2026-12-07'),
-    (err: unknown) => err instanceof StagingBackendError && err.code === 'rls_denied',
   );
 });

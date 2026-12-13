@@ -15,7 +15,7 @@
  */
 
 import type { OpsModuleId, OpsTask, PriorityLevel, TaskStatus, WaitingParty } from '../types/ops';
-import { hasRecordedDependency, isTaskActive, sortFocusQueue } from './opsEngine';
+import { getEarliestScheduleDate, hasRecordedDependency, isTaskActive, sortFocusQueue } from './opsEngine';
 
 const UUID_RE = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -66,9 +66,10 @@ export function sameVersion(a: string | null | undefined, b: string | null | und
 }
 
 /**
- * Ported from V1 `reviewed-write-model.js`:
- * Finite state machine guarding reviewed writes against duplicate submission,
- * mutated retry payloads on an immutable `request_ref`, and unreviewed submits.
+ * Client-side UI lifecycle guard ported from V1 `reviewed-write-model.js`:
+ * Guards the browser UI against duplicate click submissions, mutated retry payloads on the
+ * same `request_ref`, and unreviewed submits. NOTE: Server-side idempotency, concurrency
+ * locking, and authorization remain enforced separately by Supabase RPCs and RLS triggers.
  */
 export type ReviewedWriteState = 'idle' | 'reviewed' | 'submitting' | 'confirmed' | 'failed' | 'unknown';
 
@@ -267,8 +268,8 @@ export function validateTaskIntakeProposal(
     throw new Error('Task intake requires a valid immutable request_ref');
   }
   const title = input.title.trim();
-  if (!title || title.length > 220) {
-    throw new Error('Task title is required (1–220 characters)');
+  if (!title || title.length > 200) {
+    throw new Error('Task title is required (1–200 characters)');
   }
   const sourceLabel = input.sourceLabel.trim();
   const sourceNote = input.sourceNote.trim();
@@ -363,7 +364,7 @@ export function planTaskEdit(task: OpsTask, patch: TaskEditPatch): PlannedTaskEd
 
   if (patch.title !== undefined) {
     const clean = patch.title.trim();
-    if (!clean || clean.length > 220) throw new Error('Task title must be 1–220 characters');
+    if (!clean || clean.length > 200) throw new Error('Task title must be 1–200 characters');
     if (clean !== task.title) {
       before.title = task.title;
       next.title = clean;
@@ -453,9 +454,9 @@ export interface PlannedArchiveAction {
 }
 
 /**
- * Ported from V1 PR #92 (`today-history.js` / `ops_task_set_archived`):
- * Single-task archive/restore with optimistic version check; restoring returns the task to
- * active work as `in_progress` while keeping exact relational IDs intact.
+ * Ported from V1 PR #92 (`today-history.js` / `supabase/schema/task_cleanup_v1.sql` `ops_task_set_archived`):
+ * Single-task archive/restore with optimistic version check; restoring clears `archived_at`
+ * while preserving the task's saved `status`, activity history, and exact relational IDs.
  */
 export function planArchiveOrRestoreTask(
   task: OpsTask,
@@ -487,7 +488,7 @@ export function planArchiveOrRestoreTask(
     action: 'restore',
     expectedUpdatedAt: task.updatedAt,
     reason: cleanReason,
-    resultingStatus: 'in_progress',
+    resultingStatus: task.status,
     resultingArchived: false,
   };
 }
@@ -526,7 +527,7 @@ export function partitionMorningSnapshot(
   const actionableOrdered = sortFocusQueue(active, easternDay);
 
   const isAttention = (t: OpsTask): boolean => {
-    const earliest = t.dueDate ?? t.followUpDate ?? null;
+    const earliest = getEarliestScheduleDate(t);
     const isOverdue = earliest !== null && earliest < easternDay;
     const isToday = earliest !== null && earliest === easternDay;
     return isOverdue || isToday || t.priorityLevel === 1;

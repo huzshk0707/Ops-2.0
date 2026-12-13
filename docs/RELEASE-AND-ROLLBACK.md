@@ -3,11 +3,11 @@
 ## 1. Zero-Impact Rules During Phases 0–4
 
 - **V1 Production Protection:** `https://huzshk0707.github.io/Oaktown-ops/` and `huzshk0707/Oaktown-ops` remain untouched and fully operational throughout development. Do not alter V1 GitHub Pages, V1 Auth Site URL, V1 OAuth redirect URIs, or production Supabase (`wjdzaexhhjsjtdgxivyw`) data/schema.
-- **Live Operations Hard-Lock:** `LIVE_OPERATIONS_ENABLED` in `src/domain/v1Parity.ts` and `VITE_SUPABASE_LIVE_ENABLED` in CI remain `false` until Phase 5 sign-off.
+- **Live Operations Hard-Lock & CI-Only Workflow:** `LIVE_OPERATIONS_ENABLED` in `src/domain/v1Parity.ts` and `VITE_SUPABASE_LIVE_ENABLED` in `.github/workflows/ci.yml` remain `false` until Phase 5 sign-off. `.github/workflows/ci.yml` on `huzshk0707/Ops-2.0` runs verification only (no automatic deployment).
 - **Isolated Staging Verification:**
-  - Read-only verification targets the dedicated Oaktown staging Supabase project (`plfzlbuoqqxfckslfrev.supabase.co`) with publishable anon key + authorized staff sign-in.
+  - Read-only verification is host-pinned exclusively to the dedicated Oaktown staging Supabase project (`https://plfzlbuoqqxfckslfrev.supabase.co`) with publishable anon key + authorized staff sign-in. Production (`wjdzaexhhjsjtdgxivyw`) and all other hosts are hard-blocked.
   - Never mistake a production database connected in read-only mode for an isolated test database.
-  - Staging write verification (Phase 1.6+) requires fictional records only, reviewed write contracts, and verified rollback/cleanup.
+  - Staging write verification (Phase 1C+) requires Phase 1B read-only sign-off, fictional records only, reviewed write contracts, and verified rollback/cleanup.
 - **No Unapproved Activations:** Do not run pending migration `20261116060547` (Page 8 DB), do not merge/activate Draft PR #97 (Secure Records), do not activate `ops_knowledge_cache` Oaktown Brain sync, and do not modify ChatGPT OAuth clients/token hooks without separate explicit approval.
 
 ---

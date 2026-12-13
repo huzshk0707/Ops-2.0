@@ -1,3 +1,4 @@
+import { isValidIsoDate } from '../domain/v1Parity';
 import {
   mapSupabaseEvents,
   mapSupabaseMorningPlanHead,
@@ -15,21 +16,37 @@ import {
 import type {
   AuditEventRecord,
   BackendAuthSession,
+  CollectionDiagnostic,
   OpsTask,
   PropertyRecord,
   RenewalWatchItem,
   SodApprovalProof,
+  SodHeadStatus,
   StaffRole,
+  StagingCollectionDiagnostics,
   UnitRecord,
   WorkActivityEvent,
 } from '../types/ops';
+
+/**
+ * Phase 1B Strict Staging Host Pinning:
+ * Only the dedicated Oaktown staging Supabase project is permitted.
+ * Production (`wjdzaexhhjsjtdgxivyw`) and all other hosts fail closed.
+ */
+export const ALLOWED_STAGING_PROJECT_REF = 'plfzlbuoqqxfckslfrev';
+export const ALLOWED_STAGING_HOST = `${ALLOWED_STAGING_PROJECT_REF}.supabase.co`;
+export const ALLOWED_STAGING_ORIGIN = `https://${ALLOWED_STAGING_HOST}`;
+export const BLOCKED_PRODUCTION_PROJECT_REF = 'wjdzaexhhjsjtdgxivyw';
+export const BLOCKED_PRODUCTION_HOST = `${BLOCKED_PRODUCTION_PROJECT_REF}.supabase.co`;
 
 export interface StagingEnvConfig {
   configured: boolean;
   url: string | null;
   endpointHost: string | null;
+  hostVerified: boolean;
   anonKeyPresent: boolean;
   validationError: string | null;
+  validationErrorCode: null | 'unconfigured' | 'invalid_url' | 'production_blocked' | 'invalid_key';
   liveEnabled: false;
 }
 
@@ -41,7 +58,9 @@ export interface StagingReadOnlySnapshot {
   activities: WorkActivityEvent[];
   auditEvents: AuditEventRecord[];
   sodApproval: SodApprovalProof | null;
+  sodHeadStatus: SodHeadStatus;
   sodReadNote: string | null;
+  diagnostics: StagingCollectionDiagnostics;
   fetchedAt: string;
 }
 
@@ -49,20 +68,26 @@ export class StagingBackendError extends Error {
   readonly code:
     | 'unconfigured'
     | 'invalid_url'
+    | 'production_blocked'
+    | 'invalid_key'
     | 'invalid_credentials'
     | 'inactive_staff'
     | 'network_error'
     | 'rls_denied'
     | 'schema_error'
-    | 'write_blocked_readonly';
+    | 'write_blocked_readonly'
+    | 'session_superseded';
+  readonly httpStatus?: number;
 
   constructor(
     code: StagingBackendError['code'],
     message: string,
+    httpStatus?: number,
   ) {
     super(message);
     this.name = 'StagingBackendError';
     this.code = code;
+    this.httpStatus = httpStatus;
   }
 }
 
@@ -74,33 +99,303 @@ interface MemoryTokenState {
 }
 
 const REQUEST_TIMEOUT_MS = 15_000;
+const DEFAULT_PAGE_SIZE = 1000;
+const DEFAULT_MAX_PAGES = 10;
+const DEFAULT_EVENTS_PAGE_SIZE = 250;
+const DEFAULT_EVENTS_MAX_PAGES = 4;
+
+const ALLOWED_GET_PREFIXES = [
+  '/auth/v1/user',
+  '/rest/v1/staff_memberships',
+  '/rest/v1/ops_tasks',
+  '/rest/v1/properties',
+  '/rest/v1/units',
+  '/rest/v1/renewal_cases',
+  '/rest/v1/ops_events',
+] as const;
 
 /**
- * Validates that a configured Supabase URL uses HTTPS (or localhost for local Supabase CLI testing)
- * and has no credentials, fragments, or javascript:/data: schemes.
+ * Validates that a configured Staging Supabase URL resolves EXCLUSIVELY to the dedicated
+ * Oaktown staging origin (`https://plfzlbuoqqxfckslfrev.supabase.co`).
+ * Explicitly blocks production (`wjdzaexhhjsjtdgxivyw`), arbitrary Supabase projects,
+ * insecure HTTP, embedded credentials, paths/query strings, and malformed URLs.
  */
-export function validateSupabaseEndpointUrl(rawUrl: string): { valid: true; origin: string; host: string } | { valid: false; reason: string } {
+export function validateSupabaseEndpointUrl(
+  rawUrl: string,
+):
+  | { valid: true; origin: string; host: string; projectRef: typeof ALLOWED_STAGING_PROJECT_REF }
+  | { valid: false; code: 'invalid_url' | 'production_blocked'; reason: string } {
   const trimmed = rawUrl.trim();
-  if (!trimmed) return { valid: false, reason: 'Staging Supabase URL is blank.' };
+  if (!trimmed) {
+    return { valid: false, code: 'invalid_url', reason: 'Staging Supabase URL is blank.' };
+  }
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
-    return { valid: false, reason: 'Staging Supabase URL is malformed.' };
-  }
-  const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
-    return { valid: false, reason: 'Staging Supabase URL must use HTTPS.' };
+    return { valid: false, code: 'invalid_url', reason: 'Staging Supabase URL is malformed.' };
   }
   if (parsed.username || parsed.password) {
-    return { valid: false, reason: 'Staging Supabase URL must not embed credentials.' };
+    return {
+      valid: false,
+      code: 'invalid_url',
+      reason: 'Staging Supabase URL must not embed credentials.',
+    };
   }
-  return { valid: true, origin: parsed.origin, host: parsed.host };
+  if (parsed.protocol !== 'https:') {
+    return {
+      valid: false,
+      code: 'invalid_url',
+      reason: 'Staging Supabase URL must use HTTPS.',
+    };
+  }
+  const hostLower = parsed.host.toLowerCase();
+  if (
+    hostLower === BLOCKED_PRODUCTION_HOST ||
+    hostLower.includes(BLOCKED_PRODUCTION_PROJECT_REF)
+  ) {
+    return {
+      valid: false,
+      code: 'production_blocked',
+      reason: `Production Supabase host (${BLOCKED_PRODUCTION_HOST}) is strictly blocked in Staging Read-Only mode. Configure ${ALLOWED_STAGING_ORIGIN} only.`,
+    };
+  }
+  if (hostLower !== ALLOWED_STAGING_HOST) {
+    return {
+      valid: false,
+      code: 'invalid_url',
+      reason: `Unapproved Supabase host (${parsed.host}). Phase 1B Staging Read-Only only permits ${ALLOWED_STAGING_ORIGIN}.`,
+    };
+  }
+  if ((parsed.pathname && parsed.pathname !== '/') || parsed.search || parsed.hash) {
+    return {
+      valid: false,
+      code: 'invalid_url',
+      reason: `Staging Supabase URL must be the bare origin ${ALLOWED_STAGING_ORIGIN} with no extra path or query string.`,
+    };
+  }
+  return {
+    valid: true,
+    origin: ALLOWED_STAGING_ORIGIN,
+    host: ALLOWED_STAGING_HOST,
+    projectRef: ALLOWED_STAGING_PROJECT_REF,
+  };
+}
+
+function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
+  try {
+    const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (normalized.length % 4)) % 4;
+    const padded = normalized + '='.repeat(padLen);
+    const decoded =
+      typeof atob === 'function'
+        ? atob(padded)
+        : Buffer.from(padded, 'base64').toString('utf8');
+    const parsed = JSON.parse(decoded);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Validates that the configured publishable/anon key is not a `service_role` key
+ * and (when structured as a JWT) targets the dedicated staging project `plfzlbuoqqxfckslfrev`.
+ */
+export function validatePublishableAnonKey(
+  rawKey: string,
+): { valid: true } | { valid: false; code: 'invalid_key' | 'production_blocked'; reason: string } {
+  const key = rawKey.trim();
+  if (!key) {
+    return { valid: false, code: 'invalid_key', reason: 'Staging publishable anon key is missing.' };
+  }
+  if (key.startsWith('sb_secret_')) {
+    return {
+      valid: false,
+      code: 'invalid_key',
+      reason: 'Secret/service-role keys are forbidden in browser configuration. Use the Staging publishable anon key only.',
+    };
+  }
+  const parts = key.split('.');
+  if (parts.length === 3) {
+    const payload = decodeBase64UrlJson(parts[1]);
+    if (payload) {
+      const role = typeof payload.role === 'string' ? payload.role.toLowerCase() : '';
+      const ref = typeof payload.ref === 'string' ? payload.ref.toLowerCase() : '';
+      if (role && role !== 'anon') {
+        return {
+          valid: false,
+          code: 'invalid_key',
+          reason: `Forbidden Supabase key role "${role}". Only the publishable anon key is allowed in client code.`,
+        };
+      }
+      if (ref === BLOCKED_PRODUCTION_PROJECT_REF) {
+        return {
+          valid: false,
+          code: 'production_blocked',
+          reason: `Production Supabase key (${BLOCKED_PRODUCTION_PROJECT_REF}) is strictly blocked in Staging mode.`,
+        };
+      }
+      if (ref && ref !== ALLOWED_STAGING_PROJECT_REF) {
+        return {
+          valid: false,
+          code: 'invalid_key',
+          reason: `Supabase key project ref "${ref}" does not match dedicated Staging (${ALLOWED_STAGING_PROJECT_REF}).`,
+        };
+      }
+    }
+  }
+  return { valid: true };
+}
+
+/**
+ * Strict outbound Staging request guard:
+ * - Verifies exact allowed Staging origin (`https://plfzlbuoqqxfckslfrev.supabase.co`)
+ * - Blocks all non-GET/POST methods (`PATCH`, `PUT`, `DELETE`, etc.)
+ * - Requires authenticated JWT for every operational read endpoint (zero anonymous operational reads)
+ * - Allows `POST /rest/v1/rpc/ops_morning_plan` ONLY when body is `{ action: "head", payload: { work_date: "YYYY-MM-DD" } }`
+ * - Fails closed on all write RPCs (`ops_task_intake`, `ops_task_update_v1`, `ops_task_set_archived`, `save_property`, etc.)
+ */
+export function guardStagingRequest(params: {
+  origin: string;
+  method: string;
+  path: string;
+  body?: unknown;
+  hasAccessToken: boolean;
+}): { allowed: true } | { allowed: false; code: StagingBackendError['code']; reason: string } {
+  const hostCheck = validateSupabaseEndpointUrl(params.origin);
+  if (!hostCheck.valid) {
+    return { allowed: false, code: hostCheck.code, reason: hostCheck.reason };
+  }
+
+  const method = params.method.toUpperCase();
+  const rawPath = params.path.trim();
+  const [pathname, query = ''] = rawPath.split('?');
+
+  if (!pathname.startsWith('/') || pathname.includes('..') || pathname.includes('//')) {
+    return {
+      allowed: false,
+      code: 'write_blocked_readonly',
+      reason: `Blocked malformed Staging request path (${rawPath}).`,
+    };
+  }
+
+  if (method === 'GET') {
+    if (!params.hasAccessToken) {
+      return {
+        allowed: false,
+        code: 'invalid_credentials',
+        reason: `Anonymous read blocked (${pathname}): sign in with an authorized staff account first.`,
+      };
+    }
+    const isAllowedGet = ALLOWED_GET_PREFIXES.some((prefix) => pathname === prefix);
+    if (!isAllowedGet) {
+      return {
+        allowed: false,
+        code: 'write_blocked_readonly',
+        reason: `Blocked unapproved Staging GET endpoint (${pathname}).`,
+      };
+    }
+    return { allowed: true };
+  }
+
+  if (method === 'POST') {
+    if (pathname === '/auth/v1/token') {
+      const searchParams = new URLSearchParams(query);
+      if (searchParams.get('grant_type') !== 'password') {
+        return {
+          allowed: false,
+          code: 'write_blocked_readonly',
+          reason: 'Only password staff sign-in grant_type is allowed on /auth/v1/token in Phase 1B.',
+        };
+      }
+      return { allowed: true };
+    }
+
+    if (pathname === '/auth/v1/logout') {
+      if (!params.hasAccessToken) {
+        return {
+          allowed: false,
+          code: 'invalid_credentials',
+          reason: 'Cannot call /auth/v1/logout without an active session token.',
+        };
+      }
+      return { allowed: true };
+    }
+
+    if (pathname === '/rest/v1/rpc/ops_morning_plan') {
+      if (!params.hasAccessToken) {
+        return {
+          allowed: false,
+          code: 'invalid_credentials',
+          reason: 'Anonymous ops_morning_plan call blocked: authenticated staff session required.',
+        };
+      }
+      if (!params.body || typeof params.body !== 'object' || Array.isArray(params.body)) {
+        return {
+          allowed: false,
+          code: 'write_blocked_readonly',
+          reason: 'Blocked ops_morning_plan RPC: structured JSON body required.',
+        };
+      }
+      const bodyObj = params.body as Record<string, unknown>;
+      const topKeys = Object.keys(bodyObj);
+      if (topKeys.some((k) => k !== 'action' && k !== 'payload')) {
+        return {
+          allowed: false,
+          code: 'write_blocked_readonly',
+          reason: 'Blocked ops_morning_plan RPC: unexpected top-level payload keys.',
+        };
+      }
+      if (bodyObj.action !== 'head') {
+        return {
+          allowed: false,
+          code: 'write_blocked_readonly',
+          reason: `Blocked ops_morning_plan action "${String(bodyObj.action ?? '')}": only read-only action "head" is permitted in Phase 1B.`,
+        };
+      }
+      const inner = bodyObj.payload;
+      if (!inner || typeof inner !== 'object' || Array.isArray(inner)) {
+        return {
+          allowed: false,
+          code: 'write_blocked_readonly',
+          reason: 'Blocked ops_morning_plan(head): payload object with valid work_date is required.',
+        };
+      }
+      const innerObj = inner as Record<string, unknown>;
+      const innerKeys = Object.keys(innerObj);
+      if (
+        innerKeys.length !== 1 ||
+        innerKeys[0] !== 'work_date' ||
+        typeof innerObj.work_date !== 'string' ||
+        !isValidIsoDate(innerObj.work_date)
+      ) {
+        return {
+          allowed: false,
+          code: 'write_blocked_readonly',
+          reason: 'Blocked ops_morning_plan(head): payload must contain only a valid YYYY-MM-DD work_date.',
+        };
+      }
+      return { allowed: true };
+    }
+
+    return {
+      allowed: false,
+      code: 'write_blocked_readonly',
+      reason: `Write/RPC blocked (POST ${pathname}): Staging connection is strictly read-only in Phase 1B.`,
+    };
+  }
+
+  return {
+    allowed: false,
+    code: 'write_blocked_readonly',
+    reason: `Write method blocked (${method} ${pathname}): Staging connection is strictly read-only in Phase 1B.`,
+  };
 }
 
 /**
  * Inspects publishable Vite Staging env vars only (never service_role).
- * Live Operations remains strictly disabled in Phase 1.5.
+ * Live Operations remains strictly disabled in Phase 1B.
  */
 export function getStagingEnvConfig(
   envOverride?: Record<string, string | undefined>,
@@ -119,30 +414,50 @@ export function getStagingEnvConfig(
       configured: false,
       url: null,
       endpointHost: null,
+      hostVerified: false,
       anonKeyPresent: Boolean(anonKey),
       validationError: null,
+      validationErrorCode: 'unconfigured',
       liveEnabled: false,
     };
   }
 
-  const check = validateSupabaseEndpointUrl(rawUrl);
-  if (!check.valid) {
+  const urlCheck = validateSupabaseEndpointUrl(rawUrl);
+  if (!urlCheck.valid) {
     return {
       configured: false,
       url: null,
       endpointHost: null,
+      hostVerified: false,
       anonKeyPresent: true,
-      validationError: check.reason,
+      validationError: urlCheck.reason,
+      validationErrorCode: urlCheck.code,
+      liveEnabled: false,
+    };
+  }
+
+  const keyCheck = validatePublishableAnonKey(anonKey);
+  if (!keyCheck.valid) {
+    return {
+      configured: false,
+      url: null,
+      endpointHost: urlCheck.host,
+      hostVerified: false,
+      anonKeyPresent: true,
+      validationError: keyCheck.reason,
+      validationErrorCode: keyCheck.code,
       liveEnabled: false,
     };
   }
 
   return {
     configured: true,
-    url: check.origin,
-    endpointHost: check.host,
+    url: urlCheck.origin,
+    endpointHost: urlCheck.host,
+    hostVerified: true,
     anonKeyPresent: true,
     validationError: null,
+    validationErrorCode: null,
     liveEnabled: false,
   };
 }
@@ -150,19 +465,30 @@ export function getStagingEnvConfig(
 /**
  * Authenticated, strictly READ-ONLY Staging Supabase client modeled directly on Oaktown-ops V1 `cloud.js`
  * and `ops-task-reader.js`:
- * - Tokens are kept strictly in JavaScript memory (never written to localStorage/sessionStorage).
+ * - Pinned exclusively to dedicated Staging (`https://plfzlbuoqqxfckslfrev.supabase.co`); prod fails closed.
+ * - Tokens kept strictly in JavaScript memory (never written to localStorage/sessionStorage).
+ * - Monotonic `sessionEpoch` discards stale in-flight responses after logout, permission loss, or mode switch.
  * - Verifies active `staff_memberships` row before exposing any operational records.
- * - Hard-blocks all write mutations during Phase 1.5.
- * - Never silently falls back to synthetic/fictional data on error.
+ * - Bounded keyset pagination across all collections with explicit complete/partial/empty/permission_denied/unavailable diagnostics.
+ * - Hard-blocks all write mutations and unapproved RPCs via `guardStagingRequest`.
  */
 export class OaktownStagingReadOnlyClient {
   private tokenState: MemoryTokenState | null = null;
+  private sessionEpoch = 0;
   private readonly getEnv: () => Record<string, string | undefined>;
   private readonly fetchFn: typeof fetch;
+  private readonly pageSize: number;
+  private readonly maxPages: number;
+  private readonly eventsPageSize: number;
+  private readonly eventsMaxPages: number;
 
   constructor(options?: {
     env?: Record<string, string | undefined>;
     fetchImpl?: typeof fetch;
+    pageSize?: number;
+    maxPages?: number;
+    eventsPageSize?: number;
+    eventsMaxPages?: number;
   }) {
     this.getEnv = () =>
       options?.env ??
@@ -170,10 +496,18 @@ export class OaktownStagingReadOnlyClient {
         ? (import.meta as unknown as { env: Record<string, string | undefined> }).env
         : {});
     this.fetchFn = options?.fetchImpl ?? ((...args) => fetch(...args));
+    this.pageSize = options?.pageSize ?? DEFAULT_PAGE_SIZE;
+    this.maxPages = options?.maxPages ?? DEFAULT_MAX_PAGES;
+    this.eventsPageSize = options?.eventsPageSize ?? DEFAULT_EVENTS_PAGE_SIZE;
+    this.eventsMaxPages = options?.eventsMaxPages ?? DEFAULT_EVENTS_MAX_PAGES;
   }
 
   getSession(): BackendAuthSession | null {
     return this.tokenState?.session ?? null;
+  }
+
+  getSessionEpoch(): number {
+    return this.sessionEpoch;
   }
 
   getConfig(): StagingEnvConfig {
@@ -181,50 +515,85 @@ export class OaktownStagingReadOnlyClient {
   }
 
   /**
-   * Phase 1.5 Read-Only Hard Guard:
+   * Invalidates any active session epoch so stale in-flight fetches cannot commit
+   * after mode switch, logout, or permission loss.
+   */
+  invalidateInFlight(): number {
+    this.sessionEpoch += 1;
+    return this.sessionEpoch;
+  }
+
+  /**
+   * Phase 1B Read-Only Hard Guard:
    * Any attempted write in Staging Read-Only mode fails closed immediately.
    */
   assertReadOnlyWriteBlocked(operation: string): never {
     throw new StagingBackendError(
       'write_blocked_readonly',
-      `Write blocked (${operation}): Staging backend connection is strictly read-only during Phase 1.5 verification.`,
+      `Write blocked (${operation}): Staging backend connection is strictly read-only during Phase 1B verification.`,
     );
+  }
+
+  private assertEpochCurrent(startedEpoch: number) {
+    if (startedEpoch !== this.sessionEpoch) {
+      throw new StagingBackendError(
+        'session_superseded',
+        'Staging session changed or signed out while request was in flight; stale response discarded.',
+      );
+    }
   }
 
   private requireCredentials(): { url: string; anonKey: string } {
     const env = this.getEnv();
     const config = getStagingEnvConfig(env);
     if (config.validationError) {
-      throw new StagingBackendError('invalid_url', config.validationError);
+      throw new StagingBackendError(
+        config.validationErrorCode === 'production_blocked'
+          ? 'production_blocked'
+          : config.validationErrorCode === 'invalid_key'
+            ? 'invalid_key'
+            : 'invalid_url',
+        config.validationError,
+      );
     }
     const anonKey = (env.VITE_SUPABASE_STAGING_ANON_KEY ?? '').trim();
     if (!config.configured || !config.url || !anonKey) {
       throw new StagingBackendError(
         'unconfigured',
-        'Staging Supabase environment variables (VITE_SUPABASE_STAGING_URL and VITE_SUPABASE_STAGING_ANON_KEY) are not configured. No fictional fallback data will be shown.',
+        `Staging Supabase environment variables (VITE_SUPABASE_STAGING_URL="${ALLOWED_STAGING_ORIGIN}" and VITE_SUPABASE_STAGING_ANON_KEY) are not configured. No fictional fallback data will be shown.`,
       );
     }
     return { url: config.url, anonKey };
   }
 
-  private async requestJson<T>(
+  /**
+   * Executes a guarded Staging request. Exposed internally and testable for outbound method/body checks.
+   */
+  async requestJson<T>(
     path: string,
     options: {
-      method: 'GET' | 'POST';
+      method: string;
       body?: unknown;
       accessToken?: string;
-      allowReadOnlyRpc?: boolean;
+      expectedEpoch?: number;
     },
   ): Promise<T> {
-    if (options.method === 'POST') {
-      const isAuthPath = path.startsWith('/auth/v1/token') || path === '/auth/v1/logout';
-      const isReadOnlyPlanRpc = options.allowReadOnlyRpc && path === '/rest/v1/rpc/ops_morning_plan';
-      if (!isAuthPath && !isReadOnlyPlanRpc) {
-        this.assertReadOnlyWriteBlocked(`POST ${path}`);
-      }
+    const { url, anonKey } = this.requireCredentials();
+    const guard = guardStagingRequest({
+      origin: url,
+      method: options.method,
+      path,
+      body: options.body,
+      hasAccessToken: Boolean(options.accessToken),
+    });
+    if (!guard.allowed) {
+      throw new StagingBackendError(guard.code, guard.reason);
     }
 
-    const { url, anonKey } = this.requireCredentials();
+    if (options.expectedEpoch !== undefined) {
+      this.assertEpochCurrent(options.expectedEpoch);
+    }
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -241,11 +610,15 @@ export class OaktownStagingReadOnlyClient {
       }
 
       const response = await this.fetchFn(`${url}${path}`, {
-        method: options.method,
+        method: options.method.toUpperCase(),
         headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
         signal: controller.signal,
       });
+
+      if (options.expectedEpoch !== undefined) {
+        this.assertEpochCurrent(options.expectedEpoch);
+      }
 
       const text = await response.text();
       let parsed: unknown = null;
@@ -260,13 +633,39 @@ export class OaktownStagingReadOnlyClient {
       if (!response.ok) {
         const errObj = (parsed ?? {}) as { msg?: string; message?: string; error_description?: string };
         const detail = errObj.error_description || errObj.msg || errObj.message || `HTTP ${response.status}`;
-        if (response.status === 400 || response.status === 401) {
-          throw new StagingBackendError('invalid_credentials', `Authentication rejected by Staging Supabase: ${detail}`);
+        if (response.status === 401) {
+          throw new StagingBackendError(
+            'invalid_credentials',
+            `Authentication rejected by Staging Supabase: ${detail}`,
+            response.status,
+          );
         }
         if (response.status === 403) {
-          throw new StagingBackendError('rls_denied', `Access denied by Supabase RLS policy: ${detail}`);
+          throw new StagingBackendError(
+            'rls_denied',
+            `Access denied by Supabase RLS policy: ${detail}`,
+            response.status,
+          );
         }
-        throw new StagingBackendError('network_error', `Staging Supabase request failed (${response.status}): ${detail}`);
+        if (response.status === 400 && path.startsWith('/auth/v1/token')) {
+          throw new StagingBackendError(
+            'invalid_credentials',
+            `Authentication rejected by Staging Supabase: ${detail}`,
+            response.status,
+          );
+        }
+        if (response.status === 400 || response.status === 404) {
+          throw new StagingBackendError(
+            'schema_error',
+            `Staging endpoint or column unavailable (${response.status}): ${detail}`,
+            response.status,
+          );
+        }
+        throw new StagingBackendError(
+          'network_error',
+          `Staging Supabase request failed (${response.status}): ${detail}`,
+          response.status,
+        );
       }
 
       return parsed as T;
@@ -294,6 +693,9 @@ export class OaktownStagingReadOnlyClient {
       throw new StagingBackendError('invalid_credentials', 'Enter both your authorized staff email and password.');
     }
 
+    const startedEpoch = ++this.sessionEpoch;
+    this.tokenState = null;
+
     const authResp = await this.requestJson<{
       access_token?: string;
       refresh_token?: string;
@@ -302,6 +704,7 @@ export class OaktownStagingReadOnlyClient {
     }>('/auth/v1/token?grant_type=password', {
       method: 'POST',
       body: { email: cleanEmail, password },
+      expectedEpoch: startedEpoch,
     });
 
     if (!authResp.access_token) {
@@ -311,6 +714,7 @@ export class OaktownStagingReadOnlyClient {
     const who = await this.requestJson<{ id?: string; email?: string }>('/auth/v1/user', {
       method: 'GET',
       accessToken: authResp.access_token,
+      expectedEpoch: startedEpoch,
     });
 
     if (!who.id) {
@@ -322,6 +726,7 @@ export class OaktownStagingReadOnlyClient {
       {
         method: 'GET',
         accessToken: authResp.access_token,
+        expectedEpoch: startedEpoch,
       },
     );
 
@@ -336,6 +741,8 @@ export class OaktownStagingReadOnlyClient {
         'Account is signed in, but no active Oaktown staff_memberships record was found. Staging access denied.',
       );
     }
+
+    this.assertEpochCurrent(startedEpoch);
 
     const session: BackendAuthSession = {
       userId: who.id,
@@ -357,6 +764,7 @@ export class OaktownStagingReadOnlyClient {
   }
 
   async signOutStaff(): Promise<void> {
+    this.sessionEpoch += 1;
     const token = this.tokenState?.accessToken ?? null;
     this.tokenState = null;
     if (!token) return;
@@ -371,66 +779,329 @@ export class OaktownStagingReadOnlyClient {
   }
 
   /**
-   * Keyset-paginated read of `public.ops_tasks` mirroring V1 `ops-task-reader.js`
-   * (max 10 pages / 10,000 rows safety cap).
+   * Keyset-paginated read of `public.ops_tasks` mirroring V1 `ops-task-reader.js`:
+   * - Requests full column set including `task_code`, `parent_task_id`, `assigned_user_id`
+   * - Falls back cleanly on 400/404 if a legacy staging DB lacks `task_code`/`parent_task_id`
+   * - Verifies strictly increasing cursor IDs and rejects duplicate rows across pages
+   * - Marks `status: 'partial'`, `truncated: true` if page cap is reached with a full page
    */
-  private async fetchAllTasks(accessToken: string): Promise<RawSupabaseTaskRow[]> {
-    const select =
-      'id,property_id,unit_id,lease_id,renewal_case_id,workflow_key,task_title,status,priority,assigned_label,due_at,completed_at,notes,intake_details,archived_at,created_at,updated_at';
-    const all: RawSupabaseTaskRow[] = [];
-    let afterId: string | null = null;
+  private async fetchAllTasks(
+    accessToken: string,
+    startedEpoch: number,
+  ): Promise<{ rows: RawSupabaseTaskRow[]; diagnostic: CollectionDiagnostic }> {
+    const fullSelect =
+      'id,task_code,parent_task_id,task_title,status,priority,due_at,intake_details,assigned_label,assigned_user_id,property_id,unit_id,lease_id,renewal_case_id,notes,workflow_key,updated_at,completed_at,archived_at';
+    const legacySelect = fullSelect.replace('id,task_code,parent_task_id,', 'id,');
 
-    for (let page = 0; page < 10; page++) {
-      const cursorParam: string = afterId ? `&id=gt.${encodeURIComponent(afterId)}` : '';
-      const rows: RawSupabaseTaskRow[] = await this.requestJson<RawSupabaseTaskRow[]>(
-        `/rest/v1/ops_tasks?select=${select}&order=id.asc&limit=1000${cursorParam}`,
-        { method: 'GET', accessToken },
-      );
-      if (!Array.isArray(rows)) {
-        throw new StagingBackendError('schema_error', 'Unexpected ops_tasks response format from Staging Supabase.');
+    let select = fullSelect;
+    let legacyFallbackUsed = false;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const all: RawSupabaseTaskRow[] = [];
+      const seen = new Set<string>();
+      let afterId: string | null = null;
+      let pagesFetched = 0;
+      let truncated = false;
+      let retryWithLegacy = false;
+
+      for (let page = 0; page < this.maxPages; page++) {
+        this.assertEpochCurrent(startedEpoch);
+        const cursorParam = afterId ? `&id=gt.${encodeURIComponent(afterId)}` : '';
+        let rows: RawSupabaseTaskRow[];
+        try {
+          rows = await this.requestJson<RawSupabaseTaskRow[]>(
+            `/rest/v1/ops_tasks?select=${select}&order=id.asc&limit=${this.pageSize}${cursorParam}`,
+            { method: 'GET', accessToken, expectedEpoch: startedEpoch },
+          );
+        } catch (err) {
+          if (
+            select === fullSelect &&
+            err instanceof StagingBackendError &&
+            err.code === 'schema_error' &&
+            (err.httpStatus === 400 || err.httpStatus === 404)
+          ) {
+            select = legacySelect;
+            legacyFallbackUsed = true;
+            retryWithLegacy = true;
+            break;
+          }
+          throw err;
+        }
+
+        pagesFetched += 1;
+        if (!Array.isArray(rows) || rows.some((r) => !r || typeof r.id !== 'string' || !r.id)) {
+          throw new StagingBackendError('schema_error', 'Unexpected ops_tasks response format from Staging Supabase.');
+        }
+
+        for (const row of rows) {
+          if (seen.has(row.id) || (afterId !== null && row.id <= afterId)) {
+            throw new StagingBackendError(
+              'schema_error',
+              'ops_tasks pages changed or returned duplicate IDs while loading. Refresh to retry.',
+            );
+          }
+          seen.add(row.id);
+          all.push(row);
+          afterId = row.id;
+        }
+
+        if (rows.length < this.pageSize) {
+          break;
+        }
+        if (page === this.maxPages - 1) {
+          truncated = true;
+        }
       }
-      all.push(...rows);
-      if (rows.length < 1000) break;
-      const lastRow = rows[rows.length - 1];
-      afterId = lastRow?.id ?? null;
-      if (!afterId) break;
+
+      if (retryWithLegacy) continue;
+
+      return {
+        rows: all,
+        diagnostic: {
+          collection: 'ops_tasks',
+          status: truncated ? 'partial' : all.length === 0 ? 'empty' : 'complete',
+          totalReturned: all.length,
+          pagesFetched,
+          truncated,
+          legacyFallbackUsed,
+          errorCode: null,
+          errorMessage: truncated
+            ? `Reached page cap (${this.maxPages} pages / ${all.length} rows); snapshot is partial.`
+            : null,
+        },
+      };
     }
 
-    return all;
+    throw new StagingBackendError('schema_error', 'Unable to read ops_tasks from Staging Supabase.');
+  }
+
+  /**
+   * Generic bounded keyset-paginated table reader (`order=id.asc`) with explicit
+   * complete / partial / empty / permission_denied / unavailable diagnostics.
+   */
+  private async fetchKeysetCollection<TRow extends { id: string }>(params: {
+    collection: 'properties' | 'units' | 'renewal_cases';
+    select: string;
+    accessToken: string;
+    startedEpoch: number;
+  }): Promise<{ rows: TRow[]; diagnostic: CollectionDiagnostic }> {
+    const all: TRow[] = [];
+    const seen = new Set<string>();
+    let afterId: string | null = null;
+    let pagesFetched = 0;
+    let truncated = false;
+
+    for (let page = 0; page < this.maxPages; page++) {
+      this.assertEpochCurrent(params.startedEpoch);
+      const cursorParam: string = afterId ? `&id=gt.${encodeURIComponent(afterId)}` : '';
+      const rows: TRow[] = await this.requestJson<TRow[]>(
+        `/rest/v1/${params.collection}?select=${params.select}&order=id.asc&limit=${this.pageSize}${cursorParam}`,
+        { method: 'GET', accessToken: params.accessToken, expectedEpoch: params.startedEpoch },
+      );
+      pagesFetched += 1;
+      if (!Array.isArray(rows) || rows.some((r) => !r || typeof r.id !== 'string' || !r.id)) {
+        throw new StagingBackendError(
+          'schema_error',
+          `Unexpected ${params.collection} response format from Staging Supabase.`,
+        );
+      }
+      for (const row of rows) {
+        if (seen.has(row.id) || (afterId !== null && row.id <= afterId)) {
+          throw new StagingBackendError(
+            'schema_error',
+            `${params.collection} pages changed while loading. Refresh to retry.`,
+          );
+        }
+        seen.add(row.id);
+        all.push(row);
+        afterId = row.id;
+      }
+      if (rows.length < this.pageSize) break;
+      if (page === this.maxPages - 1) truncated = true;
+    }
+
+    return {
+      rows: all,
+      diagnostic: {
+        collection: params.collection,
+        status: truncated ? 'partial' : all.length === 0 ? 'empty' : 'complete',
+        totalReturned: all.length,
+        pagesFetched,
+        truncated,
+        errorCode: null,
+        errorMessage: truncated
+          ? `Reached page cap (${this.maxPages} pages / ${all.length} rows); collection is partial.`
+          : null,
+      },
+    };
+  }
+
+  /**
+   * Bounded pagination for `public.ops_events` (newest first via deterministic offset pages),
+   * visibly flagging `status: 'partial'`, `truncated: true` when the bounded audit window is full.
+   */
+  private async fetchBoundedEvents(
+    accessToken: string,
+    startedEpoch: number,
+  ): Promise<{ rows: RawSupabaseEventRow[]; diagnostic: CollectionDiagnostic }> {
+    const all: RawSupabaseEventRow[] = [];
+    const seen = new Set<string>();
+    let pagesFetched = 0;
+    let truncated = false;
+
+    for (let page = 0; page < this.eventsMaxPages; page++) {
+      this.assertEpochCurrent(startedEpoch);
+      const offset = page * this.eventsPageSize;
+      const rows = await this.requestJson<RawSupabaseEventRow[]>(
+        `/rest/v1/ops_events?select=id,entity_type,entity_id,event_type,actor_id,occurred_at,summary,event_metadata&order=occurred_at.desc,id.desc&limit=${this.eventsPageSize}&offset=${offset}`,
+        { method: 'GET', accessToken, expectedEpoch: startedEpoch },
+      );
+      pagesFetched += 1;
+      if (!Array.isArray(rows)) {
+        throw new StagingBackendError('schema_error', 'Unexpected ops_events response format from Staging Supabase.');
+      }
+      for (const row of rows) {
+        if (row?.id && !seen.has(row.id)) {
+          seen.add(row.id);
+          all.push(row);
+        }
+      }
+      if (rows.length < this.eventsPageSize) break;
+      if (page === this.eventsMaxPages - 1) truncated = true;
+    }
+
+    return {
+      rows: all,
+      diagnostic: {
+        collection: 'ops_events',
+        status: truncated ? 'partial' : all.length === 0 ? 'empty' : 'complete',
+        totalReturned: all.length,
+        pagesFetched,
+        truncated,
+        errorCode: null,
+        errorMessage: truncated
+          ? `Loaded most recent ${all.length} audit events (bounded ${this.eventsMaxPages}-page window); older events not fetched.`
+          : null,
+      },
+    };
   }
 
   /**
    * Retrieves tasks, properties, units, renewals, audit events, and approved SOD records
    * strictly read-only after staff authentication.
+   * Rejects stale responses if session signs out or changes mid-flight.
    */
   async fetchReadOnlySnapshot(easternWorkDate: string): Promise<StagingReadOnlySnapshot> {
     if (!this.tokenState?.accessToken) {
-      throw new StagingBackendError('invalid_credentials', 'Sign in with an authorized staff account before reading Staging records.');
+      throw new StagingBackendError(
+        'invalid_credentials',
+        'Sign in with an authorized staff account before reading Staging records.',
+      );
     }
-    const token = this.tokenState.accessToken;
+    if (!isValidIsoDate(easternWorkDate)) {
+      throw new StagingBackendError('schema_error', 'A valid Eastern YYYY-MM-DD work date is required.');
+    }
 
-    const [rawTasks, rawProperties, rawUnits, rawRenewals, rawEvents] = await Promise.all([
-      this.fetchAllTasks(token),
-      this.requestJson<RawSupabasePropertyRow[]>(
-        '/rest/v1/properties?select=id,portfolio_id,street_address,unit,city,state,postal_code,landlord_entity,portfolio_state,updated_at&order=street_address.asc&limit=1000',
-        { method: 'GET', accessToken: token },
-      ),
-      this.requestJson<RawSupabaseUnitRow[]>(
-        '/rest/v1/units?select=id,property_id,unit_code,unit_label,unit_class,occupancy_status,managed_by,verification_status&order=unit_code.asc&limit=1000',
-        { method: 'GET', accessToken: token },
-      ),
-      this.requestJson<RawSupabaseRenewalRow[]>(
-        '/rest/v1/renewal_cases?select=id,property_id,unit_id,lease_id,oak_record_id,category,current_status,action_status,signature_status,turbo_tenant_status,next_action,action_owner_label,recorded_end,is_applicable&limit=1000',
-        { method: 'GET', accessToken: token },
-      ),
-      this.requestJson<RawSupabaseEventRow[]>(
-        '/rest/v1/ops_events?select=id,entity_type,entity_id,event_type,actor_id,occurred_at,summary,event_metadata&order=occurred_at.desc&limit=250',
-        { method: 'GET', accessToken: token },
-      ),
+    const token = this.tokenState.accessToken;
+    const startedEpoch = this.sessionEpoch;
+
+    const wrapAuxiliary = async <TRow>(
+      collection: CollectionDiagnostic['collection'],
+      fn: () => Promise<{ rows: TRow[]; diagnostic: CollectionDiagnostic }>,
+    ): Promise<{ rows: TRow[]; diagnostic: CollectionDiagnostic }> => {
+      try {
+        return await fn();
+      } catch (err) {
+        if (err instanceof StagingBackendError) {
+          if (err.code === 'session_superseded' || err.code === 'invalid_credentials') {
+            throw err;
+          }
+          if (err.code === 'rls_denied') {
+            return {
+              rows: [],
+              diagnostic: {
+                collection,
+                status: 'permission_denied',
+                totalReturned: 0,
+                pagesFetched: 0,
+                truncated: false,
+                errorCode: err.code,
+                errorMessage: err.message,
+              },
+            };
+          }
+          return {
+            rows: [],
+            diagnostic: {
+              collection,
+              status: 'unavailable',
+              totalReturned: 0,
+              pagesFetched: 0,
+              truncated: false,
+              errorCode: err.code,
+              errorMessage: err.message,
+            },
+          };
+        }
+        return {
+          rows: [],
+          diagnostic: {
+            collection,
+            status: 'unavailable',
+            totalReturned: 0,
+            pagesFetched: 0,
+            truncated: false,
+            errorCode: 'network_error',
+            errorMessage: err instanceof Error ? err.message : `Unable to load ${collection}.`,
+          },
+        };
+      }
+    };
+
+    // Primary ops_tasks read fails closed on RLS/auth/network errors (zero silent fallback).
+    const tasksPromise = this.fetchAllTasks(token, startedEpoch);
+    const propertiesPromise = wrapAuxiliary('properties', () =>
+      this.fetchKeysetCollection<RawSupabasePropertyRow>({
+        collection: 'properties',
+        select: 'id,portfolio_id,street_address,unit,city,state,postal_code,landlord_entity,portfolio_state,updated_at',
+        accessToken: token,
+        startedEpoch,
+      }),
+    );
+    const unitsPromise = wrapAuxiliary('units', () =>
+      this.fetchKeysetCollection<RawSupabaseUnitRow>({
+        collection: 'units',
+        select: 'id,property_id,unit_code,unit_label,unit_class,occupancy_status,managed_by,verification_status',
+        accessToken: token,
+        startedEpoch,
+      }),
+    );
+    const renewalsPromise = wrapAuxiliary('renewal_cases', () =>
+      this.fetchKeysetCollection<RawSupabaseRenewalRow>({
+        collection: 'renewal_cases',
+        select: 'id,property_id,unit_id,lease_id,oak_record_id,category,current_status,action_status,signature_status,turbo_tenant_status,next_action,action_owner_label,recorded_end,is_applicable',
+        accessToken: token,
+        startedEpoch,
+      }),
+    );
+    const eventsPromise = wrapAuxiliary('ops_events', () =>
+      this.fetchBoundedEvents(token, startedEpoch),
+    );
+
+    const [tasksRes, propsRes, unitsRes, renewalsRes, eventsRes] = await Promise.all([
+      tasksPromise,
+      propertiesPromise,
+      unitsPromise,
+      renewalsPromise,
+      eventsPromise,
     ]);
 
+    this.assertEpochCurrent(startedEpoch);
+
     // Read-only approved SOD check via V1 `ops_morning_plan` RPC (`action: 'head'`)
+    // Explicitly distinguishes `approved`, `empty`, `permission_denied`, and `unavailable`.
     let sodApproval: SodApprovalProof | null = null;
+    let sodHeadStatus: SodHeadStatus = 'empty';
     let sodReadNote: string | null = null;
     try {
       const headResp = await this.requestJson<RawMorningPlanHeadResponse>(
@@ -438,43 +1109,64 @@ export class OaktownStagingReadOnlyClient {
         {
           method: 'POST',
           accessToken: token,
-          allowReadOnlyRpc: true,
+          expectedEpoch: startedEpoch,
           body: { action: 'head', payload: { work_date: easternWorkDate } },
         },
       );
       sodApproval = mapSupabaseMorningPlanHead(headResp);
-      if (!sodApproval) {
+      if (sodApproval) {
+        sodHeadStatus = 'approved';
+        sodReadNote = null;
+      } else {
+        sodHeadStatus = 'empty';
         sodReadNote = `No approved SOD record found for Eastern date ${easternWorkDate}.`;
       }
     } catch (err) {
-      if (err instanceof StagingBackendError && (err.code === 'invalid_credentials' || err.code === 'rls_denied')) {
-        throw err;
+      if (err instanceof StagingBackendError) {
+        if (err.code === 'session_superseded' || err.code === 'invalid_credentials') {
+          throw err;
+        }
+        if (err.code === 'rls_denied') {
+          sodHeadStatus = 'permission_denied';
+          sodReadNote = `ops_morning_plan(head) denied by RLS: ${err.message}`;
+        } else {
+          sodHeadStatus = 'unavailable';
+          sodReadNote = `ops_morning_plan(head) unavailable (${err.code}): ${err.message}`;
+        }
+      } else {
+        sodHeadStatus = 'unavailable';
+        sodReadNote = 'ops_morning_plan(head) failed unexpectedly; SOD approval status is unavailable (not empty).';
       }
-      sodReadNote = 'ops_morning_plan RPC unavailable on this staging snapshot; SOD approval shown as unverified.';
     }
 
-    const properties = rawProperties.map(mapSupabaseProperty);
-    const units = rawUnits.map(mapSupabaseUnit);
+    this.assertEpochCurrent(startedEpoch);
+
+    const properties = propsRes.rows
+      .map(mapSupabaseProperty)
+      .sort((a, b) => a.streetAddress.localeCompare(b.streetAddress));
+    const units = unitsRes.rows
+      .map(mapSupabaseUnit)
+      .sort((a, b) => (a.unitCode ?? a.unitLabel ?? '').localeCompare(b.unitCode ?? b.unitLabel ?? ''));
     const propertyMap = new Map(properties.map((p) => [p.id, p]));
     const unitMap = new Map(units.map((u) => [u.id, u]));
 
     const auditCountMap = new Map<string, number>();
-    for (const ev of rawEvents) {
+    for (const ev of eventsRes.rows) {
       if (ev.entity_id) {
         auditCountMap.set(ev.entity_id, (auditCountMap.get(ev.entity_id) ?? 0) + 1);
       }
     }
 
-    const tasks = rawTasks
+    const tasks = tasksRes.rows
       .filter((row) => !row.archived_at)
       .map((row) => mapSupabaseTask(row, propertyMap, unitMap, auditCountMap));
 
     const taskMap = new Map(tasks.map((t) => [t.id, t]));
-    const renewals = rawRenewals
+    const renewals = renewalsRes.rows
       .map((row) => mapSupabaseRenewal(row, propertyMap, unitMap, tasks, easternWorkDate))
       .filter((item): item is RenewalWatchItem => Boolean(item));
 
-    const { auditEvents, activities } = mapSupabaseEvents(rawEvents, taskMap);
+    const { auditEvents, activities } = mapSupabaseEvents(eventsRes.rows, taskMap);
 
     return {
       tasks,
@@ -484,7 +1176,15 @@ export class OaktownStagingReadOnlyClient {
       activities,
       auditEvents,
       sodApproval,
+      sodHeadStatus,
       sodReadNote,
+      diagnostics: {
+        ops_tasks: tasksRes.diagnostic,
+        properties: propsRes.diagnostic,
+        units: unitsRes.diagnostic,
+        renewal_cases: renewalsRes.diagnostic,
+        ops_events: eventsRes.diagnostic,
+      },
       fetchedAt: new Date().toISOString(),
     };
   }

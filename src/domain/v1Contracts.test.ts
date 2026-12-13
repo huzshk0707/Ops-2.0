@@ -140,7 +140,7 @@ test('validateTaskIntakeProposal never fabricates urgency/dates and catches dupl
   );
 });
 
-test('planTaskEdit and planArchiveOrRestoreTask preserve relational IDs, microsecond versions, and PR #92 restore-to-in_progress', () => {
+test('planTaskEdit and planArchiveOrRestoreTask preserve relational IDs, microsecond versions, 200-char cap, and V1 PR #92 restore-status preservation', () => {
   const task = sampleTask();
   const edit = planTaskEdit(task, {
     nextAction: 'Confirmed statement balance; ready for draft review',
@@ -152,25 +152,39 @@ test('planTaskEdit and planArchiveOrRestoreTask preserve relational IDs, microse
   assert.equal(edit.expectedUpdatedAt, '2026-12-12T15:20:33.123456+00:00');
   assert.deepEqual(edit.changedFields, ['nextAction', 'followUpDate']);
 
+  // V1 ops_task_update_v1 enforces max 200 chars on title
+  assert.throws(() => planTaskEdit(task, { title: 'A'.repeat(201) }), /200/);
   assert.throws(() => planTaskEdit(task, { status: 'waiting', waitingOn: null }), /waitingOn/);
 
   const archivedPlan = planArchiveOrRestoreTask(task, 'archive', 'Duplicate created during rehearsal');
   assert.equal(archivedPlan.resultingArchived, true);
   assert.equal(archivedPlan.expectedUpdatedAt, task.updatedAt);
 
-  const archivedTask = sampleTask({ archived: true, status: 'pending' });
-  const restorePlan = planArchiveOrRestoreTask(archivedTask, 'restore', 'Reopened for follow-up');
+  // V1 task_cleanup_v1.sql & today-history.js (PR #92): restore clears archived_at and preserves saved task.status
+  const archivedPendingTask = sampleTask({ archived: true, status: 'pending' });
+  const restorePlan = planArchiveOrRestoreTask(archivedPendingTask, 'restore', 'Reopened for follow-up');
   assert.equal(restorePlan.resultingArchived, false);
-  assert.equal(restorePlan.resultingStatus, 'in_progress');
+  assert.equal(restorePlan.resultingStatus, 'pending');
+
+  const archivedWaitingTask = sampleTask({ archived: true, status: 'waiting', waitingOn: 'Leslie' });
+  const restoreWaiting = planArchiveOrRestoreTask(archivedWaitingTask, 'restore', 'Restored waiting task');
+  assert.equal(restoreWaiting.resultingStatus, 'waiting');
 });
 
-test('partitionMorningSnapshot enforces PR #96 dependency-first partition, hero deduplication, and undated-never-late', () => {
+test('partitionMorningSnapshot enforces PR #96 dependency-first partition, earliest due/follow-up date, hero deduplication, and undated-never-late', () => {
   const today = '2026-12-12';
   const overdue = sampleTask({
     id: 't-overdue',
     code: 'OAK-1',
     priorityLevel: 3,
     dueDate: '2026-12-10',
+  });
+  const followUpDueToday = sampleTask({
+    id: 't-followup-today',
+    code: 'OAK-1B',
+    priorityLevel: 3,
+    dueDate: '2026-12-20',
+    followUpDate: '2026-12-12',
   });
   const highUndated = sampleTask({
     id: 't-high-undated',
@@ -195,9 +209,20 @@ test('partitionMorningSnapshot enforces PR #96 dependency-first partition, hero 
     waitingOn: 'Leslie',
     blockedReason: 'Waiting on owner rent approval',
   });
+  const cancelledRaw = sampleTask({
+    id: 't-cancelled-raw',
+    code: 'OAK-5',
+    priorityLevel: 1,
+    status: 'deferred',
+    rawStatus: 'cancelled',
+    dueDate: '2026-12-09',
+  });
 
-  const snap = partitionMorningSnapshot([normalUndated, urgentWaiting, highUndated, overdue], today);
-  assert.equal(snap.attentionCount, 1); // Only overdue actionable; urgentWaiting partitioned to Waiting first!
+  const snap = partitionMorningSnapshot(
+    [normalUndated, urgentWaiting, highUndated, overdue, followUpDueToday, cancelledRaw],
+    today,
+  );
+  assert.equal(snap.attentionCount, 2); // overdue + followUpDueToday (earliest of due/followUp); urgentWaiting partitioned to Waiting; cancelledRaw excluded
   assert.equal(snap.highActionableCount, 1); // highUndated is high actionable, NOT late
   assert.equal(snap.waitingCount, 1);
   assert.equal(snap.waitingTasks[0].priorityLevel, 1);
@@ -205,6 +230,12 @@ test('partitionMorningSnapshot enforces PR #96 dependency-first partition, hero 
   assert.equal(snap.heroMode, 'first_eligible');
   assert.equal(
     snap.visibleListWithoutHero.some((t) => t.id === 't-overdue'),
+    false,
+  );
+  assert.equal(
+    snap.attentionTasks.some((t) => t.id === 't-cancelled-raw') ||
+      snap.highActionableTasks.some((t) => t.id === 't-cancelled-raw') ||
+      snap.visibleListWithoutHero.some((t) => t.id === 't-cancelled-raw'),
     false,
   );
 

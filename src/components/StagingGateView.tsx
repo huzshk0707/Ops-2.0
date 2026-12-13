@@ -56,16 +56,18 @@ export function StagingGateView({
               <span>STAGING / TEST BACKEND · READ-ONLY GATE</span>
             </p>
             <h1 id="staging-gate-heading" className="mt-2 font-display text-2xl font-semibold text-slate-100">
-              {!stagingConfig.configured
-                ? 'Staging Supabase Not Configured'
-                : backendState.status === 'error'
-                  ? 'Staging Connection Failed — No Demo Fallback'
-                  : backendState.status === 'connecting'
-                    ? 'Verifying Staging Staff Session…'
-                    : 'Authorized Staff Sign-In Required'}
+              {backendState.errorCode === 'production_blocked'
+                ? 'Production Host Blocked — Staging Only'
+                : !stagingConfig.configured
+                  ? 'Staging Supabase Not Configured'
+                  : backendState.status === 'error'
+                    ? 'Staging Connection Failed — No Demo Fallback'
+                    : backendState.status === 'connecting'
+                      ? 'Verifying Staging Staff Session…'
+                      : 'Authorized Staff Sign-In Required'}
             </h1>
             <p className="mt-1.5 text-sm text-slate-400">
-              Fictional synthetic data is strictly withheld while Staging mode is active. Connect to an authorized Staging Supabase instance or explicitly return to Synthetic Demo Mode.
+              Fictional synthetic data is strictly withheld while Staging mode is active. Only the dedicated Staging project (<code className="text-slate-200">plfzlbuoqqxfckslfrev.supabase.co</code>) is permitted; Production (<code className="text-slate-300">wjdzaexhhjsjtdgxivyw</code>) is hard-blocked.
             </p>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-700 bg-[#0A111D] px-2.5 py-1 text-[11px] font-medium text-slate-300">
@@ -82,7 +84,7 @@ export function StagingGateView({
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
             <div className="space-y-1">
               <p className="font-semibold text-amber-300">
-                Connection Error ({backendState.errorCode ?? 'error'})
+                Staging Diagnostic ({backendState.errorCode ?? 'error'})
               </p>
               <p className="leading-relaxed">{backendState.errorMessage}</p>
             </div>
@@ -92,31 +94,32 @@ export function StagingGateView({
         {!stagingConfig.configured ? (
           <div className="rounded-xl border border-slate-800 bg-[#080E18] p-4 space-y-3 text-xs text-slate-300">
             <p className="font-medium text-slate-200">
-              Configure your Staging publishable client variables in <code className="text-[#38BDF8]">.env.local</code>:
+              Configure the pinned Staging publishable client variables in <code className="text-[#38BDF8]">.env.local</code>:
             </p>
             <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-[#05080F] p-3 font-mono-tabular text-[11px] text-slate-300">
-{`VITE_SUPABASE_STAGING_URL="https://<your-staging-project>.supabase.co"
-VITE_SUPABASE_STAGING_ANON_KEY="<your-staging-publishable-anon-key>"`}
+{`VITE_SUPABASE_STAGING_URL="https://plfzlbuoqqxfckslfrev.supabase.co"
+VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"`}
             </pre>
             <ul className="space-y-1 text-[11px] text-slate-400">
               <li className="flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                Reads ops_tasks, properties, units, renewal_cases, ops_events, and ops_morning_plan (head) only.
+                Strict host allowlist: permits only plfzlbuoqqxfckslfrev.supabase.co (blocks wjdzaexhhjsjtdgxivyw and service_role keys).
               </li>
               <li className="flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                Verifies active staff_memberships RLS before rendering any record.
+                Reads ops_tasks, properties, units, renewal_cases, ops_events, and ops_morning_plan (action: "head" only).
               </li>
               <li className="flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                Zero production writes, zero migrations executed, zero silent fallback.
+                Verifies active staff_memberships RLS before rendering any record; zero writes, zero silent fallback.
               </li>
             </ul>
           </div>
         ) : backendState.session ? (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#080E18] p-4 text-xs">
             <span className="text-slate-300">
-              Authenticated as <strong>{backendState.session.email}</strong> ({backendState.session.staffRole})
+              Authenticated as <strong>{backendState.session.email}</strong> ({backendState.session.staffRole}) on{' '}
+              <code className="text-emerald-300">{stagingConfig.endpointHost}</code>
             </span>
             <button
               type="button"
@@ -129,8 +132,14 @@ VITE_SUPABASE_STAGING_ANON_KEY="<your-staging-publishable-anon-key>"`}
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-slate-800 bg-[#080E18] p-5">
-            <div className="text-xs text-slate-400">
-              Target Staging Host: <span className="font-mono-tabular text-slate-200">{stagingConfig.endpointHost}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span>
+                Verified Staging Host:{' '}
+                <span className="font-mono-tabular text-emerald-300">{stagingConfig.endpointHost}</span>
+              </span>
+              <span className="font-mono-tabular text-[11px] text-slate-500">
+                Production host hard-blocked
+              </span>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
