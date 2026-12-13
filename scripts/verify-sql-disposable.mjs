@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -7,89 +7,64 @@ const PG_URL = process.env.DISPOSABLE_PG_URL || '';
 const SQL_DIR = path.resolve(process.cwd(), 'docs/sql/phase1c-candidate');
 
 function assertDisposableTarget(urlString) {
-  if (!urlString) {
-    throw new Error(
-      'DISPOSABLE_PG_URL is required (e.g. postgresql://postgres:postgres@127.0.0.1:5432/oaktown_disposable_ci). Refusing to run.',
-    );
-  }
-  const lower = urlString.toLowerCase();
-  if (
-    lower.includes('supabase.co') ||
-    lower.includes('plfzlbuoqqxfckslfrev') ||
-    lower.includes('wjdzaexhhjsjtdgxivyw')
-  ) {
-    throw new Error('SECURITY BLOCK: Refusing to run disposable SQL harness against any Supabase host!');
+  // Validate the raw libpq URI, before URL normalization. Never pass through
+  // query parameters, multi-host lists, encoded delimiters or ambient PGHOSTADDR.
+  if (!/^postgres(?:ql)?:\/\/postgres(?::[a-zA-Z0-9_.-]+)?@(?:127\.0\.0\.1|localhost)(?::[1-9]\d{0,4})?\/oaktown_disposable_ci$/.test(urlString)) {
+    throw new Error('Refusing connection outside the local disposable database contract.');
   }
   const parsed = new URL(urlString);
-  if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
-    throw new Error(`Invalid protocol "${parsed.protocol}" for DISPOSABLE_PG_URL.`);
-  }
-  if (!['127.0.0.1', 'localhost'].includes(parsed.hostname)) {
-    throw new Error(`Refusing non-local host "${parsed.hostname}" for disposable SQL harness.`);
-  }
-  if (parsed.pathname !== '/oaktown_disposable_ci') {
-    throw new Error(
-      `Refusing database "${parsed.pathname}" — disposable harness requires "/oaktown_disposable_ci".`,
-    );
-  }
+  if (parsed.pathname !== '/oaktown_disposable_ci') throw new Error('Wrong disposable database');
+  parsed.hostname = '127.0.0.1';
+  return parsed.href;
 }
+
+const localUrl = assertDisposableTarget(PG_URL);
+const psqlOptions = {
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'pipe'],
+  env: { PATH: process.env.PATH, LC_ALL: 'C', PGCONNECT_TIMEOUT: '5' },
+};
+const psqlArgs = [localUrl, '-X', '-w', '-q', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'];
 
 function runPsqlFile(fileName, { expectFailureCode } = {}) {
   const fullPath = path.join(SQL_DIR, fileName);
   assert.ok(fs.existsSync(fullPath), `Missing SQL file: ${fileName}`);
-  try {
-    const out = execFileSync(
-      'psql',
-      [PG_URL, '-v', 'ON_ERROR_STOP=1', '-X', '-q', '-f', fullPath],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-    );
-    if (expectFailureCode) {
-      throw new Error(`Expected ${fileName} to fail with ${expectFailureCode}, but it succeeded.`);
-    }
-    return out.trim();
-  } catch (err) {
-    if (expectFailureCode) {
-      const stderr = String(err.stderr || err.message || '');
-      if (stderr.includes(expectFailureCode) || err.status !== 0) {
-        return stderr;
-      }
-      throw new Error(`Expected failure (${expectFailureCode}) for ${fileName}, got: ${stderr}`);
-    }
-    throw new Error(`psql file ${fileName} failed:\n${err.stderr || err.message}`);
+  const result = spawnSync('psql', [...psqlArgs, '-f', fullPath], psqlOptions);
+  if (result.error) throw result.error;
+  if (expectFailureCode) {
+    // Exit 3 specifically means a script failed with ON_ERROR_STOP.
+    const state = result.stderr.match(/^psql:.*?:\d+: ERROR:  ([A-Z0-9]{5}):/m)?.[1];
+    assert.equal(result.status, 3, `Expected a SQL script failure in ${fileName}: ${result.stderr}`);
+    assert.equal(state, expectFailureCode, `Wrong SQLSTATE in ${fileName}: ${result.stderr}`);
+    return;
   }
+  assert.equal(result.status, 0, `psql file ${fileName} failed:\n${result.stderr}`);
+  return result.stdout.trim();
+}
+
+function sessionSetup(role, claims) {
+  assert.ok([null, 'anon', 'authenticated'].includes(role));
+  const statements = [];
+  if (role) statements.push(`set local role ${role};`);
+  if (claims) statements.push(`set local request.jwt.claims = '${JSON.stringify(claims).replaceAll("'", "''")}';`);
+  return statements.join('\n');
 }
 
 function runSql(sql, { role = null, claims = null } = {}) {
-  const prefixLines = [];
-  if (claims) {
-    const claimsJson = JSON.stringify(claims).replace(/'/g, "''");
-    prefixLines.push(`select set_config('request.jwt.claims', '${claimsJson}', true);`);
-  }
-  if (role) {
-    prefixLines.push(`set local role ${role};`);
-  }
-  const fullSql = `begin;\n${prefixLines.join('\n')}\n${sql}\ncommit;`;
+  const fullSql = `begin;\n${sessionSetup(role, claims)}\n${sql}\ncommit;`;
   const out = execFileSync(
     'psql',
-    [PG_URL, '-v', 'ON_ERROR_STOP=1', '-X', '-t', '-A', '-q', '-c', fullSql],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    [...psqlArgs, '-t', '-A', '-c', fullSql],
+    psqlOptions,
   );
   return out.trim();
 }
 
 function expectSqlError(sql, expectedCode, { role = null, claims = null, label = '' } = {}) {
-  const prefixLines = [];
-  if (claims) {
-    const claimsJson = JSON.stringify(claims).replace(/'/g, "''");
-    prefixLines.push(`select set_config('request.jwt.claims', '${claimsJson}', true);`);
-  }
-  if (role) {
-    prefixLines.push(`set local role ${role};`);
-  }
   // Wrap in DO block to capture exact SQLSTATE reliably across psql output formats
   const wrapped = `
 begin;
-${prefixLines.join('\n')}
+${sessionSetup(role, claims)}
 do $test$
 declare
   got_state text;
@@ -113,8 +88,8 @@ rollback;
 `;
   execFileSync(
     'psql',
-    [PG_URL, '-v', 'ON_ERROR_STOP=1', '-X', '-q', '-c', wrapped],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    [...psqlArgs, '-c', wrapped],
+    psqlOptions,
   );
 }
 
@@ -157,8 +132,55 @@ const LEASE1 = '60000000-0000-4000-8000-000000000001';
 const RENEWAL1 = '70000000-0000-4000-8000-000000000001';
 const TASK1 = '80000000-0000-4000-8000-000000000001';
 
+const editorSession = { role: 'authenticated', claims: EDITOR };
+
+// Compare complete ordered row images, including evidence, versions and journal entries.
+function snapshot(includePrivate = false) {
+  const relations = ['public.ops_tasks', 'public.ops_events'];
+  if (includePrivate) relations.push('ops_intake_private.sessions', 'ops_intake_private.items',
+    'ops_intake_private.receipts', 'ops_plan_private.plan_requests');
+  return relations.map(table => runSql(`select jsonb_agg(to_jsonb(r) order by to_jsonb(r)) from ${table} r;`));
+}
+
+function foundationAccess() {
+  return runSql(`select c.relname, c.relrowsecurity, c.relacl, p.policyname, p.cmd, p.roles, p.qual
+    from pg_class c join pg_policies p on p.tablename=c.relname and p.schemaname='public'
+    where c.relnamespace='public'::regnamespace order by c.relname,p.policyname;`);
+}
+
+function verifyRpcBoundary() {
+  const functions = JSON.parse(runSql(`select jsonb_agg(p.proname order by p.proname)
+    from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname in ('public','ops_task_private','ops_plan_private','ops_intake_private')
+      and has_function_privilege('authenticated',p.oid,'EXECUTE');`));
+  assert.deepEqual(functions, ['morning_plan','ops_morning_plan','ops_task_intake','ops_task_set_archived',
+    'ops_task_update_v1','run','set_archived','update_v1']);
+  assert.equal(runSql(`select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname in ('public','ops_task_private','ops_plan_private','ops_intake_private') and
+    (p.proowner <> 'postgres'::regrole or p.proconfig is distinct from array['search_path=""']
+     or has_function_privilege('anon',p.oid,'EXECUTE')
+     or (n.nspname='public' and p.prosecdef)
+     or (n.nspname<>'public' and (has_schema_privilege('authenticated',n.oid,'USAGE')
+       or has_schema_privilege('anon',n.oid,'USAGE')
+       or (has_function_privilege('authenticated',p.oid,'EXECUTE') and not p.prosecdef))));`), '0');
+  for (const table of ['ops_tasks','ops_events']) {
+    for (const command of ['insert','update','delete','truncate']) {
+      assert.equal(runSql(`select has_table_privilege('authenticated','public.${table}','${command}');`), 'f');
+    }
+  }
+  expectSqlError("perform ops_intake_private.run('new', null, '{}'::jsonb);", '42501', editorSession);
+  expectSqlError("perform ops_plan_private.morning_plan('head','{}'::jsonb);", '42501', editorSession);
+  expectSqlError("perform ops_task_private.set_archived(null,null,true);", '42501', editorSession);
+}
+
 function main() {
-  assertDisposableTarget(PG_URL);
+  for (const bad of ['?host=example.invalid', '?hostaddr=1.2.3.4', '?service=test', '#fragment']) {
+    assert.throws(() => assertDisposableTarget(PG_URL + bad), /Refusing/);
+  }
+  for (const host of ['remote.invalid','plfzlbuoqqxfckslfrev.supabase.co','wjdzaexhhjsjtdgxivyw.supabase.co','localhost,example.org','127.0.0.1%2Cremote']) {
+    assert.throws(() => assertDisposableTarget(`postgresql://postgres@${host}/oaktown_disposable_ci`), /Refusing/);
+  }
+  assert.throws(() => JSON.parse(runSql("select '{}'::jsonb union all select '{}'::jsonb;")), SyntaxError);
 
   // 0. Verify disposable PostgreSQL 16+ identity
   const identity = runSql(
@@ -171,6 +193,13 @@ function main() {
 
   // 1. Apply synthetic read-only baseline
   runPsqlFile('99_disposable_ci_baseline_readonly_foundation.sql');
+  const baseline = snapshot();
+  assert.deepEqual(baseline.map(rows => JSON.parse(rows).length), [4,4]);
+  const access = foundationAccess();
+  const stub = "select pg_get_functiondef('public.ops_morning_plan(text,jsonb)'::regprocedure), proacl from pg_proc where oid='public.ops_morning_plan(text,jsonb)'::regprocedure;";
+  const baselineStub = runSql(stub);
+  assert.equal(runSql("select string_agg(relname,',' order by relname) from pg_class where relnamespace='public'::regnamespace and relkind='r';"),
+    'ops_events,ops_tasks,properties,renewal_cases,staff_memberships,units');
   const baselineHead = JSON.parse(
     runSql(`select public.ops_morning_plan('head', '{"work_date":"2026-12-12"}'::jsonb);`, {
       role: 'authenticated',
@@ -181,12 +210,26 @@ function main() {
   assert.equal(baselineHead.approval_id, null);
   console.log('[2/9] Applied synthetic read-only foundation baseline & verified Viewer head stub.');
 
+  // Simulate a column-level ACL regression in the local fixture only.
+  runSql('grant update(task_title) on public.ops_tasks to authenticated;');
+  runPsqlFile('01_staging_phase1c_reviewed_execution_candidate.sql', { expectFailureCode: '42501' });
+  runSql('revoke update(task_title) on public.ops_tasks from authenticated;');
+
   // 2. Apply Phase 1C candidate migration
   runPsqlFile('01_staging_phase1c_reviewed_execution_candidate.sql');
+  assert.deepEqual(snapshot(), baseline);
+  assert.equal(foundationAccess(), access);
+  verifyRpcBoundary();
   console.log('[3/9] Applied 01_staging_phase1c_reviewed_execution_candidate.sql cleanly.');
 
   // 3. Test pre-write rollback while empty -> verify restored stub -> re-apply candidate
-  runPsqlFile('02_rollback_pre_writes_restore_stub.sql');
+  // The real rollback succeeds here. A negative test expecting an error must itself fail.
+  const rollbackFile = '02_rollback_pre_writes_restore_stub.sql';
+  assert.throws(() => runPsqlFile(rollbackFile, { expectFailureCode: '55000' }), /Expected a SQL script failure/);
+  assert.equal(runSql(stub), baselineStub);
+  assert.deepEqual(snapshot(), baseline);
+  assert.equal(foundationAccess(), access);
+  assert.equal(runSql("select count(*) from pg_trigger where tgrelid in ('public.ops_tasks'::regclass,'public.ops_events'::regclass) and not tgisinternal;"), '0');
   const stubAfterRollback = JSON.parse(
     runSql(`select public.ops_morning_plan('head', '{"work_date":"2026-12-12"}'::jsonb);`, {
       role: 'authenticated',
@@ -202,6 +245,8 @@ function main() {
   runPsqlFile('01_staging_phase1c_reviewed_execution_candidate.sql');
   console.log('[4/9] Verified pre-write rollback restores prior read-only stub & re-applied candidate cleanly.');
 
+  assert.deepEqual(snapshot(), baseline);
+  assert.equal(foundationAccess(), access);
   // 4. Role matrix & direct table bypass / forgery refusal tests
   expectSqlError(`perform * from public.ops_tasks;`, '42501', { role: 'anon', label: 'anon select ops_tasks' });
   expectSqlError(`perform public.ops_morning_plan('head', '{"work_date":"2026-12-12"}'::jsonb);`, '42501', {
@@ -236,7 +281,7 @@ function main() {
       role: 'authenticated',
       claims: viewer,
     });
-    assert.equal(vCount, '1', `Viewer ${idx + 1} must read existing ops_tasks`);
+    assert.equal(vCount, '4', `Viewer ${idx + 1} must read existing ops_tasks`);
     const vHead = JSON.parse(
       runSql(`select public.ops_morning_plan('head', '{"work_date":"2026-12-12"}'::jsonb);`, {
         role: 'authenticated',
@@ -299,14 +344,31 @@ function main() {
     '42501',
     { claims: EDITOR, label: 'ops_plan_approval_guard blocks forged SOD event' },
   );
-  console.log('[5/9] Verified role matrix (anon/inactive/2 Viewers/Editor) & direct table bypass/forgery denials (42501).');
+  // A real role change in this disposable database exercises the admin path.
+  runSql(`update public.staff_memberships set role='admin' where user_id='${EDITOR.sub}';`);
+  assert.ok(JSON.parse(runSql("select public.ops_task_intake('new');", editorSession)).session_id);
+  runSql(`update public.staff_memberships set role='editor' where user_id='${EDITOR.sub}';`);
+  const otherSid = EDITOR_OTHER_SESSION.session_id;
+  for (const change of ["not_after=now()-interval '1 minute'", "not_after=null,oauth_client_id=gen_random_uuid()","oauth_client_id=null,user_id='"+VIEWER1.sub+"'"]) {
+    runSql(`update auth.sessions set ${change} where id='${otherSid}';`);
+    expectSqlError("perform public.ops_task_intake('new');", '42501', {role:'authenticated',claims:EDITOR_OTHER_SESSION});
+  }
+  runSql(`delete from auth.sessions where id='${otherSid}';`);
+  for (const claims of [EDITOR_OTHER_SESSION, {...EDITOR,client_id:'agent'}, {...EDITOR,is_anonymous:true}]) {
+    for (const call of ["ops_task_intake('new')","ops_task_update_v1(null,null,null)",
+      "ops_task_set_archived(null,null,true)","ops_morning_plan('head','{}')"]) {
+      expectSqlError(`perform public.${call};`, '42501', {role:'authenticated',claims});
+    }
+  }
+  runSql(`insert into auth.sessions(id,user_id) values ('${otherSid}','${EDITOR.sub}');`);
+  console.log('[5/9] Verified role matrix (anon/inactive/2 Viewers/Editor/Admin), revoked, expired and OAuth sessions & direct table bypass/forgery denials (42501).');
 
   // 5. ops_task_update_v1 full V1 parity tests
   const initialVer = runSql(`select updated_at from public.ops_tasks where id = '${TASK1}';`);
   const keepDuePayload = JSON.stringify({
     property_id: PROP1,
     unit_id: UNIT1,
-    lease_id: LEASE1,
+    lease_id: null,
     renewal_case_id: RENEWAL1,
     task_title: 'Fictional Maple Court Unit 2B deposit verified',
     status: 'in_progress',
@@ -318,6 +380,12 @@ function main() {
     notes: 'Updated with unchanged due date',
   }).replace(/'/g, "''");
 
+  for (const changes of [{lease_id:LEASE1},{lease_id:''},{tenancy_id:LEASE1},{property_id:PROP2,unit_id:UNIT2}]) {
+    const proposal = JSON.stringify({...JSON.parse(keepDuePayload),...changes});
+    expectSqlError(`perform public.ops_task_update_v1('${TASK1}','${initialVer}','${proposal}');`, '22023', editorSession);
+  }
+  expectSqlError(`perform public.ops_task_update_v1('${TASK1}', '${initialVer}'::timestamptz + interval '1 microsecond', '${keepDuePayload}');`, '40001', editorSession);
+  assert.deepEqual(snapshot(), baseline);
   const update1 = JSON.parse(
     runSql(
       `select public.ops_task_update_v1('${TASK1}', '${initialVer}'::timestamptz, '${keepDuePayload}'::jsonb);`,
@@ -335,7 +403,7 @@ function main() {
     ),
   );
   assert.ok(rowAfter1.due_at !== null, 'Unchanged Eastern due_date must preserve existing due_at timestamp');
-  assert.equal(rowAfter1.tenancy_id, '50000000-0000-4000-8000-000000000001', 'Unchanged unit/lease must preserve tenancy_id');
+  assert.equal(rowAfter1.tenancy_id, null, 'Staging tenancy must remain null');
   assert.equal(rowAfter1.assigned_user_id, EDITOR.sub, 'Unchanged assigned_label must preserve assigned_user_id');
 
   // Stale microsecond version must fail with 40001
@@ -366,11 +434,11 @@ function main() {
     { role: 'authenticated', claims: EDITOR, label: 'mismatched unit/property' },
   );
 
-  // Changed due_date, changed assigned_label, and cleared lease_id must clear due_at, assigned_user_id, and tenancy_id
+  // Changed due_date, changed assigned_label, must clear due_at and assigned_user_id
   const changeDuePayload = JSON.stringify({
     property_id: PROP1,
     unit_id: UNIT1,
-    lease_id: null, // changed from LEASE1 -> must clear tenancy_id!
+    lease_id: null,
     renewal_case_id: null,
     task_title: 'Fictional Maple Court Unit 2B rescheduled',
     status: 'in_progress',
@@ -397,10 +465,10 @@ function main() {
   assert.equal(rowAfter2.intake_details.due.date, '2026-12-20', 'Changed due_date must update intake_details.due.date');
   assert.equal(rowAfter2.intake_details.follow_up, undefined, 'Explicit null follow_up_date must remove intake_details.follow_up');
   assert.equal(rowAfter2.intake_details.next_action, undefined, 'Explicit null next_action must remove intake_details.next_action');
-  assert.equal(rowAfter2.tenancy_id, null, 'Changing lease_id must clear stale tenancy_id');
+  assert.equal(rowAfter2.tenancy_id, null, 'Staging tenancy link must be null');
   assert.equal(rowAfter2.assigned_user_id, null, 'Changing assigned_label must clear stale assigned_user_id');
   assert.equal(rowAfter2.workflow_key, 'properties', 'Clearing lease/renewal on property task transitions renewal -> properties');
-  console.log('[6/9] Verified ops_task_update_v1 parity (7-key return, unchanged vs changed due_at, tenancy/assignee clears, relational validation, 40001).');
+  console.log('[6/9] Verified ops_task_update_v1 parity (7-key return, unchanged vs changed due_at, null-only links, assignee clears, relational validation, 40001).');
 
   // 6. Archive / Restore preserving status + archived edit denial
   const archivedRes = JSON.parse(
@@ -497,16 +565,40 @@ function main() {
     },
   };
   const createSqlJson = JSON.stringify(createIntakePayload).replace(/'/g, "''");
-  const receipt1 = JSON.parse(
-    runSql(`select public.ops_task_intake('save', '${sessionId}', '${createSqlJson}'::jsonb);`, {
-      role: 'authenticated',
-      claims: EDITOR,
-    }),
-  );
+  const beforeRejectedIntake = snapshot(true);
+  for (const link of ['lease_id','tenancy_id']) {
+    for (const target of ['context','resolution']) {
+      const invalid = structuredClone(createIntakePayload);
+      const fields = target === 'context' ? invalid.export.proposals[0].context : invalid.resolutions.P_ci_create_1;
+      fields[link] = LEASE1;
+      expectSqlError(`perform public.ops_task_intake('save','${sessionId}','${JSON.stringify(invalid)}');`, '22023', editorSession);
+    }
+  }
+  const wrongRenewal = structuredClone(createIntakePayload);
+  wrongRenewal.export.proposals[0].context = { workflow_key: 'renewal', renewal_case_id: RENEWAL1 };
+  wrongRenewal.resolutions.P_ci_create_1 = { property_id: PROP2, unit_id: UNIT2 };
+  expectSqlError(`perform public.ops_task_intake('save','${sessionId}','${JSON.stringify(wrongRenewal)}');`, '22023', editorSession);
+  const unreviewed = JSON.stringify({...createIntakePayload,reviewed:'true'});
+  expectSqlError(`perform public.ops_task_intake('save','${sessionId}','${unreviewed}');`, '22023', editorSession);
+  assert.deepEqual(snapshot(true), beforeRejectedIntake);
+  // The database commits the save, then the client times out before it can
+  // use a response. Discard stdout. Recover only via an independent connection.
+  const lostResponse = spawnSync('psql', [
+    ...psqlArgs, '-c', `begin; ${sessionSetup('authenticated', EDITOR)}
+      select public.ops_task_intake('save', '${sessionId}', '${createSqlJson}'::jsonb); commit;`,
+    '-c', "set statement_timeout='50ms';", '-c', 'select pg_sleep(2);',
+  ], psqlOptions);
+  assert.ok([1, 3].includes(lostResponse.status), lostResponse.stderr);
+  assert.match(lostResponse.stderr, /ERROR:  57014:.*statement timeout/);
+  const savedState = JSON.parse(runSql(`select public.ops_task_intake('state','${sessionId}');`, editorSession));
+  assert.equal(savedState.receipts.length, 1);
+  const [receipt1] = savedState.receipts;
   assert.equal(receipt1.schema_version, 'oaktown.task-receipt.v1');
+  assert.equal(receipt1.batch_ref, createIntakePayload.export.batch_ref);
   assert.equal(receipt1.proposals[0].result, 'imported');
   const createdTaskId = receipt1.proposals[0].task_id;
-
+  assert.equal(savedState.tasks.find(row => row.id === createdTaskId).updated_at, receipt1.tasks[0].updated_at);
+  const afterCreate = snapshot(true);
   // Identical batch_ref replay returns identical receipt
   const receiptReplay = JSON.parse(
     runSql(`select public.ops_task_intake('save', '${sessionId}', '${createSqlJson}'::jsonb);`, {
@@ -516,6 +608,7 @@ function main() {
   );
   assert.deepEqual(receiptReplay, receipt1, 'Identical batch_ref replay must return identical receipt');
 
+  assert.deepEqual(snapshot(true), afterCreate);
   // Mutated payload with same batch_ref rejected (22023)
   const mutatedCreate = structuredClone(createIntakePayload);
   mutatedCreate.export.proposals[0].changes.task_title = 'Mutated title on reused batch_ref';
@@ -565,6 +658,14 @@ function main() {
       questions: [],
     },
   };
+  // Missing performer metadata must never bypass the archived-task check.
+  const archivedTask = JSON.parse(runSql(
+    `select public.ops_task_set_archived('${createdTaskId}', '${receipt1.tasks[0].updated_at}', true);`, editorSession));
+  const archivedWork = structuredClone(workPayload);
+  archivedWork.export.activities[0].task_id = createdTaskId;
+  delete archivedWork.export.activities[0].completed_by;
+  expectSqlError(`perform public.ops_task_intake('save','${sessionId}','${JSON.stringify(archivedWork)}');`, '22023', editorSession);
+  runSql(`select public.ops_task_set_archived('${createdTaskId}', '${archivedTask.updated_at}', false);`, editorSession);
   const workReceipt = JSON.parse(
     runSql(`select public.ops_task_intake('save', '${sessionId}', '${JSON.stringify(workPayload).replace(/'/g, "''")}'::jsonb);`, {
       role: 'authenticated',
@@ -624,7 +725,7 @@ function main() {
     '40001',
     { role: 'authenticated', claims: EDITOR, label: 'ops_task_intake stale version' },
   );
-  console.log('[8/9] Verified ops_task_intake (create, replay idempotency, mutated batch refusal, completed_by performer, 40001 stale version).');
+  console.log('[8/9] Verified ops_task_intake (create, post-commit timeout recovery, replay idempotency, mutated batch refusal, completed_by performer, 40001 stale version).');
 
   // 8. Native staff-only ops_morning_plan: reject agent channels, prepare -> review -> approve -> head, negative tests
   for (const agentAction of ['submit', 'configure', 'capabilities', 'consent']) {
@@ -647,7 +748,7 @@ function main() {
       {
         id: TASK1,
         type: 'task',
-        code: 'OAK-CI-01',
+        code: 'M01',
         subject: 'Fictional Maple Court Unit 2B rescheduled',
         action: 'Verify deposit status',
         section: 'Immediate priorities',
@@ -658,7 +759,7 @@ function main() {
     sources: {
       [`task:${TASK1}`]: {
         id: `task:${TASK1}`,
-        label: 'OAK-CI-01',
+        label: 'M01',
         kind: 'saved_task',
         taskId: TASK1,
         version: latestTask1Ver,
@@ -728,6 +829,23 @@ function main() {
     reviewed: true,
     confirmation: review.confirmation,
   });
+  const tampered = JSON.stringify({...JSON.parse(approvePayload), review_token:TASK1});
+  expectSqlError(`perform public.ops_morning_plan('approve','${tampered}');`, '42501', editorSession);
+  const pending = JSON.parse(runSql("select public.ops_morning_plan('pending');",editorSession));
+  assert.equal(pending[0].proposal_id, review.proposal_id);
+  // Two additional valid reviews are bound to the same initial approval head.
+  function anotherReview(ref) {
+    const draft = prepPayload.replace('ci_sod_01', ref);
+    const { proposal_id } = JSON.parse(runSql(`select public.ops_morning_plan('prepare','${draft}');`, editorSession));
+    const { review_token, confirmation } = JSON.parse(runSql(
+      `select public.ops_morning_plan('review','{"proposal_id":"${proposal_id}"}');`, editorSession));
+    return { proposal_id, review_token, confirmation, reviewed: true };
+  }
+  const expired = anotherReview('ci_sod_expired');
+  runSql(`update ops_plan_private.plan_requests set expires_at = now() - interval '1 second'
+          where id = '${expired.proposal_id}';`);
+  expectSqlError(`perform public.ops_morning_plan('approve','${JSON.stringify(expired)}');`, '22023', editorSession);
+  const competing = anotherReview('ci_sod_prepared_before_approval');
   const approved = JSON.parse(
     runSql(`select public.ops_morning_plan('approve', '${approvePayload}'::jsonb);`, {
       role: 'authenticated',
@@ -735,6 +853,9 @@ function main() {
     }),
   );
   assert.equal(approved.replayed, false);
+  const afterApproval = snapshot(true);
+  expectSqlError(`perform public.ops_morning_plan('approve','${JSON.stringify(competing)}');`, '40001', editorSession);
+  assert.deepEqual(snapshot(true), afterApproval);
   assert.equal(approved.receipt.schema_version, 'oaktown.plan-approval-receipt.v1');
   assert.equal(approved.receipt.content_hash, review.content_hash);
 
@@ -747,6 +868,15 @@ function main() {
   assert.equal(viewerHeadAfter.approval_id, approved.receipt.event_id);
   assert.equal(viewerHeadAfter.event.review_proof.content_hash, review.content_hash);
 
+  const approvalReadback = JSON.parse(runSql(`select public.ops_morning_plan('get','{"event_id":"${approved.receipt.event_id}"}');`,editorSession));
+  assert.deepEqual(approvalReadback,viewerHeadAfter.event);
+  const status = JSON.parse(runSql(`select public.ops_morning_plan('status','{"proposal_id":"${review.proposal_id}"}');`,editorSession));
+  assert.deepEqual(status.receipt,approved.receipt);
+  const replay = JSON.parse(runSql(`select public.ops_morning_plan('approve','${approvePayload}');`,editorSession));
+  assert.equal(replay.replayed,true);
+  assert.deepEqual(replay.receipt,approved.receipt);
+  const list = JSON.parse(runSql(`select public.ops_morning_plan('list','{"work_date":"2026-12-12"}');`,editorSession));
+  assert.deepEqual(list,[viewerHeadAfter.event]);
   // Competing-head prepare with stale expected_approval_id: null MUST fail with 40001
   const competingPayload = JSON.stringify({
     request_ref: 'ci_sod_competing',
@@ -763,10 +893,8 @@ function main() {
   // Pre-write rollback MUST REFUSE now that receipts & events exist!
   runPsqlFile('02_rollback_pre_writes_restore_stub.sql', { expectFailureCode: '55000' });
 
-  const countsBeforeRevoke = runSql(
-    `select (select count(*) from public.ops_tasks) || '|' || (select count(*) from public.ops_events) || '|' || (select count(*) from ops_intake_private.receipts) || '|' || (select count(*) from ops_plan_private.plan_requests);`,
-  );
-
+  assert.throws(() => runPsqlFile(rollbackFile, { expectFailureCode: '42501' }), /Wrong SQLSTATE/);
+  const history = snapshot(true);
   // Post-write emergency revocation succeeds, blocks writes, preserves ALL history & read-only head
   runPsqlFile('03_revoke_post_writes_preserve_history.sql');
 
@@ -789,11 +917,11 @@ function main() {
   );
   assert.equal(headAfterRevoke.approval_id, approved.receipt.event_id, 'Read-only head must remain intact after revocation');
 
-  const countsAfterRevoke = runSql(
-    `select (select count(*) from public.ops_tasks) || '|' || (select count(*) from public.ops_events) || '|' || (select count(*) from ops_intake_private.receipts) || '|' || (select count(*) from ops_plan_private.plan_requests);`,
-  );
-  assert.equal(countsAfterRevoke, countsBeforeRevoke, 'Post-write revocation must preserve 100% of tasks, events, and receipts');
-  console.log('[9/9] Verified native SOD workflow, post-write rollback guard (55000), and non-destructive revocation preserving 100% history.');
+  expectSqlError("perform public.ops_task_update_v1(null,null,null);", '42501', editorSession);
+  expectSqlError("perform public.ops_task_set_archived(null,null,true);", '42501', editorSession);
+  assert.equal(foundationAccess(), access);
+  assert.deepEqual(snapshot(true), history);
+  console.log('[9/9] Verified native SOD workflow (expiry, competing approval, independent readback), post-write rollback guard (55000), and non-destructive revocation preserving 100% history.');
   console.log('ALL DISPOSABLE POSTGRESQL 16+ PHASE 1C SQL VERIFICATION CHECKS PASSED.');
 }
 

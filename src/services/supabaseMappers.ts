@@ -101,8 +101,14 @@ export interface RawSupabaseEventRow {
   summary?: string | null;
   event_metadata?: {
     receipt_id?: string | null;
+    reviewed_version?: string;
+    reviewed_task_version?: string;
+    archive_state?: boolean;
+    session_id?: string;
+    proposal?: { proposal_ref?: string };
     work_date?: string | null;
     activity?: {
+      activity_ref?: string;
       label?: string | null;
       summary?: string | null;
       minutes?: number | null;

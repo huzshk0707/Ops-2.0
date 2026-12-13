@@ -1,5 +1,8 @@
 # HANDOFF.md — Oaktown Ops Unified Consolidation
 
+**Phase 1C-A.2 claim** — Codex, active on `phase1c/reviewed-execution-foundation` (Draft #3), base `d38d2662ca610ce2b36615c6157247f1fbf5dbfc`, verified starting head `9525525755db716aaaf4971724de1076ddb6093b`. Next step is hosted acceptance of the staging-compatible fixture and security corrections. Phase 1C-B remains blocked.
+
+## Prior checkpoint
 **Checkpoint Date:** 2026-12-12  
 **Owner:** AI Studio Build (Phase 1C-A.1 — Review Corrections & Executable Database Acceptance) — **Claim Released for Review**  
 **Permanent Development Repository:** `https://github.com/huzshk0707/Ops-2.0`  

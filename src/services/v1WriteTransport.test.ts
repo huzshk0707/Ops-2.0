@@ -285,6 +285,7 @@ test('5. ops_task_update_v1: exact 12-key payload, readback verification, 40001 
   // 5a. Verified save + independent readback
   const newUpdatedAt = '2026-12-12T18:05:00.654321Z';
   let capturedBody: Record<string, unknown> | null = null;
+  let reviewedVersion = task.updatedAt;
   const { transport: okTransport } = await createAuthenticatedTransport({
     role: 'editor',
     onRequest: (url, _init, body) => {
@@ -334,6 +335,7 @@ test('5. ops_task_update_v1: exact 12-key payload, readback verification, 40001 
             actor_id: USER_ID,
             occurred_at: newUpdatedAt,
             summary: 'Updated 2 fields',
+            event_metadata: { reviewed_version: reviewedVersion },
           },
         ]);
       }
@@ -354,6 +356,15 @@ test('5. ops_task_update_v1: exact 12-key payload, readback verification, 40001 
     Object.keys((capturedBody as unknown as { p_changes: Record<string, unknown> }).p_changes).length,
     12,
   );
+
+  // Same task, event kind and actor, but a different reviewed microsecond.
+  reviewedVersion = '2026-12-12T18:00:00.123455Z';
+  const priorEvent = await okTransport.executeTaskUpdateV1(task, {
+    title: 'Updated Maple Court Unit 2B check',
+    notes: 'Verified deposit slip',
+  });
+  assert.equal(priorEvent.status, 'readback_mismatch');
+  assert.equal(priorEvent.readbackVerified, false);
 
   // 5b. Stale microsecond version 40001 -> conflict_stale_version
   const { transport: conflictTransport } = await createAuthenticatedTransport({
@@ -483,6 +494,10 @@ test('6. ops_task_set_archived preserves saved status & audit history on archive
             event_type: currentlyArchived ? 'task_archived' : 'task_restored',
             actor_id: USER_ID,
             occurred_at: currentlyArchived ? archivedAt : restoredAt,
+            event_metadata: {
+              archive_state: currentlyArchived,
+              reviewed_task_version: currentlyArchived ? task.updatedAt : archivedAt,
+            },
             summary: currentlyArchived ? 'Archived task' : 'Restored task',
           },
         ]);
@@ -568,8 +583,11 @@ test('7. ops_task_intake(save): create, defer, work attribution, idempotent repl
             occurred_at: savedAt,
             summary: isWork ? 'Recorded work' : 'Reviewed intake',
             event_metadata: isWork
-              ? { activity: { completed_by: 'Leslie', work_date: '2026-12-12' } }
-              : undefined,
+              ? { session_id: SESSION_ID, activity: {
+                  activity_ref: 'A_work_leslie_001', summary: 'Reviewed lease renewal terms with owner',
+                  completed_by: 'Leslie', work_date: '2026-12-12',
+                } }
+              : { session_id: SESSION_ID, proposal: { proposal_ref: 'P_batch_create_001' } },
           },
         ]);
       }
@@ -1194,6 +1212,7 @@ test('12. Exact V1 intake payload parity: resolutions/workflow_key, batch-scoped
 
   // 12e. Dual proposal + activity save verifies BOTH task_intake_reviewed AND task_work_recorded events
   const savedAt = '2026-12-12T18:50:00.000001Z';
+  let mismatch = '';
   const { transport } = await createAuthenticatedTransport({
     role: 'editor',
     onRequest: (url, _init, body) => {
@@ -1207,7 +1226,7 @@ test('12. Exact V1 intake payload parity: resolutions/workflow_key, batch-scoped
           saved_at: savedAt,
           proposals: [{ proposal_ref: 'P_focus_done_01', task_id: TASK_ID, result: 'imported' }],
           activities: [{ activity_ref: 'A_focus_done_01', task_id: TASK_ID, result: 'imported' }],
-          tasks: [{ id: TASK_ID, updated_at: savedAt }],
+          tasks: mismatch === 'receipt' ? [] : [{ id: TASK_ID, updated_at: savedAt }],
         });
       }
       if (url.includes('/rest/v1/ops_tasks')) {
@@ -1233,6 +1252,10 @@ test('12. Exact V1 intake payload parity: resolutions/workflow_key, batch-scoped
             actor_id: USER_ID,
             occurred_at: savedAt,
             summary: 'Focus Board complete',
+            event_metadata: {
+              session_id: mismatch === 'session' ? TASK_ID : SESSION_ID,
+              proposal: { proposal_ref: 'P_focus_done_01' },
+            },
           },
           {
             id: '99999999-9999-4999-8999-999999999999',
@@ -1242,14 +1265,18 @@ test('12. Exact V1 intake payload parity: resolutions/workflow_key, batch-scoped
             actor_id: USER_ID,
             occurred_at: savedAt,
             summary: 'Verified REI Hub deposit and sent receipt',
-            event_metadata: { activity: { completed_by: 'Huzy', work_date: '2026-12-12' } },
+            event_metadata: { session_id: SESSION_ID, activity: {
+              activity_ref: mismatch === 'activity' ? 'A_other' : 'A_focus_done_01',
+              summary: 'Verified REI Hub deposit and sent receipt',
+              completed_by: 'Huzy', work_date: '2026-12-12',
+            } },
           },
         ]);
       }
       return jsonResponse({}, 404);
     },
   });
-  const dualRes = await transport.executeTaskIntakeSave(
+  const saveDual = () => transport.executeTaskIntakeSave(
     (sessionId, batchRef) =>
       buildFocusActionIntakePayload({
         sessionId,
@@ -1262,8 +1289,14 @@ test('12. Exact V1 intake payload parity: resolutions/workflow_key, batch-scoped
       }),
     { requestRef: 'focus_done_01' },
   );
+  const dualRes = await saveDual();
   assert.equal(dualRes.status, 'verified');
   assert.equal(dualRes.readbackVerified, true);
+  for (mismatch of ['receipt', 'session', 'activity']) {
+    const rejected = await saveDual();
+    assert.equal(rejected.status, 'readback_mismatch', mismatch);
+    assert.equal(rejected.readbackVerified, false);
+  }
 });
 
 test('13. Competing SOD approval (40001) and mid-readback logout/mode-switch fail closed', async () => {

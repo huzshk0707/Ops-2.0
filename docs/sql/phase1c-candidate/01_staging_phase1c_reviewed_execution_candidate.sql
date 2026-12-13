@@ -32,89 +32,57 @@ set local lock_timeout = '5s';
 set local statement_timeout = '45s';
 
 -- ----------------------------------------------------------------------------
--- PART 1: Additive Columns, Constraints, Indexes & Attribution Triggers
--- ----------------------------------------------------------------------------
-alter table public.ops_tasks
-  add column if not exists archived_at timestamptz,
-  add column if not exists archived_by uuid references auth.users(id),
-  add column if not exists tenancy_id uuid,
-  add column if not exists lease_id uuid,
-  add column if not exists task_code text,
-  add column if not exists parent_task_id uuid references public.ops_tasks(id),
-  add column if not exists source_task_key text;
-
-alter table public.ops_tasks
-  alter column intake_details set default '{}'::jsonb;
-
-create index if not exists ops_tasks_archived_at_idx
-  on public.ops_tasks (archived_at)
-  where archived_at is not null;
-
-create index if not exists ops_tasks_archived_by_idx
-  on public.ops_tasks (archived_by);
-
-create unique index if not exists ops_tasks_source_task_key_uidx
-  on public.ops_tasks (source_task_key)
-  where source_task_key is not null;
-
-create index if not exists ops_tasks_unit_property_idx
-  on public.ops_tasks (unit_id, property_id);
-
-create index if not exists ops_tasks_tenancy_unit_idx
-  on public.ops_tasks (tenancy_id, unit_id);
-
-create index if not exists ops_tasks_lease_unit_idx
-  on public.ops_tasks (lease_id, unit_id);
-
-create index if not exists ops_tasks_lease_tenancy_idx
-  on public.ops_tasks (lease_id, tenancy_id);
-
--- Composite relational integrity constraints (V1 20261104220620)
-do $rel_constraints$
+-- The six-table foundation owns all public columns, constraints, policies
+-- and indexes. Refuse an unexpected shape instead of changing those objects.
+do $foundation$
+declare
+  relation regclass;
+  link text;
 begin
-  if not exists (select 1 from pg_constraint where conname = 'ops_tasks_unit_property_fkey') then
-    alter table public.ops_tasks
-      add constraint ops_tasks_unit_property_fkey
-      foreign key (unit_id, property_id) references public.units (id, property_id)
-      on delete restrict not valid;
-    alter table public.ops_tasks validate constraint ops_tasks_unit_property_fkey;
+  if current_user <> 'postgres' or
+     not has_table_privilege(current_user,'auth.sessions','SELECT') or
+     not has_table_privilege(current_user,'auth.sessions','UPDATE') or
+     not exists (select from pg_roles where rolname=current_user and rolbypassrls) then
+    raise exception 'Reviewed owner and native session lookup/row lock required' using errcode='42501';
   end if;
-
-  if not exists (select 1 from pg_constraint where conname = 'ops_tasks_tenancy_unit_fkey') then
-    alter table public.ops_tasks
-      add constraint ops_tasks_tenancy_unit_fkey
-      foreign key (tenancy_id, unit_id) references public.tenancies (id, unit_id)
-      on delete restrict not valid;
-    alter table public.ops_tasks validate constraint ops_tasks_tenancy_unit_fkey;
-  end if;
-
-  if not exists (select 1 from pg_constraint where conname = 'ops_tasks_lease_unit_fkey') then
-    alter table public.ops_tasks
-      add constraint ops_tasks_lease_unit_fkey
-      foreign key (lease_id, unit_id) references public.leases (id, unit_id)
-      on delete restrict not valid;
-    alter table public.ops_tasks validate constraint ops_tasks_lease_unit_fkey;
-  end if;
-
-  if not exists (select 1 from pg_constraint where conname = 'ops_tasks_lease_tenancy_fkey') then
-    alter table public.ops_tasks
-      add constraint ops_tasks_lease_tenancy_fkey
-      foreign key (lease_id, tenancy_id) references public.leases (id, tenancy_id)
-      on delete restrict not valid;
-    alter table public.ops_tasks validate constraint ops_tasks_lease_tenancy_fkey;
-  end if;
-
-  if not exists (select 1 from pg_constraint where conname = 'ops_tasks_linked_unit_required') then
-    alter table public.ops_tasks
-      add constraint ops_tasks_linked_unit_required
-      check ((tenancy_id is null and lease_id is null) or unit_id is not null) not valid;
-    alter table public.ops_tasks validate constraint ops_tasks_linked_unit_required;
+  perform id, user_id, not_after, oauth_client_id from auth.sessions limit 0;
+  -- Preserve the foundation ACLs. Do not silently adopt a more permissive DB.
+  foreach relation in array array[
+    'public.staff_memberships'::regclass, 'public.properties'::regclass,
+    'public.units'::regclass, 'public.renewal_cases'::regclass,
+    'public.ops_tasks'::regclass, 'public.ops_events'::regclass
+  ] loop
+    if not exists (select from pg_class where oid=relation and relrowsecurity and relowner='postgres'::regrole)
+       or not has_table_privilege('authenticated',relation,'SELECT')
+       or has_any_column_privilege('anon',relation,'SELECT')
+       or exists (
+         select from unnest(array['anon','authenticated']) r
+         where has_any_column_privilege(r,relation,'INSERT,UPDATE,REFERENCES')
+            or has_table_privilege(r,relation,'DELETE,TRUNCATE,TRIGGER')
+       ) then
+      raise exception 'Expected read-only foundation grants and RLS on %', relation using errcode='42501';
+    end if;
+  end loop;
+  foreach relation in array array['public.ops_tasks'::regclass,'public.renewal_cases'::regclass] loop
+    foreach link in array array['lease_id','tenancy_id'] loop
+      if not exists (
+        select from pg_constraint c
+        where c.conrelid = relation and c.contype='c' and c.convalidated
+          and pg_get_expr(c.conbin,c.conrelid) = format('(%I IS NULL)',link)
+      ) then
+        raise exception 'Missing null-only link check on %.%', relation, link using errcode='55000';
+      end if;
+    end loop;
+  end loop;
+  if exists (select from pg_trigger where tgrelid in ('public.ops_tasks'::regclass,'public.ops_events'::regclass)
+             and not tgisinternal) then
+    raise exception 'Unexpected task or event triggers' using errcode='55000';
   end if;
 end;
-$rel_constraints$;
+$foundation$;
 
 -- Enforce single-level subtask hierarchy (V1 20261108050604)
-create or replace function public.ops_task_guard_parent()
+create function public.ops_task_guard_parent()
 returns trigger
 language plpgsql
 security invoker
@@ -144,35 +112,33 @@ $$;
 
 revoke all on function public.ops_task_guard_parent() from public, anon, authenticated;
 
-drop trigger if exists ops_task_guard_parent on public.ops_tasks;
 create trigger ops_task_guard_parent
   before insert or update of parent_task_id on public.ops_tasks
   for each row
   execute function public.ops_task_guard_parent();
 
 -- Microsecond updated_at trigger (clock_timestamp ensures consecutive updates differ)
-create or replace function public.ops_touch_updated_at()
+create function public.ops_touch_updated_at()
 returns trigger
 language plpgsql
 security invoker
 set search_path = ''
 as $$
 begin
-  new.updated_at := clock_timestamp();
+  new.updated_at := greatest(clock_timestamp(), old.updated_at + interval '1 microsecond');
   return new;
 end;
 $$;
 
 revoke all on function public.ops_touch_updated_at() from public, anon, authenticated;
 
-drop trigger if exists ops_tasks_touch_updated_at on public.ops_tasks;
 create trigger ops_tasks_touch_updated_at
   before update on public.ops_tasks
   for each row
   execute function public.ops_touch_updated_at();
 
 -- Event attribution trigger (V1 20261104220620)
-create or replace function public.ops_stamp_event_attribution()
+create function public.ops_stamp_event_attribution()
 returns trigger
 language plpgsql
 security invoker
@@ -193,56 +159,18 @@ $$;
 
 revoke all on function public.ops_stamp_event_attribution() from public, anon, authenticated;
 
-drop trigger if exists ops_stamp_event_attribution on public.ops_events;
 create trigger ops_stamp_event_attribution
   before insert on public.ops_events
   for each row
   execute function public.ops_stamp_event_attribution();
 
--- Enforce SELECT-only direct table privileges for authenticated; block direct table bypass/forgery.
-alter table public.ops_tasks enable row level security;
-alter table public.ops_events enable row level security;
-
-revoke all on public.ops_tasks from public, anon, authenticated;
-revoke all on public.ops_events from public, anon, authenticated;
-
-grant select on public.ops_tasks to authenticated;
-grant select on public.ops_events to authenticated;
-
-drop policy if exists ops_tasks_editor_insert on public.ops_tasks;
-drop policy if exists ops_tasks_editor_update on public.ops_tasks;
-drop policy if exists ops_events_editor_insert on public.ops_events;
-
-drop policy if exists ops_tasks_active_staff_select on public.ops_tasks;
-create policy ops_tasks_active_staff_select on public.ops_tasks
-  for select to authenticated
-  using (
-    exists (
-      select 1
-      from public.staff_memberships m
-      where m.user_id = (select auth.uid())
-        and m.is_active = true
-    )
-  );
-
-drop policy if exists ops_events_active_staff_select on public.ops_events;
-create policy ops_events_active_staff_select on public.ops_events
-  for select to authenticated
-  using (
-    exists (
-      select 1
-      from public.staff_memberships m
-      where m.user_id = (select auth.uid())
-        and m.is_active = true
-    )
-  );
-
--- ----------------------------------------------------------------------------
 -- PART 2: Private Audited Task Write Schema (ops_task_private)
 -- Adapts V1 20261104220620 ops_task_update_v1 & task_cleanup_v1 ops_task_set_archived
 -- into narrowly scoped SECURITY DEFINER helpers so direct table writes stay revoked.
 -- ----------------------------------------------------------------------------
-create schema if not exists ops_task_private;
+-- SQL-standard RETURN binds the private call at definition time. Invokers
+-- need EXECUTE on that function but never USAGE on its schema.
+create schema ops_task_private;
 revoke all on schema ops_task_private from public, anon, authenticated;
 
 create or replace function ops_task_private.update_v1(
@@ -267,7 +195,6 @@ declare
   k text;
   property uuid;
   unit uuid;
-  lease uuid;
   renewal uuid;
   task_status text;
   task_priority text;
@@ -281,18 +208,10 @@ declare
   follow_day date;
   details jsonb;
   unit_property uuid;
-  lease_unit uuid;
   renewal_unit uuid;
   renewal_property uuid;
-  renewal_lease uuid;
 begin
-  if actor is null or not exists (
-    select 1
-    from public.staff_memberships m
-    where m.user_id = actor
-      and m.is_active = true
-      and m.role in ('admin', 'editor')
-  ) then
+  if (ops_plan_private.plan_context() ->> 'staff_role') not in ('admin','editor') then
     raise exception 'Active editor access required' using errcode = '42501';
   end if;
 
@@ -334,11 +253,10 @@ begin
   begin
     property := nullif(p_changes ->> 'property_id', '')::uuid;
     unit := nullif(p_changes ->> 'unit_id', '')::uuid;
-    lease := nullif(p_changes ->> 'lease_id', '')::uuid;
     renewal := nullif(p_changes ->> 'renewal_case_id', '')::uuid;
   exception
     when invalid_text_representation then
-      raise exception 'Invalid property, unit, lease or renewal ID' using errcode = '22023';
+      raise exception 'Invalid property, unit or renewal ID' using errcode = '22023';
   end;
 
   if unit is not null then
@@ -354,38 +272,19 @@ begin
     raise exception 'Selected property does not exist' using errcode = '22023';
   end if;
 
-  if lease is not null then
-    select l.unit_id into lease_unit
-    from public.leases l
-    where l.id = lease;
-    if not found or unit is distinct from lease_unit then
-      raise exception 'Lease does not belong to selected unit' using errcode = '22023';
-    end if;
+  if p_changes ->> 'lease_id' is not null then
+    raise exception 'Lease links are unavailable in this staging foundation' using errcode = '22023';
   end if;
 
   if renewal is not null then
-    select r.unit_id,
-           coalesce((to_jsonb(r) ->> 'property_id')::uuid, u.property_id),
-           r.lease_id
-      into renewal_unit, renewal_property, renewal_lease
+    select r.unit_id, coalesce(r.property_id, u.property_id)
+      into renewal_unit, renewal_property
     from public.renewal_cases r
     left join public.units u on u.id = r.unit_id
     where r.id = renewal;
-
-    if not found
-       or (renewal_unit is not null and unit is distinct from renewal_unit)
-       or (renewal_property is not null and property is distinct from renewal_property)
-       or (renewal_lease is not null and lease is not null and lease is distinct from renewal_lease)
-       or (
-         renewal_lease is not null
-         and not exists (
-           select 1
-           from public.leases linked_lease
-           where linked_lease.id = renewal_lease
-             and linked_lease.unit_id = unit
-         )
-       ) then
-      raise exception 'Renewal does not match selected property, unit or lease' using errcode = '22023';
+    if not found or (renewal_unit is not null and unit is distinct from renewal_unit)
+       or property is distinct from renewal_property then
+      raise exception 'Renewal does not match selected property or unit' using errcode = '22023';
     end if;
   end if;
 
@@ -479,15 +378,9 @@ begin
   update public.ops_tasks t
   set property_id = property,
       unit_id = unit,
-      lease_id = lease,
       renewal_case_id = renewal,
-      tenancy_id = case
-        when unit is distinct from old_row.unit_id or lease is distinct from old_row.lease_id
-          then null
-        else old_row.tenancy_id
-      end,
       workflow_key = case
-        when renewal is not null or lease is not null then 'renewal'
+        when renewal is not null then 'renewal'
         when property is null then 'general'
         when old_row.workflow_key in ('general', 'renewal') then 'properties'
         else old_row.workflow_key
@@ -576,13 +469,7 @@ declare
   actor uuid := auth.uid();
   out_task public.ops_tasks%rowtype;
 begin
-  if actor is null or not exists (
-    select 1
-    from public.staff_memberships m
-    where m.user_id = actor
-      and m.is_active = true
-      and m.role in ('admin', 'editor')
-  ) then
+  if (ops_plan_private.plan_context() ->> 'staff_role') not in ('admin','editor') then
     raise exception 'Active editor access required' using errcode = '42501';
   end if;
 
@@ -628,7 +515,7 @@ revoke all on all functions in schema ops_task_private from public, anon, authen
 grant execute on function ops_task_private.update_v1(uuid, timestamptz, jsonb) to authenticated;
 grant execute on function ops_task_private.set_archived(uuid, timestamptz, boolean) to authenticated;
 
-create or replace function public.ops_task_update_v1(
+create function public.ops_task_update_v1(
   p_task uuid,
   p_expected_updated_at timestamptz,
   p_changes jsonb
@@ -637,14 +524,12 @@ returns jsonb
 language sql
 security invoker
 set search_path = ''
-as $$
-  select ops_task_private.update_v1(p_task, p_expected_updated_at, p_changes);
-$$;
+return ops_task_private.update_v1(p_task, p_expected_updated_at, p_changes);
 
 revoke all on function public.ops_task_update_v1(uuid, timestamptz, jsonb) from public, anon;
 grant execute on function public.ops_task_update_v1(uuid, timestamptz, jsonb) to authenticated;
 
-create or replace function public.ops_task_set_archived(
+create function public.ops_task_set_archived(
   p_task uuid,
   p_expected_updated_at timestamptz,
   p_archived boolean
@@ -653,9 +538,7 @@ returns jsonb
 language sql
 security invoker
 set search_path = ''
-as $$
-  select ops_task_private.set_archived(p_task, p_expected_updated_at, p_archived);
-$$;
+return ops_task_private.set_archived(p_task, p_expected_updated_at, p_archived);
 
 revoke all on function public.ops_task_set_archived(uuid, timestamptz, boolean) from public, anon;
 grant execute on function public.ops_task_set_archived(uuid, timestamptz, boolean) to authenticated;
@@ -664,7 +547,7 @@ grant execute on function public.ops_task_set_archived(uuid, timestamptz, boolea
 -- PART 3: ops_intake_private + public.ops_task_intake
 -- Reconciles V1 task_intake_v1.sql + task_cleanup_v1.sql + 20261123030000
 -- ----------------------------------------------------------------------------
-create schema if not exists ops_intake_private;
+create schema ops_intake_private;
 revoke all on schema ops_intake_private from public, anon, authenticated;
 
 create table if not exists ops_intake_private.sessions (
@@ -810,13 +693,12 @@ declare
   taskid uuid;
   propertyid uuid;
   unitid uuid;
-  tenancyid uuid;
   caseid uuid;
   targets jsonb := '{}';
   checked jsonb := '{}';
   result jsonb := '[]';
   activity_result jsonb := '[]';
-  ref text;
+  item_ref text;
   op text;
   key text;
   source_ref text;
@@ -828,13 +710,7 @@ declare
   existing_request jsonb;
 begin
   -- Intentional uniform hardening vs V1 22023: raise 42501 on unauthorized / Viewer role
-  if actor is null or not exists (
-    select 1
-    from public.staff_memberships m
-    where m.user_id = actor
-      and m.is_active = true
-      and m.role in ('admin', 'editor')
-  ) then
+  if (ops_plan_private.plan_context() ->> 'staff_role') not in ('admin','editor') then
     raise exception 'Active editor access required' using errcode = '42501';
   end if;
 
@@ -917,7 +793,7 @@ begin
 
   perform ops_intake_private.assert(p_action = 'save', 'Unknown intake action');
   perform ops_intake_private.assert(
-    octet_length(p_payload::text) <= 300000 and p_payload ->> 'reviewed' = 'true',
+    octet_length(p_payload::text) <= 300000 and p_payload -> 'reviewed' = 'true'::jsonb,
     'Review the intake before saving'
   );
 
@@ -992,7 +868,7 @@ begin
   );
 
   -- Reject duplicate references within a payload before processing.
-  for key, ref in
+  for key, item_ref in
     select 'source', v ->> 'source_ref' from jsonb_array_elements(export -> 'sources') v
     union all
     select 'proposal', v ->> 'proposal_ref' from jsonb_array_elements(export -> 'proposals') v
@@ -1000,15 +876,15 @@ begin
     select 'activity', v ->> 'activity_ref' from jsonb_array_elements(export -> 'activities') v
   loop
     perform ops_intake_private.assert(
-      ref ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$' and not checked ? (key || ':' || ref),
+      item_ref ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$' and not checked ? (key || ':' || item_ref),
       'Invalid or duplicate reference'
     );
-    checked := checked || jsonb_build_object(key || ':' || ref, true);
+    checked := checked || jsonb_build_object(key || ':' || item_ref, true);
   end loop;
   checked := '{}'::jsonb;
 
   for s in select value from jsonb_array_elements(export -> 'sources') loop
-    ref := s ->> 'source_ref';
+    item_ref := s ->> 'source_ref';
     perform ops_intake_private.assert(
       jsonb_typeof(s) = 'object'
       and jsonb_typeof(s -> 'evidence_excerpt') = 'string'
@@ -1027,11 +903,11 @@ begin
     );
     select payload into prior
     from ops_intake_private.items
-    where session_id = p_session and kind = 'source' and items.ref = ref;
+    where session_id = p_session and kind = 'source' and items.ref = item_ref;
     if found then
       perform ops_intake_private.assert(prior = s, 'Source reference changed after import');
     else
-      insert into ops_intake_private.items values (p_session, 'source', ref, s, null);
+      insert into ops_intake_private.items values (p_session, 'source', item_ref, s, null);
     end if;
   end loop;
 
@@ -1049,8 +925,14 @@ begin
   for update;
 
   for p in select value from jsonb_array_elements(export -> 'proposals') loop
-    ref := p ->> 'proposal_ref';
+    item_ref := p ->> 'proposal_ref';
     op := p ->> 'operation';
+    ctx := p_payload -> 'resolutions' -> item_ref;
+    perform ops_intake_private.assert(
+      p -> 'context' ->> 'tenancy_id' is null and p -> 'context' ->> 'lease_id' is null
+      and ctx ->> 'tenancy_id' is null and ctx ->> 'lease_id' is null,
+      'Lease and tenancy links are unavailable in this staging foundation'
+    );
     perform ops_intake_private.assert(
       not exists (
         select 1 from jsonb_object_keys(p) k
@@ -1094,11 +976,11 @@ begin
 
     select payload, items.task_id into prior, taskid
     from ops_intake_private.items
-    where session_id = p_session and kind = 'proposal' and items.ref = ref;
+    where session_id = p_session and kind = 'proposal' and items.ref = item_ref;
     if found then
       perform ops_intake_private.assert(prior = p, 'Proposal changed after import. Use a new update reference.');
-      targets := targets || jsonb_build_object(ref, taskid);
-      result := result || jsonb_build_array(jsonb_build_object('proposal_ref', ref, 'task_id', taskid, 'result', 'already_imported'));
+      targets := targets || jsonb_build_object(item_ref, taskid);
+      result := result || jsonb_build_array(jsonb_build_object('proposal_ref', item_ref, 'task_id', taskid, 'result', 'already_imported'));
       continue;
     end if;
 
@@ -1107,7 +989,7 @@ begin
         p ->> 'task_id' is null and p ->> 'related_proposal_ref' is null,
         'Invalid create target'
       );
-      ctx := p_payload -> 'resolutions' -> ref;
+      ctx := p_payload -> 'resolutions' -> item_ref;
       perform ops_intake_private.assert(jsonb_typeof(ctx) = 'object', 'Resolve every new task context before saving');
       wf := p -> 'context' ->> 'workflow_key';
       perform ops_intake_private.assert(
@@ -1116,11 +998,10 @@ begin
       );
       propertyid := (ctx ->> 'property_id')::uuid;
       unitid := (ctx ->> 'unit_id')::uuid;
-      tenancyid := (p -> 'context' ->> 'tenancy_id')::uuid;
       caseid := (p -> 'context' ->> 'renewal_case_id')::uuid;
       if wf = 'general' then
         perform ops_intake_private.assert(
-          propertyid is null and unitid is null and tenancyid is null and caseid is null,
+          propertyid is null and unitid is null and caseid is null,
           'General operations cannot carry property context'
         );
       else
@@ -1134,18 +1015,12 @@ begin
             'Unit does not belong to property'
           );
         end if;
-        if tenancyid is not null then
-          perform ops_intake_private.assert(
-            exists (select 1 from public.tenancies where id = tenancyid and unit_id = unitid),
-            'Tenancy does not match unit'
-          );
-        end if;
         if caseid is not null then
           perform ops_intake_private.assert(
             exists (
               select 1 from public.renewal_cases
               where id = caseid
-                and (property_id = propertyid or unit_id = unitid)
+                and (property_id is null or property_id = propertyid)
                 and (unit_id is null or unit_id = unitid)
             ),
             'Renewal case does not match context'
@@ -1153,7 +1028,7 @@ begin
         end if;
       end if;
       fields := jsonb_build_object('status', 'pending', 'priority', 'normal') || (p -> 'changes');
-      if p_payload -> 'accept_suggestions' ? ref then
+      if p_payload -> 'accept_suggestions' ? item_ref then
         fields := fields || (p -> 'suggestions');
       end if;
       perform ops_intake_private.assert(
@@ -1165,9 +1040,9 @@ begin
         task_title, status, priority, assigned_user_id, assigned_label, source_task_key
       )
       values (
-        propertyid, unitid, tenancyid, caseid, wf,
+        propertyid, unitid, null, caseid, wf,
         fields ->> 'task_title', 'pending', 'normal', actor, fields ->> 'assigned_label',
-        'intake:' || p_session || ':' || ref
+        'intake:' || p_session || ':' || item_ref
       )
       returning id into taskid;
       checked := checked || jsonb_build_object(taskid::text, true);
@@ -1190,7 +1065,7 @@ begin
       end if;
       perform ops_intake_private.assert(taskid is not null, 'Unknown or forward task reference');
       fields := p -> 'changes';
-      if p_payload -> 'accept_suggestions' ? ref then
+      if p_payload -> 'accept_suggestions' ? item_ref then
         fields := fields || (p -> 'suggestions');
       end if;
     end if;
@@ -1225,12 +1100,12 @@ begin
         and not fields ? key,
         'Invalid clearing'
       );
-      if p_payload -> 'accept_clears' ? ref then
+      if p_payload -> 'accept_clears' ? item_ref then
         details := details - key;
       end if;
     end loop;
 
-    if op in ('create', 'update') and (fields <> '{}'::jsonb or p_payload -> 'accept_clears' ? ref) then
+    if op in ('create', 'update') and (fields <> '{}'::jsonb or p_payload -> 'accept_clears' ? item_ref) then
       update public.ops_tasks
       set task_title = coalesce(fields ->> 'task_title', task_title),
           status = coalesce(fields ->> 'status', status),
@@ -1244,7 +1119,7 @@ begin
                   then ((details -> 'due' ->> 'date') || ' ' || (details -> 'due' ->> 'time'))::timestamp at time zone 'America/New_York'
                 else null
               end
-            when p_payload -> 'accept_clears' ? ref and (p -> 'proposed_clear_fields') ? 'due'
+            when p_payload -> 'accept_clears' ? item_ref and (p -> 'proposed_clear_fields') ? 'due'
               then null
             else due_at
           end,
@@ -1266,14 +1141,14 @@ begin
       jsonb_build_object(
         'session_id', p_session,
         'proposal', p,
-        'accepted_clears', p_payload -> 'accept_clears' ? ref,
-        'accepted_suggestions', p_payload -> 'accept_suggestions' ? ref
+        'accepted_clears', p_payload -> 'accept_clears' ? item_ref,
+        'accepted_suggestions', p_payload -> 'accept_suggestions' ? item_ref
       )
     );
 
-    insert into ops_intake_private.items values (p_session, 'proposal', ref, p, taskid);
-    targets := targets || jsonb_build_object(ref, taskid);
-    result := result || jsonb_build_array(jsonb_build_object('proposal_ref', ref, 'task_id', taskid, 'result', 'imported'));
+    insert into ops_intake_private.items values (p_session, 'proposal', item_ref, p, taskid);
+    targets := targets || jsonb_build_object(item_ref, taskid);
+    result := result || jsonb_build_array(jsonb_build_object('proposal_ref', item_ref, 'task_id', taskid, 'result', 'imported'));
   end loop;
 
   -- Validate final consolidated state of all touched tasks
@@ -1305,7 +1180,7 @@ begin
 
   -- Recorded work activities with V1 20261123030000 completed_by performer attribution
   for a in select value from jsonb_array_elements(export -> 'activities') loop
-    ref := a ->> 'activity_ref';
+    item_ref := a ->> 'activity_ref';
     perform ops_intake_private.assert(
       not exists (
         select 1 from jsonb_object_keys(a) k
@@ -1335,10 +1210,10 @@ begin
 
     select payload, items.task_id into prior, taskid
     from ops_intake_private.items
-    where session_id = p_session and kind = 'activity' and items.ref = ref;
+    where session_id = p_session and kind = 'activity' and items.ref = item_ref;
     if found then
       perform ops_intake_private.assert(prior = a, 'Activity changed after import');
-      activity_result := activity_result || jsonb_build_array(jsonb_build_object('activity_ref', ref, 'task_id', taskid, 'result', 'already_imported'));
+      activity_result := activity_result || jsonb_build_array(jsonb_build_object('activity_ref', item_ref, 'task_id', taskid, 'result', 'already_imported'));
       continue;
     end if;
 
@@ -1358,12 +1233,10 @@ begin
       taskid is not null and exists (select 1 from public.ops_tasks where id = taskid),
       'Activity target unavailable'
     );
-    if a ? 'completed_by' then
-      perform ops_intake_private.assert(
-        exists (select 1 from public.ops_tasks where id = taskid and archived_at is null),
-        'Restore the archived task before recording work'
-      );
-    end if;
+    perform ops_intake_private.assert(
+      exists (select 1 from public.ops_tasks where id = taskid and archived_at is null),
+      'Restore the archived task before recording work'
+    );
 
     perform ops_intake_private.assert(
       length(btrim(a ->> 'summary')) between 1 and 2000
@@ -1408,8 +1281,8 @@ begin
       a ->> 'summary',
       jsonb_build_object('session_id', p_session, 'activity', a)
     );
-    insert into ops_intake_private.items values (p_session, 'activity', ref, a, taskid);
-    activity_result := activity_result || jsonb_build_array(jsonb_build_object('activity_ref', ref, 'task_id', taskid, 'result', 'imported'));
+    insert into ops_intake_private.items values (p_session, 'activity', item_ref, a, taskid);
+    activity_result := activity_result || jsonb_build_array(jsonb_build_object('activity_ref', item_ref, 'task_id', taskid, 'result', 'imported'));
   end loop;
 
   receipt := jsonb_build_object(
@@ -1458,7 +1331,7 @@ $$;
 revoke all on all functions in schema ops_intake_private from public, anon, authenticated;
 grant execute on function ops_intake_private.run(text, uuid, jsonb) to authenticated;
 
-create or replace function public.ops_task_intake(
+create function public.ops_task_intake(
   p_action text,
   p_session uuid default null,
   p_payload jsonb default '{}'::jsonb
@@ -1467,9 +1340,7 @@ returns jsonb
 language sql
 security invoker
 set search_path = ''
-as $$
-  select ops_intake_private.run(p_action, p_session, p_payload);
-$$;
+return ops_intake_private.run(p_action, p_session, p_payload);
 
 revoke all on function public.ops_task_intake(text, uuid, jsonb) from public, anon;
 grant execute on function public.ops_task_intake(text, uuid, jsonb) to authenticated;
@@ -1479,7 +1350,7 @@ grant execute on function public.ops_task_intake(text, uuid, jsonb) to authentic
 -- Adapted from V1 20261116012926_morning_plan_review_authorization.sql
 -- Explicitly excludes OAuth/MCP agent tables, roles, consents, and actions.
 -- ----------------------------------------------------------------------------
-create schema if not exists ops_plan_private;
+create schema ops_plan_private;
 revoke all on schema ops_plan_private from public, anon, authenticated;
 
 create table if not exists ops_plan_private.plan_requests (
@@ -1531,7 +1402,7 @@ $$;
 create or replace function ops_plan_private.plan_context()
 returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
@@ -1539,7 +1410,7 @@ declare
   actor uuid := auth.uid();
   membership text;
   sid uuid;
-  session_record auth.sessions%rowtype;
+  oauth_client uuid;
 begin
   if actor is null
      or c ->> 'sub' is distinct from actor::text
@@ -1559,7 +1430,7 @@ begin
   end if;
 
   sid := (c ->> 'session_id')::uuid;
-  select * into session_record
+  select s.oauth_client_id into oauth_client
   from auth.sessions s
   where s.id = sid
     and s.user_id = actor
@@ -1572,7 +1443,7 @@ begin
 
   if c ->> 'role' is distinct from 'authenticated'
      or nullif(c ->> 'client_id', '') is not null
-     or nullif(to_jsonb(session_record) ->> 'oauth_client_id', '') is not null then
+     or oauth_client is not null then
     raise exception 'Use a native staff session for review' using errcode = '42501';
   end if;
 
@@ -1779,7 +1650,6 @@ begin
 end;
 $$;
 
-drop trigger if exists ops_plan_approval_guard on public.ops_events;
 create trigger ops_plan_approval_guard
   before insert on public.ops_events
   for each row
@@ -2158,9 +2028,7 @@ returns jsonb
 language sql
 security invoker
 set search_path = ''
-as $$
-  select ops_plan_private.morning_plan(action, payload);
-$$;
+return ops_plan_private.morning_plan(action, payload);
 
 revoke all on function public.ops_morning_plan(text, jsonb) from public, anon;
 grant execute on function public.ops_morning_plan(text, jsonb) to authenticated;

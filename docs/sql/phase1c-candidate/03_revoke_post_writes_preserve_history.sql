@@ -35,7 +35,7 @@ create or replace function ops_plan_private.morning_plan_readonly_head(
 )
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -82,12 +82,10 @@ create or replace function public.ops_morning_plan(
 )
 returns jsonb
 language sql
-stable
+volatile
 security invoker
 set search_path = ''
-as $$
-  select ops_plan_private.morning_plan_readonly_head(action, payload);
-$$;
+return ops_plan_private.morning_plan_readonly_head(action, payload);
 
 revoke all on function public.ops_morning_plan(text, jsonb) from public, anon;
 grant execute on function public.ops_morning_plan(text, jsonb) to authenticated;

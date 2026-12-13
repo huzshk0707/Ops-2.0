@@ -1043,6 +1043,7 @@ export class OaktownReviewedWriteTransport {
         Boolean(receipt) &&
         receipt.task_id === task.id &&
         Boolean(normalizeVersion(receipt.updated_at)) &&
+        !sameVersion(receipt.updated_at, task.updatedAt) &&
         (receipt.status ?? '').toLowerCase() === changes.status &&
         (receipt.property_id ?? null) === changes.property_id &&
         (receipt.unit_id ?? null) === changes.unit_id &&
@@ -1132,7 +1133,8 @@ export class OaktownReviewedWriteTransport {
         readbackFollowUpDate === changes.follow_up_date;
 
       const matchingAudit = events.find(
-        (ev) => ev.entity_id === task.id && ev.event_type === 'task_updated_from_today',
+        (ev) => ev.entity_id === task.id && ev.event_type === 'task_updated_from_today' &&
+          ev.actor_id === pre.userId && sameVersion(ev.event_metadata?.reviewed_version, task.updatedAt),
       );
 
       if (!fieldsMatch || !matchingAudit) {
@@ -1222,6 +1224,7 @@ export class OaktownReviewedWriteTransport {
         Boolean(receipt) &&
         receipt.task_id === task.id &&
         Boolean(normalizeVersion(receipt.updated_at)) &&
+        !sameVersion(receipt.updated_at, task.updatedAt) &&
         (archived ? Boolean(receipt.archived_at) : receipt.archived_at === null);
 
       if (!receiptValid) {
@@ -1288,9 +1291,13 @@ export class OaktownReviewedWriteTransport {
         Boolean(row) &&
         row!.id === task.id &&
         sameVersion(row!.updated_at, receipt.updated_at) &&
-        Boolean(row!.archived_at) === archived &&
+        (archived ? sameVersion(row!.archived_at, receipt.archived_at) : row!.archived_at === null) &&
         (row!.status ?? '').toLowerCase() === expectedRawStatus;
-      const auditEvent = events.find((e) => e.entity_id === task.id && e.event_type === expectedEvent);
+      const auditEvent = events.find(
+        (e) => e.entity_id === task.id && e.event_type === expectedEvent && e.actor_id === pre.userId &&
+          e.event_metadata?.archive_state === archived &&
+          sameVersion(e.event_metadata.reviewed_task_version, task.updatedAt),
+      );
 
       if (!rowVerified || !auditEvent) {
         return {
@@ -1400,14 +1407,19 @@ export class OaktownReviewedWriteTransport {
         };
       }
 
-      // Identify primary affected task ID from proposals or activities
-      const primaryTaskId =
-        receipt.proposals?.[0]?.task_id ??
-        receipt.activities?.[0]?.task_id ??
-        receipt.tasks?.[0]?.id ??
-        null;
-
-      if (!primaryTaskId) {
+      // These builders target one task, optionally with a paired activity.
+      // Never verify a whole batch from only the first matching task or event.
+      const { proposals, activities } = payload.export;
+      const primaryTaskId = receipt.proposals?.[0]?.task_id ?? receipt.activities?.[0]?.task_id;
+      if (
+        !primaryTaskId || proposals.length > 1 || activities.length > 1 ||
+        receipt.proposals?.length !== proposals.length || receipt.activities?.length !== activities.length ||
+        receipt.tasks?.length !== 1 || receipt.tasks[0]?.id !== primaryTaskId ||
+        proposals.some((p) => p.proposal_ref !== receipt.proposals[0]?.proposal_ref ||
+          (p.task_id !== null && p.task_id !== primaryTaskId)) ||
+        activities.some((a) => a.activity_ref !== receipt.activities[0]?.activity_ref ||
+          receipt.activities[0]?.task_id !== primaryTaskId || (a.task_id !== null && a.task_id !== primaryTaskId))
+      ) {
         return {
           status: 'readback_mismatch',
           readbackVerified: false,
@@ -1415,7 +1427,7 @@ export class OaktownReviewedWriteTransport {
           requestRef: batchRef,
           receipt,
           errorCode: 'readback_mismatch',
-          message: 'Intake receipt did not reference a saved task ID.',
+          message: 'Intake receipt did not match the reviewed items and saved task.',
         };
       }
 
@@ -1474,21 +1486,25 @@ export class OaktownReviewedWriteTransport {
         };
       }
 
-      const receiptTask = receipt.tasks?.find((t) => t.id === primaryTaskId) ?? null;
+      const matchesSession = (event: RawSupabaseEventRow) =>
+        event.entity_id === primaryTaskId && event.actor_id === pre.userId &&
+        event.event_metadata?.session_id === sessionId;
       const versionMatches =
         Boolean(row) &&
         row!.id === primaryTaskId &&
-        (!receiptTask || sameVersion(row!.updated_at, receiptTask.updated_at));
+        sameVersion(row!.updated_at, receipt.tasks[0].updated_at);
       const matchingIntakeEvent = hasProposals
         ? events.find(
-            (ev) => ev.entity_id === primaryTaskId && ev.event_type === 'task_intake_reviewed',
+            (ev) => matchesSession(ev) && ev.event_type === 'task_intake_reviewed' &&
+              ev.event_metadata?.proposal?.proposal_ref === proposals[0].proposal_ref,
           )
         : undefined;
       const matchingWorkEvent = hasActivities
         ? events.find(
             (ev) =>
-              ev.entity_id === primaryTaskId &&
-              ev.event_type === 'task_work_recorded' &&
+              matchesSession(ev) && ev.event_type === 'task_work_recorded' &&
+              ev.event_metadata?.activity?.activity_ref === activities[0].activity_ref &&
+              ev.event_metadata.activity.summary === activities[0].summary &&
               ev.event_metadata?.activity?.completed_by ===
                 payload.export.activities[0].completed_by &&
               ev.event_metadata?.activity?.work_date ===

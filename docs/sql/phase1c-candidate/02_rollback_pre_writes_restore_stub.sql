@@ -14,6 +14,11 @@ begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '30s';
 
+-- Hold through COMMIT so an in-flight write cannot land after the guard.
+lock table public.ops_tasks, public.ops_events, ops_intake_private.sessions,
+  ops_intake_private.items, ops_intake_private.receipts, ops_plan_private.plan_requests
+  in access exclusive mode;
+
 -- Guard: refuse destructive object removal if any Phase 1C records exist
 do $pre_write_guard$
 declare
@@ -24,6 +29,7 @@ begin
   if to_regclass('ops_intake_private.sessions') is not null then
     select count(*) into intake_count from ops_intake_private.sessions;
   end if;
+  intake_count := intake_count + (select count(*) from ops_intake_private.items);
   if to_regclass('ops_intake_private.receipts') is not null then
     intake_count := intake_count + (select count(*) from ops_intake_private.receipts);
   end if;
@@ -51,6 +57,8 @@ end;
 $pre_write_guard$;
 
 -- 1. Drop Phase 1C triggers
+drop trigger ops_tasks_touch_updated_at on public.ops_tasks;
+drop function public.ops_touch_updated_at() restrict;
 drop trigger if exists ops_plan_approval_guard on public.ops_events;
 drop trigger if exists ops_stamp_event_attribution on public.ops_events;
 drop trigger if exists ops_task_guard_parent on public.ops_tasks;
@@ -59,9 +67,34 @@ drop trigger if exists ops_task_guard_parent on public.ops_tasks;
 drop function if exists public.ops_task_update_v1(uuid, timestamptz, jsonb) restrict;
 drop function if exists public.ops_task_set_archived(uuid, timestamptz, boolean) restrict;
 drop function if exists public.ops_task_intake(text, uuid, jsonb) restrict;
-drop function if exists public.ops_morning_plan(text, jsonb) restrict;
+
 drop function if exists public.ops_stamp_event_attribution() restrict;
 drop function if exists public.ops_task_guard_parent() restrict;
+
+-- Restore the invoker before removing its statically bound dependency. Restore prior Phase 1B STABLE read-only public.ops_morning_plan(head) stub
+create or replace function public.ops_morning_plan(action text, payload jsonb default '{}'::jsonb)
+returns jsonb language plpgsql stable security invoker set search_path = ''
+as $$
+declare day date;
+begin
+  if not exists(select 1 from public.staff_memberships where user_id=(select auth.uid()) and is_active) then
+    raise exception 'Active staging staff required' using errcode='42501';
+  end if;
+  if action is distinct from 'head' then
+    raise exception 'Staging is read-only: only head supported' using errcode='42501';
+  end if;
+  if jsonb_typeof(payload) is distinct from 'object'
+     or coalesce(payload->>'work_date','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+     or exists(select 1 from jsonb_object_keys(payload) x where x<>'work_date') then
+    raise exception 'Valid plan date required' using errcode='22023';
+  end if;
+  day:=(payload->>'work_date')::date;
+  return jsonb_build_object('schema_version','oaktown.daily-plan-head.v1','work_date',day,'approval_id',null,'event',null);
+end
+$$;
+
+revoke all on function public.ops_morning_plan(text, jsonb) from public, anon;
+grant execute on function public.ops_morning_plan(text, jsonb) to authenticated;
 
 -- 3. Drop empty private objects explicitly in dependency order (RESTRICT only)
 drop function if exists ops_task_private.update_v1(uuid, timestamptz, jsonb) restrict;
@@ -86,63 +119,4 @@ drop function if exists ops_plan_private.plan_hash(jsonb) restrict;
 drop table if exists ops_plan_private.plan_requests restrict;
 drop schema if exists ops_plan_private restrict;
 
--- 4. Restore prior Phase 1B STABLE read-only public.ops_morning_plan(head) stub
-create or replace function public.ops_morning_plan(
-  action text,
-  payload jsonb default '{}'::jsonb
-)
-returns jsonb
-language plpgsql
-stable
-security invoker
-set search_path = ''
-as $$
-declare
-  actor uuid := auth.uid();
-  work_day date;
-  latest_event record;
-begin
-  if actor is null or not exists (
-    select 1
-    from public.staff_memberships m
-    where m.user_id = actor
-      and m.is_active = true
-  ) then
-    raise exception 'Active staff access required' using errcode = '42501';
-  end if;
-
-  if action is distinct from 'head' then
-    raise exception 'Staging read-only foundation supports action=head only' using errcode = '42501';
-  end if;
-
-  if payload is null
-     or jsonb_typeof(payload) is distinct from 'object'
-     or coalesce(payload ->> 'work_date', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
-    raise exception 'Valid plan date required' using errcode = '22023';
-  end if;
-
-  work_day := (payload ->> 'work_date')::date;
-
-  select e.id, e.entity_type, e.entity_id, e.event_type, e.actor_id, e.occurred_at, e.summary, e.event_metadata
-    into latest_event
-  from public.ops_events e
-  where e.event_type = 'morning_plan_approved_v1'
-    and e.event_metadata ->> 'work_date' = to_char(work_day, 'YYYY-MM-DD')
-  order by e.occurred_at desc, e.id desc
-  limit 1;
-
-  return jsonb_build_object(
-    'schema_version', 'oaktown.daily-plan-head.v1',
-    'work_date', to_char(work_day, 'YYYY-MM-DD'),
-    'approval_id', case when found then latest_event.id else null end,
-    'event', case when found then to_jsonb(latest_event) else null end
-  );
-end;
-$$;
-
-revoke all on function public.ops_morning_plan(text, jsonb) from public, anon;
-grant execute on function public.ops_morning_plan(text, jsonb) to authenticated;
-
--- Keep public.ops_tasks and public.ops_events SELECT-only with active-staff RLS;
--- additive nullable columns remain intact (non-breaking).
 commit;
