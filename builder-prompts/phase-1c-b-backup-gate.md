@@ -1,0 +1,12 @@
+# Phase 1C-B — Backup and recovery checkpoint (2026-12-13)
+
+Huzy authorized proceeding with the controlled Staging-only rollout, beginning with backup verification. The approval does not waive the prerequisites in the original Phase 1C-B plan. Production remains out of scope.
+
+## Verified by ChatGPT
+- PR #3 remains draft at 7e0bac09f73fe32b04392820f5533d9a4054a938, main d38d2662ca610ce2b36615c6157247f1fbf5dbfc. Reviewed SQL candidate Git blob d635ef45823beaa3c597356c47227f8c4619b5a7 at that head.
+- Staging plfzlbuoqqxfckslfrev active healthy, PostgreSQL 17.12, only foundation migration 20261207193908; 4 tasks, 4 events, 2 active Viewers, zero Editors, no candidate private schemas or custom task/event triggers. The previous catalog verification checked six-table ownership, null-only links, RLS, ACL and session prerequisites.
+- Organization is on the Free plan. The connected Supabase toolset has no database backup/download/restore verification operation. No accessible automatic backup has been verified. The exact Data API exposed-schema configuration still requires confirmation.
+- No migration, database write, role/account change, deployment or production access occurred.
+
+## Current task (backup only)
+Use an authorized local operator environment with Supabase CLI/pg_dump and a securely supplied Staging-only connection; verify the project reference before connecting. Follow the current official backup procedure at https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore. Export schema, roles, data, auth linkage and migration history as appropriate, verify completeness and rehearse recovery into an isolated local disposable environment, never into the active project. Keep encrypted backup files outside GitHub, cloud builder artifacts, logs and chat; no credentials or actual records in PRs. If a secure local connection or compatible restore environment is unavailable, report the blocker without changing any remote settings or purchasing services. Return only sanitized evidence: timestamp, target ref, backup file integrity hashes, restore validation and counts, and any excluded managed configuration. Confirm Data API exposed schemas exclude private execution schemas. Revalidate candidate and schema before later execution. Do not apply SQL, provision an Editor or enable write-test mode until ChatGPT verifies this checkpoint. No production, no automatic deploy, no Phase 2.

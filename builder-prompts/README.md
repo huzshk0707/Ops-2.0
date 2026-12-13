@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 1C-B — Controlled staging integration (awaiting explicit owner approval).** [Read rollout plan](phase-1c-b-controlled-staging.md). Phase 1C-A.2 hosted application and real SQL acceptance passed at PR #3 head 7e0bac0. Until Huzy separately approves, only readiness/preflight preparation is authorized. No remote migration, account changes, staging writes, deployment or production changes.
+**Phase 1C-B — Controlled staging integration (owner approved; backup gate pending).** [Read rollout plan](phase-1c-b-controlled-staging.md) and [readiness checkpoint](phase-1c-b-backup-gate.md). Phase 1C-A.2 passed at PR #3 head 7e0bac0. Huzy approved proceeding with staging only, beginning with backup verification. Do not apply the migration, provision an Editor, enable writes, deploy, or access production until the restorable backup and remaining preflight checks are verified.
 
 ## Prompt history
 
@@ -14,7 +14,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 1C | [phase-1c.md](phase-1c.md) | Original specification; implementation PR #3 awaiting acceptance |
 | Phase 1C-A.1 | [phase-1c-a1-review-corrections.md](phase-1c-a1-review-corrections.md) | Implemented; browser CI passed; SQL acceptance pending |
 | Phase 1C-A.2 | [phase-1c-a2-sql-acceptance.md](phase-1c-a2-sql-acceptance.md) | Completed: hosted application and disposable SQL CI passed |
-| Phase 1C-B | [phase-1c-b-controlled-staging.md](phase-1c-b-controlled-staging.md) | Prepared; remote rollout awaits explicit owner approval and backup |
+| Phase 1C-B | [phase-1c-b-controlled-staging.md](phase-1c-b-controlled-staging.md) | Owner approved; blocked at backup verification |
+| Phase 1C-B checkpoint | [phase-1c-b-backup-gate.md](phase-1c-b-backup-gate.md) | Current: backup and recovery verification only |
 
 ## Builder workflow
 
