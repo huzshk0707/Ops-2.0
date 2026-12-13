@@ -1,0 +1,65 @@
+name: Publish Ops 2.0 demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ops-2-0-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      VITE_SUPABASE_LIVE_ENABLED: 'false'
+      VITE_SUPABASE_LIVE_URL: ''
+      VITE_SUPABASE_LIVE_ANON_KEY: ''
+      VITE_SUPABASE_STAGING_URL: ''
+      VITE_SUPABASE_STAGING_ANON_KEY: ''
+      OAKTOWN_BRAIN_SYNC_ACTIVE: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run verify:guards
+      - run: npm run lint
+      - run: npm test
+      - name: Build the project-site preview
+        run: npm run build -- --base=/Ops-2.0/
+      - name: Verify output and remove internal build notes
+        run: |
+          set -eu
+          test -s dist/index.html
+          grep -q '/Ops-2.0/assets/' dist/index.html
+          rm -rf -- dist/assets/aistudio
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Publish the preview
+        id: pages
+        uses: actions/deploy-pages@v4
