@@ -15,7 +15,7 @@ function controls(){
  const form=$('tracker-form');if(!form)return;
  form.setAttribute('aria-busy',String(flow.busy));
  for(const field of form.querySelectorAll('input,select,textarea'))field.disabled=flow.busy;
- $('tracker-save').disabled=!flow.can('submit')||failed||!cloud.user;
+ $('tracker-save').disabled=cloud.readonly||!flow.can('submit')||failed||!cloud.user;
  $('tracker-reload').hidden=!['needs_review','refreshing'].includes(flow.phase);
  $('tracker-reload').disabled=!flow.can('reload')||!cloud.user;
 }
@@ -117,7 +117,9 @@ async function reloadReview(){
 async function save(values){
  const item=selected();if(!item||!cloud.user||!flow.can('submit')||failed)return;
  let payload;
- try{payload=R.eventPayload(item.id,cloud.user.id,values,reviewedEvent)}
+ try{payload=R.eventPayload(item.id,cloud.user.id,values,reviewedEvent);
+ if(cloud.managed&&!payload.event_metadata.message)payload.summary='Manual update: '+payload.event_metadata.status;
+ }
  catch(error){say(error.message,true);return}
  const account=cloud.user.id,ticket=flow.start('submit');if(!ticket)return;
  controls();say('Checking latest updates…');

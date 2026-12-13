@@ -74,7 +74,8 @@ export function Workspace({
             })
           )}
         </section>
-      ) : !guides && !source.bridge ? (
+      ) : !guides &&
+        (!source.bridge || (page === 'import' && source.managed && !source.managed.bridge.writable)) ? (
         <p role="status">
           Managed reminders and imports unavailable. A reviewed backend and permission check are required.
         </p>
@@ -86,7 +87,9 @@ export function Workspace({
                 {page === 'today' ? 'Monthly reminders' : 'Controlled import'}
               </h1>
               <p>
-                Fictional session only · Use test data. Tasks added to the demo deck persist on this device.
+                {source.demo
+                  ? 'Fictional session only · Use test data. Tasks added to the demo deck persist on this device.'
+                  : 'Staging · Reviewed changes require Editor access.'}
                 No payments or messages.
               </p>
             </>

@@ -22,6 +22,7 @@ export interface IntakeCaptureSubmission {
 }
 
 interface IntakeReviewModalProps {
+  reminder?:string;
   open: boolean;
   easternDay: string;
   existingTasks: OpsTask[];
@@ -33,7 +34,7 @@ interface IntakeReviewModalProps {
 }
 
 export function IntakeReviewModal({
-  open,
+  reminder="",open,
   easternDay,
   existingTasks,
   isStagingWriteTest,
@@ -44,9 +45,9 @@ export function IntakeReviewModal({
 }: IntakeReviewModalProps) {
   const [requestRef, setRequestRef] = useState(() => generateSafeBatchRef('intake'));
   const [sourceKind, setSourceKind] = useState<'text' | 'email' | 'voice' | 'image'>('text');
-  const [sourceLabel, setSourceLabel] = useState('Manual staff intake note');
-  const [evidenceExcerpt, setEvidenceExcerpt] = useState('');
-  const [title, setTitle] = useState('');
+  const [sourceLabel, setSourceLabel] = useState(reminder?'Monthly reminder':'Manual staff intake note');
+  const [evidenceExcerpt, setEvidenceExcerpt] = useState(reminder);
+  const [title, setTitle] = useState(reminder);
   const [nextAction, setNextAction] = useState('');
   const [priorityLevel, setPriorityLevel] = useState<PriorityLevel>(2);
   const [assignedLabel, setAssignedLabel] = useState('Huzy');

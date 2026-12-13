@@ -49,7 +49,7 @@ $('backlog-import-input').addEventListener('input',()=>{
  revokePreview();
  try{
   manifest=M.parse($('backlog-import-input').value);
-  status('Manifest locally validated. Click Preview to compare with the fictional session; nothing is saved yet.');
+  status('Manifest locally validated. Click Preview to compare with the current workspace; nothing is saved yet.');
  }catch(e){manifest=null;status(e.message);}
  controls();
 });
@@ -57,7 +57,7 @@ $('backlog-import-form').addEventListener('submit',async event=>{
  event.preventDefault();if(busy||!manifest||!editor())return;
  const ticket=epoch,account=cloud.user.id,approvedManifest=manifest;
  revokePreview();
- busy=true;controls();status('Comparing the reviewed manifest with the fictional session…');
+ busy=true;controls();status('Comparing the reviewed manifest with the current workspace…');
  try{
   const result=await request('preview',approvedManifest);
   if(ticket!==epoch||cloud.user?.id!==account||manifest!==approvedManifest)return;

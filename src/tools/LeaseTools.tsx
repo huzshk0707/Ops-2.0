@@ -97,9 +97,14 @@ export function LeaseTools({
         src="./operations/leases.html"
         onLoad={(e) => {
           const frame = e.currentTarget.contentWindow as Window & {
-            openWorkspace: (d: unknown, tab: string, events: unknown[]) => void;
+            openWorkspace: (
+              d: unknown,
+              tab: string,
+              events: unknown[],
+              bridge?: NoticeSource['bridge'],
+            ) => void;
           };
-          frame.openWorkspace(snapshot, initial, source.journal ?? []);
+          frame.openWorkspace(snapshot, initial, source.journal ?? [], source.managed?.bridge);
         }}
       />
     </div>

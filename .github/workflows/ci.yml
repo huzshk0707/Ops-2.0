@@ -9,11 +9,13 @@ on:
       - 'phase1c/**'
       - 'phase2/**'
       - 'phase3/**'
+      - 'phase4/**'
   pull_request:
     branches:
       - main
       - phase1c/reviewed-execution-foundation
       - phase2/notices-firm-book
+      - phase3/portfolio-leases-tools
   workflow_dispatch:
 
 permissions:

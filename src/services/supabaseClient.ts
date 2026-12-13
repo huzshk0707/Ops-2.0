@@ -356,6 +356,19 @@ export function guardStagingRequest(params: {
       return { allowed: true };
     }
 
+    if (params.hasAccessToken && pathname===rawPath && params.body &&
+        typeof params.body==='object' && !Array.isArray(params.body)) {
+      const body=params.body as Record<string,unknown>;
+      const keys=Object.keys(body).sort().join(',');
+      if (['/rest/v1/rpc/ops_directory_snapshot','/rest/v1/rpc/ops_lease_references',
+        '/rest/v1/rpc/ops_bill_reminders'].includes(pathname) && !keys) return {allowed:true};
+      if (pathname==='/rest/v1/rpc/ops_renewal_history' && keys==='p_case,p_id') return {allowed:true};
+      if (mode==='staging_write_test' && pathname==='/rest/v1/rpc/ops_tool_review' &&
+          keys==='p_action,p_input,p_request_ref,p_reviewed' &&
+          typeof body.p_action==='string' &&
+          (body.p_reviewed===true ? ['property','renewal','bill','import'].includes(body.p_action)
+           : body.p_reviewed===false && ['receipt','preview'].includes(body.p_action))) return {allowed:true};
+    }
     if (pathname === '/rest/v1/rpc/ops_morning_plan') {
       if (!params.hasAccessToken) {
         return {
@@ -680,6 +693,10 @@ export class OaktownStagingReadOnlyClient {
     return this.tokenState?.session ?? null;
   }
 
+  forgetSession(){this.tokenState=null;this.invalidateInFlight()}
+
+  expiresAt() { return this.tokenState?.expiresAtMs ?? 0; }
+
   getSessionEpoch(): number {
     return this.sessionEpoch;
   }
@@ -770,6 +787,13 @@ export class OaktownStagingReadOnlyClient {
       );
     }
 
+    if (path.startsWith('/rest/v1/rpc/') && /^ops_(tool_review|directory_snapshot|lease_references|bill_reminders|renewal_history|knowledge_read)$/.test(path.slice(13))) {
+      const session = this.getSession();
+      if (!session?.isActive || session.mode!==requestMode || this.expiresAt()<=Date.now() ||
+          options.expectedEpoch!==this.sessionEpoch || options.accessToken!==this.getActiveAccessToken() ||
+          (path.endsWith('ops_tool_review') && session.staffRole==='viewer'))
+        throw new StagingBackendError('inactive_staff','A current, authorized staff session is required.');
+    }
     const guard = guardStagingRequest({
       origin: url,
       method: options.method,
@@ -827,6 +851,7 @@ export class OaktownStagingReadOnlyClient {
       }
 
       const text = await response.text();
+      if (options.expectedEpoch !== undefined) this.assertEpochCurrent(options.expectedEpoch);
       let parsed: unknown = null;
       if (text) {
         try {

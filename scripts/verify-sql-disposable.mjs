@@ -933,11 +933,6 @@ async function main() {
   assert.equal(linked.unitAliases[0].alias, 'Test alias');
   assert.equal(linked.parties[0].tenancy_id, linked.leases[0].tenancy_id);
   assert.equal(linked.parties[0].person_id, linked.people[0].id);
-  candidate('rollback_directory');
-  expectSqlError('perform ' + save() + ';', '42501', editorSession);
-  expectSqlError('perform public.ops_directory_snapshot();', '42501', viewer);
-  assert.equal(runSql('select count(*) from ops_directory.people'), '1');
-  console.log('[3A] Native directory, property CAS, journal, role denials, links and revocation passed.');
   candidate('20261213091000_renewals');
   const renewal = `public.ops_record_renewal('70000000-0000-4000-8000-000000000001',
     '{"version":1,"status":"preparing","next_action":"Verify source","note":null,"message":null,"previous_event_id":null}')`;
@@ -948,9 +943,6 @@ async function main() {
     runSql(`select event_metadata->>'next_action' from public.ops_events where id='${eventId}'`, viewer),
     'Verify source',
   );
-  candidate('rollback_renewals');
-  expectSqlError('perform ' + renewal + ';', '42501', editorSession);
-  console.log('[3B] Renewal role, atomic append, stale version, readback and revocation passed.');
   candidate('20261213092000_import');
   candidate('20261213092100_bills');
   candidate('20261213092200_references');
@@ -999,6 +991,60 @@ async function main() {
   assert.equal(bills.can_edit, false);
   assert.equal(bills.occurrences[0].last_event_id, receipt.last_event_id);
   assert.equal(JSON.parse(runSql('select ' + record('reopened', 2), editorSession)).verified_at, null);
+  const phase4 = name => runPsqlFile('../phase4-candidate/' + name + '.sql');
+  phase4('20261213100000_tools');
+  const rpc = (action,ref,input,approved=true) =>
+    `public.ops_tool_review('${action}',${ref ? "'"+ref+"'" : 'null'},'${JSON.stringify(input)}',${approved})`;
+  const read = expr => JSON.parse(runSql('select '+expr,editorSession));
+  const property = {p_id:saved.id,p_expected_updated_at:found.updated_at,p_data:{
+    street_address:'101 Example Way',city:'Demo',state:'KY',postal_code:'40001',tenant:'Test'
+  }};
+  const write = rpc('property',PROP1,property);
+  for (const who of [viewer,{role:'anon'},{role:'authenticated',claims:INACTIVE},
+    {role:'authenticated',claims:{...EDITOR,client_id:'foreign'}}])
+    expectSqlError('perform '+write+';', '42501',who);
+  expectSqlError('perform 1 from ops_directory.tool_receipts;', '42501',editorSession);
+  expectSqlError('perform '+rpc('property',PROP1,property,false)+';', '22023',editorSession);
+  assert.deepEqual(await Promise.all([race(write),race(write)]),['ok','ok']);
+  const got=read(write);
+  assert.equal(got.actor_id,EDITOR.sub);
+  assert.equal(got.result.id,saved.id);
+  assert.equal(got.result.updated_at,directory().properties.find(p=>p.id===saved.id).updated_at);
+  assert.deepEqual(read(rpc('receipt',PROP1,property,false)),got);
+  expectSqlError('perform '+rpc('property',PROP1,{...property,p_id:null})+';', '40001',editorSession);
+  expectSqlError('perform '+rpc('property',PROP2,property)+';', '40001',editorSession);
+  const journal = read(rpc('renewal',RENEWAL1,{p_case:RENEWAL1,p_metadata:{
+    version:1,status:'preparing',next_action:'Check source',note:null,message:null,previous_event_id:eventId
+  }}));
+  const history4 = read(`public.ops_renewal_history('${RENEWAL1}',null)`);
+  assert.equal(history4[0].id,journal.result.id);
+  assert.equal(history4[0].actor_id,EDITOR.sub);
+  const bill=read(rpc('bill',UNIT1,{p_rule:'dddddddd-0000-4000-8000-000000000001',p_action:'reminded',
+    p_period:'2025-01-01',p_expected_revision:3,p_note:null}));
+  assert.equal(bill.result.last_event_id,read('public.ops_bill_reminders()').occurrences[0].last_event_id);
+  const p_manifest={schema_version:'oaktown.master-backlog.v1',batch_ref:'master-backlog-20991230',
+    entries:[{task_code:'W09',task_title:'Verify fictional work',status:'pending',priority:'normal',
+      work_level:'Renewals',source_ref:'Active Tasks!A22:L22'}]};
+  const preview4=read(rpc('preview',null,{p_manifest},false));
+  const apply4=rpc('import',TASK1,{p_manifest,p_mode:'save',p_reviewed:true,p_preview_token:preview4.preview_token});
+  const imported4=read(apply4);
+  assert.deepEqual(read(apply4),imported4);
+  assert.equal(imported4.result.rows[0].id,runSql("select id from public.ops_tasks where task_code='W09'",editorSession));
+  assert.equal(runSql("select count(*) from pg_proc where proname in ('ops_tool_review','ops_renewal_history','ops_directory_snapshot','ops_lease_references') and prosecdef and proowner=current_user::regrole and proconfig::text like '%search_path=%'"),'4');
+  for (const call of [save(),renewal,reminder,"public.ops_master_backlog_import('preview','{}')"])
+    expectSqlError('perform '+call+';', '42501',editorSession);
+  phase4('revoke_tools');
+  expectSqlError('perform '+write+';', '42501',editorSession);
+  assert.equal(runSql('select count(*) from ops_directory.tool_receipts'),'4');
+  console.log('[4A] Native session, receipt recovery, concurrent replay, stale writes, independent readback and revocation passed.');
+  candidate('rollback_directory');
+  expectSqlError('perform ' + save() + ';', '42501', editorSession);
+  expectSqlError('perform public.ops_directory_snapshot();', '42501', viewer);
+  assert.equal(runSql('select count(*) from ops_directory.people'), '1');
+  console.log('[3A] Native directory, property CAS, journal, role denials, links and revocation passed.');
+  candidate('rollback_renewals');
+  expectSqlError('perform ' + renewal + ';', '42501', editorSession);
+  console.log('[3B] Renewal role, atomic append, stale version, readback and revocation passed.');
   candidate('rollback_operations');
   for (const call of [
     importCall,
@@ -1007,8 +1053,8 @@ async function main() {
     'perform public.ops_lease_references();',
   ])
     expectSqlError(call, '42501', editorSession);
-  assert.equal(runSql('select count(*) from ops_bill_private.events'), '3');
-  assert.equal(runSql('select count(*) from ops_intake_private.master_backlog_imports'), '1');
+  assert.equal(runSql('select count(*) from ops_bill_private.events'), '4');
+  assert.equal(runSql('select count(*) from ops_intake_private.master_backlog_imports'), '2');
   console.log('[3C] Import, stale/replay, concurrent bills, provenance, denial and revocation passed.');
 
   // Pre-write rollback MUST REFUSE now that receipts & events exist!

@@ -1,6 +1,6 @@
 // Same-origin document surface. No session tokens, network transport or browser storage.
 (() => {
-  let data,
+  let data, bridge,
     events = [];
   const tabs = document.querySelectorAll('[data-tab]');
   function select(id) {
@@ -13,6 +13,7 @@
   window.OpsCloud = {
     user: null,
     async api(path, options = {}) {
+      if (data && bridge && window.frameElement?.isConnected) return bridge.api(path, options);
       if (!data?.demo || !path.startsWith('/rest/v1/ops_events'))
         throw Object.assign(Error('Managed history and approvals are unavailable.'), { status: 404 });
       if (options.method === 'POST') {
@@ -35,20 +36,23 @@
       );
     },
   };
-  window.openWorkspace = (snapshot, tab, journal) => {
+  window.openWorkspace = (snapshot, tab, journal, adapter) => {
     if (data) return;
     data = structuredClone(snapshot);
     events = journal;
+    bridge = adapter;
+    window.OpsCloud.managed=!!adapter;
+    window.OpsCloud.readonly=!data.demo&&!adapter?.writable;
     const user = (window.OpsCloud.user = { id: data.actor });
     document.body.hidden = false;
     document.getElementById('mode').textContent = data.demo
       ? 'Fictional session · unsigned files only. Keep this tool open to retain draft fields.'
-      : 'Read only · lease records and activity unavailable. Verify source documents separately. Drafts clear when leaving.';
+      : bridge ? 'Staging · Verify source documents. Drafts clear when leaving.' : 'Read only · lease records and activity unavailable. Verify source documents separately. Drafts clear when leaving.';
     if (!data.demo) {
-      document.getElementById('ops-renewal-tracker').hidden = true;
+      document.getElementById('ops-renewal-tracker').hidden = !bridge;
       document.getElementById('newlease-rehearsal-start').parentElement.hidden = true;
       document.getElementById('deposit-sender').defaultValue = '';
-      document.querySelector('[data-tab=renew]').disabled = true;
+      document.querySelector('[data-tab=renew]').disabled = !bridge || !data.leases.length;
     }
     document.getElementById('application-deposit-open').hidden = true;
     window.dispatchEvent(new CustomEvent('ops-auth-change', { detail: { user } }));

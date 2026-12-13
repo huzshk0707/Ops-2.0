@@ -8,33 +8,42 @@ function Editor({
   id,
   save,
   cancel,
+  managed,
 }: {
   data: Directory;
   id?: string;
-  save: (result: ReturnType<typeof saveDemo>) => void;
+  save: (result: { id: string; next: Directory; expected: Form }) => void;
   cancel: () => void;
+  managed?: NoticeSource['managed'];
 }) {
   const [initial] = useState(() => ({
     form: draft(data, id),
     version: data.properties.find((p) => p.id === id)?.updatedAt,
   }));
   const [values, set] = useState(initial.form);
+  const [busy, block] = useState(false);
   const [error, report] = useState('');
   return (
     <form
       className="ns-stack"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         try {
+          if (busy) return;
+          block(true);
           const result = saveDemo(data, id, initial.version, values);
           if (
             confirm(
-              'Save this reviewed property in the fictional session? Blank addressee preserves any current entry.',
+              managed
+                ? 'Save this reviewed property to Staging? Blank addressee keeps the current entry.'
+                : 'Save this reviewed property in the fictional session? Blank addressee preserves any current entry.',
             )
           )
-            save(result);
+            save(managed ? await managed.saveProperty(id, initial.version, values, result.expected) : result);
         } catch (e) {
           report((e as Error).message);
+        } finally {
+          block(false);
         }
       }}
     >
@@ -44,6 +53,7 @@ function Editor({
           <label key={k}>
             {fields[k]}
             <input
+              disabled={busy}
               required={!['unit', 'landlord_entity', 'tenant'].includes(k)}
               maxLength={k === 'state' ? 2 : 500}
               value={values[k]}
@@ -58,8 +68,10 @@ function Editor({
       </p>
       {error && <p role="alert">{error}</p>}
       <div className="ns-actions">
-        <button className="ns-primary">Review & save</button>
-        <button type="button" onClick={cancel}>
+        <button disabled={busy} className="ns-primary">
+          Review & save
+        </button>
+        <button disabled={busy} type="button" onClick={cancel}>
           Cancel
         </button>
       </div>
@@ -79,7 +91,7 @@ export function Portfolio({
   const [selected, choose] = useState(focus ?? '');
   const [mode, edit] = useState<'add' | 'edit' | 'view'>('view');
   const [message, say] = useState('');
-  const [pending, review] = useState<ReturnType<typeof saveDemo>>();
+  const [pending, review] = useState<{ id: string; next: Directory; expected: Form }>();
   const input = useRef<HTMLInputElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const d = source.directory;
@@ -87,7 +99,7 @@ export function Portfolio({
     if (!pending || !d) return;
     try {
       verifyProperty(d, pending.id, pending.expected);
-      say('Saved and verified · fictional session only');
+      say(source.demo ? 'Saved and verified · fictional session only' : 'Saved and verified in Staging');
     } catch (e) {
       say((e as Error).message);
     }
@@ -149,7 +161,7 @@ export function Portfolio({
       detail.current?.scrollIntoView({ block: 'nearest' });
     });
   }
-  const writable = source.demo && source.update;
+  const writable = source.demo ? source.update : source.managed?.bridge.writable;
   return (
     <div className="ns">
       <div className="ns-row">
@@ -157,7 +169,13 @@ export function Portfolio({
           <h1 id="linked-module-heading">Portfolio</h1>
           <p>
             {d.properties.length} properties · {d.units.length} units / lots ·{' '}
-            {source.demo ? 'Fictional session' : 'Read only · linked contacts unavailable'}
+            {source.demo
+              ? 'Fictional session'
+              : source.managed
+                ? writable
+                  ? 'Staging · reviewed edits'
+                  : 'Staging · read only'
+                : 'Read only · linked contacts unavailable'}
           </p>
         </div>
         {writable && (
@@ -206,6 +224,7 @@ export function Portfolio({
           {message && <p role="status">{message}</p>}
           {mode !== 'view' && writable ? (
             <Editor
+              managed={source.managed}
               data={d}
               id={mode === 'edit' ? row?.p.id : undefined}
               cancel={() => edit('view')}

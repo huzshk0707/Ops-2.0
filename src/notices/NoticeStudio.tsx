@@ -23,7 +23,8 @@ import './studio.css';
 
 export interface NoticeSource {
   storageKey: string;
-  bridge?: Bridge;
+  bridge?: Bridge | import('../tools/managed').Managed['bridge'];
+  managed?: import('../tools/managed').Managed;
   references?: Reference[];
   journal?: unknown[];
   tasks?: OpsTask[];

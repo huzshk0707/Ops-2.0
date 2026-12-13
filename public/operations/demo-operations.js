@@ -2,7 +2,7 @@
 (() => {
   let bridge, preview;
   const cloud = (window.OpsCloud = { user: null, api });
-  window.OpsToday = { getData: () => ({ canEdit: !!cloud.user }) };
+  window.OpsToday = { getData: () => ({ canEdit: !!cloud.user && (!bridge?.api || bridge.writable) }) };
   window.OpsSod = { addPriority: (title) => !!cloud.user && bridge.priority(title) };
   const today = () => window.OpsTodayModel.today().slice(0, 8) + '01';
   function bills() {
@@ -135,6 +135,7 @@
   }
   async function api(path, options = {}) {
     if (!cloud.user || !bridge || !window.frameElement?.isConnected) throw Error('Inactive session.');
+    if (bridge.api) return bridge.api(path,options);
     const payload = options.body ? JSON.parse(options.body) : null;
     if (path === '/rest/v1/rpc/ops_bill_reminders') return bills();
     if (path === '/rest/v1/rpc/ops_bill_reminder_record') return update(payload);
@@ -160,7 +161,9 @@
     select(page);
     if (!guide && adapter) {
       bridge = adapter;
-      cloud.user = { id: '10000000-0000-4000-8000-000000000003' };
+      cloud.managed = !!bridge.api;
+      cloud.user = { id: bridge.actor ?? '10000000-0000-4000-8000-000000000003' };
+      if(bridge.api) window.addEventListener('ops-today-refresh',bridge.imported);
       document.getElementById('backlog-import-settings').open = true;
       window.dispatchEvent(new CustomEvent('ops-auth-change', { detail: { user: cloud.user } }));
       document.getElementById('cancel-import').onclick = () => {

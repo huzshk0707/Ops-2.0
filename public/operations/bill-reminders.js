@@ -30,7 +30,7 @@
     try{await navigator.clipboard.writeText(M.message(item));if(ticket===generation&&cloud.user?.id===account)status('Reminder copied. Send it yourself, then record that it was sent.');}
     catch{if(ticket===generation&&cloud.user?.id===account){$('bill-copy-text').value=M.message(item);$('bill-copy-text').hidden=false;$('bill-copy-text').focus();$('bill-copy-text').select();status('Reminder selected for manual copying.');}}
    });copy.dataset.billAction='copy';
-   const sod=button('Add to SOD',()=>{if(cloud.user?.id!==owner)return;if(window.OpsSod?.addPriority(M.priority(item)))status('Added to the demo queue. Review in Scan.');else status('Refresh Today to load your morning plan, then try again.');});sod.dataset.billAction='sod';actions.append(copy,sod);
+   const sod=button('Add to SOD',()=>{if(cloud.user?.id!==owner)return;if(window.OpsSod?.addPriority(M.priority(item)))status(cloud.managed?'Review the captured reminder, then select it in SOD.':'Added to the demo queue. Review in Scan.');else status('Refresh Today to load your morning plan, then try again.');});sod.dataset.billAction='sod';actions.append(copy,sod);
   }
   if(data.can_edit){const update=button(item.verified?'Reopen':'Record update',()=>open(item));update.dataset.billAction='update';actions.append(update)}
   article.append(info,actions);return article;

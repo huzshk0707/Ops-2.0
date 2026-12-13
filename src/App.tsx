@@ -1,3 +1,5 @@
+import {toolSession, MANAGED_TOOLS_AVAILABLE,complete,type Managed} from './tools/managed';
+import type {NoticeSource} from './notices/NoticeStudio';
 import { createBridge, demoOperations } from './tools/operations';
 import { demoCases } from './tools/LeaseTools';
 import { useEffect, useMemo, useState, useRef } from 'react';
@@ -115,6 +117,9 @@ export default function App() {
   const [backendModalOpen, setBackendModalOpen] = useState(false);
 
   // Phase 1C-A Reviewed Execution Modals & Drawers
+  const [billDraft, setBillDraft]=useState('');
+  const [extensions,extend]=useState<Partial<NoticeSource>>({});
+  const toolsRef=useRef<Managed|null>(null);
   const [intakeModalOpen, setIntakeModalOpen] = useState(false);
   const [intakeBusy, setIntakeBusy] = useState(false);
   const [intakeError, setIntakeError] = useState<string | null>(null);
@@ -244,6 +249,18 @@ export default function App() {
   const isStagingReadOnly = operatingMode === 'staging_readonly';
   const isStagingMode = isStagingReadOnly || isStagingWriteTest;
   useEffect(()=>{selectWatch(undefined);selectNoticeUnit(undefined);return ()=>{purgeDraft()}},[operatingMode,backendState.session?.userId]);
+  function endLocalSession(){
+    stagingSupabaseClient.forgetSession();
+    stagingWriteTransport.resetSessionCache();
+    toolsRef.current?.close();extend({});setBillDraft('');purgeDraft();
+    setStagingSnapshot(null);setIntakeModalOpen(false);setSodModalOpen(false);setInspectedTaskId(null);
+    setBackendState(prev=>({...prev,status:'unauthenticated',session:null,collections:null,errorMessage:'Session expired or access denied. Sign in again.'}));
+  }
+  useEffect(()=>{
+    if(!isStagingMode||!backendState.session)return;
+    const timer=setTimeout(endLocalSession,Math.max(0,stagingSupabaseClient.expiresAt()-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[backendState.session,operatingMode]);
   const isStagingConnected =
     isStagingMode &&
     ((isStagingReadOnly && backendState.status === 'connected_readonly') ||
@@ -254,7 +271,7 @@ export default function App() {
   const snapshotIsPartial = useMemo(() => {
     if (!backendState.collections) return false;
     return Object.values(backendState.collections).some(
-      (c) => c.truncated || c.status === 'permission_denied' || c.status === 'unavailable',
+      (c) => c.truncated || c.status === 'partial' || c.status === 'permission_denied' || c.status === 'unavailable',
     );
   }, [backendState.collections]);
 
@@ -463,6 +480,7 @@ export default function App() {
 
     if(requested!==operatingMode&&!purgeDraft(true))return;
     // Switching modes ALWAYS invalidates in-flight requests and resets write-transport caches.
+    toolsRef.current?.close();extend({});setBillDraft('');
     stagingSupabaseClient.invalidateInFlight();
     stagingWriteTransport.resetSessionCache();
 
@@ -473,7 +491,8 @@ export default function App() {
       (requested === 'staging_write_test' || requested === 'staging_readonly') &&
       existingSession.mode !== requested
     ) {
-      await stagingSupabaseClient.signOutStaff();
+      toolsRef.current?.close();extend({});setBillDraft('');
+    await stagingSupabaseClient.signOutStaff();
     }
 
     setOperatingMode(requested);
@@ -562,7 +581,27 @@ export default function App() {
       errorMessage: null,
     }));
     try {
+      toolsRef.current?.close();extend({});
+      const epoch=stagingSupabaseClient.getSessionEpoch();
       const snap = await stagingSupabaseClient.fetchReadOnlySnapshot(easternDay);
+      if(MANAGED_TOOLS_AVAILABLE && complete(snap)){
+        const tools=toolSession(stagingSupabaseClient,snap,{
+          denied:endLocalSession,
+          directoryChanged(directory){extend(prev=>({...prev,directory}));},
+          imported(){void loadStagingSnapshot(activeStagingMode)},
+          priority(title){setBillDraft(title);setIntakeError(null);setIntakeModalOpen(true);return true}
+        });
+        toolsRef.current=tools;
+        try{
+          const data=await tools.connect();
+          if(toolsRef.current!==tools)return;
+          extend({...data,managed:tools,bridge:tools.bridge});
+        }catch{
+          tools.close();
+          setFeedbackBanner({kind:'warning',text:'Linked records unavailable. Verify recipients manually. Refresh before making changes.'});
+        }
+      }
+      if(stagingSupabaseClient.getSessionEpoch()!==epoch)return;
       setStagingSnapshot(snap);
       setBackendState({
         mode: activeStagingMode,
@@ -658,6 +697,7 @@ export default function App() {
     if(!purgeDraft(true))return;
     stagingWriteTransport.resetSessionCache();
     setPendingServerSodReview(null);
+    toolsRef.current?.close();extend({});setBillDraft('');
     await stagingSupabaseClient.signOutStaff();
     setStagingSnapshot(null);
     setBackendState({
@@ -1030,7 +1070,7 @@ export default function App() {
         );
         if (res.status === 'verified' && res.readbackVerified) {
           await loadStagingSnapshot('staging_write_test');
-          setIntakeModalOpen(false);
+          setIntakeModalOpen(false);setBillDraft('');
           setFeedbackBanner({
             kind: 'success',
             text: res.message,
@@ -2176,6 +2216,7 @@ export default function App() {
                         ? 'ops.notices.staging.' + backendState.session.userId
                         : '',
                       directory: stagingSnapshot,
+                      ...extensions,
                       partial: snapshotIsPartial,
                     }
                   : {
@@ -2456,14 +2497,14 @@ export default function App() {
       />
 
       {/* Phase 1C-A Reviewed Execution Overlays */}
-      <IntakeReviewModal
+      <IntakeReviewModal key={[operatingMode,backendState.session?.userId,billDraft,intakeModalOpen].join("-")} reminder={billDraft}
         open={intakeModalOpen}
         easternDay={easternDay}
         existingTasks={effectiveTasks}
         isStagingWriteTest={isStagingWriteTest}
         busy={intakeBusy}
         errorMessage={intakeError}
-        onClose={() => setIntakeModalOpen(false)}
+        onClose={() => {setBillDraft('');setIntakeModalOpen(false)}}
         onSubmitReviewedIntake={handleSubmitReviewedIntake}
       />
 

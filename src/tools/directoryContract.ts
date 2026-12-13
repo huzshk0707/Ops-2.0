@@ -1,4 +1,4 @@
-// Adapter for the uninstalled ops_directory_snapshot candidate. No managed transport.
+// Adapter for the uninstalled ops_directory_snapshot candidate.
 import {
   mapSupabaseProperty,
   mapSupabaseUnit,
@@ -52,6 +52,7 @@ export function fromSnapshot(data: Snapshot): Directory {
     u = ids(units),
     persons = ids(people),
     groups = ids(tenancies);
+  ids(leases.map(l=>({id:l.id??""})));
   check(units.every((r) => p.has(r.property_id) && !p.has(r.id)));
   check(
     addressees.every((r) => p.has(r.property_id)) &&
