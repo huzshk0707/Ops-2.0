@@ -1,3 +1,7 @@
+# Phase 4 · Active claim · Codex · phase4/integration-readiness from ff96c585a7f43711c75cb0759a58c1f731206770
+
+**NEXT STEP** — 4A isolated transport and SQL verification. Phase 3 development accepted. No managed changes.
+
 # Phase 3 · Portfolio, leases and remaining V1 tools
 
 **2026-12-13 · Codex · claim released for independent review.** [Draft PR #5](https://github.com/huzshk0707/Ops-2.0/pull/5) on `phase3/portfolio-leases-tools` targets `phase2/notices-firm-book`. Verified implementation `90015bdda6ec4738d28ddf57f2148ae09c6196e1`. The PR description identifies the final handoff head and checks.
