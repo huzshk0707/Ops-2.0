@@ -4,14 +4,15 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 1C-A — Reviewed Task Execution Foundation.** Read [Phase 1C](phase-1c.md) in full. Implement only 1C-A in the existing Ops-2.0 application. The 1C-B remote staging rollout is a separate stop gate requiring Huzy's explicit approval. Phase 1B read-only acceptance passed per Huzy's report. Do not execute remote migrations, change staff roles, enable staging writes, activate Brain sync or change production.
+**Phase 1C-A.1 — Review corrections and executable database acceptance.** Read [the correction prompt](phase-1c-a1-review-corrections.md) and [Phase 1C](phase-1c.md) in full. Continue existing implementation PR #3; hosted browser checks failed and SQL candidate is incomplete. Phase 1C-B remains a separate stop gate. Do not execute remote migrations, change staff roles, enable staging writes, activate Brain sync or change production.
 
 ## Prompt history
 
 | Assignment | File | Status |
 | --- | --- | --- |
 | Phase 1B | [phase-1b.md](phase-1b.md) | Historical; completed read-only acceptance |
-| Phase 1C | [phase-1c.md](phase-1c.md) | Current: 1C-A implementation only; 1C-B not authorized |
+| Phase 1C | [phase-1c.md](phase-1c.md) | Original specification; implementation PR #3 awaiting acceptance |
+| Phase 1C-A.1 | [phase-1c-a1-review-corrections.md](phase-1c-a1-review-corrections.md) | Current: corrections and local/CI SQL validation only |
 
 ## Builder workflow
 
