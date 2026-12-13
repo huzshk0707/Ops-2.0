@@ -292,9 +292,12 @@ test('5. ops_task_update_v1: exact 12-key payload, readback verification, 40001 
         capturedBody = body as Record<string, unknown>;
         return jsonResponse({
           task_id: TASK_ID,
-          task_code: 'OAK-101',
           updated_at: newUpdatedAt,
-          changed_fields: ['task_title', 'notes'],
+          status: 'in_progress',
+          property_id: null,
+          unit_id: null,
+          lease_id: null,
+          renewal_case_id: null,
         });
       }
       if (url.includes('/rest/v1/ops_tasks')) {
@@ -312,7 +315,10 @@ test('5. ops_task_update_v1: exact 12-key payload, readback verification, 40001 
             lease_id: null,
             renewal_case_id: null,
             notes: 'Verified deposit slip',
-            intake_details: { next_action: task.nextAction },
+            intake_details: {
+              next_action: task.nextAction,
+              due: { date: '2026-12-15', time: null, timezone: 'America/New_York' },
+            },
             updated_at: newUpdatedAt,
             archived_at: null,
           },
@@ -364,7 +370,15 @@ test('5. ops_task_update_v1: exact 12-key payload, readback verification, 40001 
     role: 'editor',
     onRequest: (url) => {
       if (url.includes('/rpc/ops_task_update_v1')) {
-        return jsonResponse({ task_id: TASK_ID, updated_at: newUpdatedAt });
+        return jsonResponse({
+          task_id: TASK_ID,
+          updated_at: newUpdatedAt,
+          status: 'in_progress',
+          property_id: null,
+          unit_id: null,
+          lease_id: null,
+          renewal_case_id: null,
+        });
       }
       if (url.includes('/rest/v1/ops_tasks')) {
         return jsonResponse([
@@ -375,7 +389,10 @@ test('5. ops_task_update_v1: exact 12-key payload, readback verification, 40001 
             priority: 'high',
             assigned_label: 'Huzy',
             notes: 'Verified deposit slip',
-            intake_details: { next_action: task.nextAction },
+            intake_details: {
+              next_action: task.nextAction,
+              due: { date: '2026-12-15', time: null, timezone: 'America/New_York' },
+            },
             updated_at: newUpdatedAt,
             archived_at: null,
           },
@@ -440,7 +457,6 @@ test('6. ops_task_set_archived preserves saved status & audit history on archive
         currentlyArchived = req.p_archived;
         return jsonResponse({
           task_id: TASK_ID,
-          task_code: 'OAK-101',
           archived_at: currentlyArchived ? archivedAt : null,
           updated_at: currentlyArchived ? archivedAt : restoredAt,
         });
@@ -512,14 +528,15 @@ test('7. ops_task_intake(save): create, defer, work attribution, idempotent repl
             schema_version: 'oaktown.task-receipt.v1',
             session_id: SESSION_ID,
             batch_ref: exp.batch_ref,
+            saved_at: savedAt,
             proposals: exp.proposals.map((p) => ({
               proposal_ref: p.proposal_ref,
-              result: saveCalls > 1 ? 'already_imported' : 'created',
+              result: saveCalls > 1 ? 'already_imported' : 'imported',
               task_id: p.task_id ?? TASK_ID,
             })),
             activities: exp.activities.map((a) => ({
               activity_ref: a.activity_ref,
-              result: 'recorded',
+              result: 'imported',
               task_id: a.task_id,
             })),
             tasks: [{ id: TASK_ID, updated_at: savedAt }],
@@ -717,10 +734,17 @@ test('8. ops_morning_plan native prepare -> review -> approve -> head readback +
         const req = body as { action: string };
         if (req.action === 'prepare') {
           return jsonResponse({
+            schema_version: 'oaktown.plan-submission.v1',
             proposal_id: PROPOSAL_ID,
-            status: 'pending_review',
             expires_at: expiresAt,
+            state: 'pending_staff_review',
+            work_date: '2026-12-12',
+            text: draft.text,
+            expected_approval_id: null,
+            event_id: EVENT_ID,
             content_hash: contentHash,
+            approval_required: true,
+            receipt: null,
           });
         }
         if (req.action === 'review') {
@@ -924,4 +948,399 @@ test('10. Personal EOD attribution strictly includes Huzy and excludes Leslie an
   assert.ok(report.text.includes('Verified REI Hub ledger balance'));
   assert.equal(report.text.includes('Leslie closed vendor invoice'), false);
   assert.equal(report.text.includes('Garry inspected hallway sensor'), false);
+});
+
+test('11. Commit-before-readback-failure returns unknown_reconcile_required (preserving receipt) on all 4 write RPCs', async () => {
+  const task = makeSampleTask();
+  const newUpdatedAt = '2026-12-12T18:40:00.123456Z';
+
+  // 11a. ops_task_update_v1 commits, then readback fails with network error
+  const { transport: editFailReadback } = await createAuthenticatedTransport({
+    role: 'editor',
+    onRequest: (url) => {
+      if (url.includes('/rpc/ops_task_update_v1')) {
+        return jsonResponse({
+          task_id: TASK_ID,
+          updated_at: newUpdatedAt,
+          status: 'in_progress',
+          property_id: null,
+          unit_id: null,
+          lease_id: null,
+          renewal_case_id: null,
+        });
+      }
+      throw new TypeError('Readback network timeout after commit');
+    },
+  });
+  const editRes = await editFailReadback.executeTaskUpdateV1(task, { notes: 'Readback failure check' });
+  assert.equal(editRes.status, 'unknown_reconcile_required');
+  assert.equal(editRes.readbackVerified, false);
+  assert.equal(editRes.errorCode, 'unknown_write_outcome');
+  assert.equal(editRes.receipt?.updated_at, newUpdatedAt);
+
+  // 11b. ops_task_set_archived commits, then readback fails with 503
+  const { transport: archiveFailReadback } = await createAuthenticatedTransport({
+    role: 'editor',
+    onRequest: (url) => {
+      if (url.includes('/rpc/ops_task_set_archived')) {
+        return jsonResponse({
+          task_id: TASK_ID,
+          archived_at: newUpdatedAt,
+          updated_at: newUpdatedAt,
+        });
+      }
+      return jsonResponse({ message: 'Transient upstream error' }, 503);
+    },
+  });
+  const archiveRes = await archiveFailReadback.executeTaskSetArchived(task, true);
+  assert.equal(archiveRes.status, 'unknown_reconcile_required');
+  assert.equal(archiveRes.readbackVerified, false);
+  assert.equal(archiveRes.errorCode, 'unknown_write_outcome');
+  assert.equal(archiveRes.receipt?.archived_at, newUpdatedAt);
+
+  // 11c. ops_task_intake(save) commits, then readback fails
+  const { transport: intakeFailReadback } = await createAuthenticatedTransport({
+    role: 'editor',
+    onRequest: (url, _init, body) => {
+      if (url.includes('/rpc/ops_task_intake')) {
+        const req = body as { p_action: string; p_payload: { export?: { batch_ref: string; proposals: Array<{ proposal_ref: string }> } } };
+        if (req.p_action === 'new') return jsonResponse({ session_id: SESSION_ID });
+        const exp = req.p_payload.export!;
+        return jsonResponse({
+          schema_version: 'oaktown.task-receipt.v1',
+          session_id: SESSION_ID,
+          batch_ref: exp.batch_ref,
+          saved_at: newUpdatedAt,
+          proposals: [{ proposal_ref: exp.proposals[0].proposal_ref, task_id: TASK_ID, result: 'imported' }],
+          activities: [],
+          tasks: [{ id: TASK_ID, updated_at: newUpdatedAt }],
+        });
+      }
+      throw new TypeError('Readback drop after intake commit');
+    },
+  });
+  const intakeRes = await intakeFailReadback.executeTaskIntakeSave(
+    (sessionId, batchRef) =>
+      buildTaskIntakeCreatePayload({
+        sessionId,
+        batchRef,
+        workDate: '2026-12-12',
+        title: 'Commit then readback failure',
+        nextAction: 'Verify reconciliation',
+        priorityLevel: 2,
+        sourceKind: 'text',
+        sourceLabel: 'Staff note',
+        evidenceExcerpt: 'Synthetic evidence',
+      }),
+    { requestRef: 'intake_rb_fail_01' },
+  );
+  assert.equal(intakeRes.status, 'unknown_reconcile_required');
+  assert.equal(intakeRes.readbackVerified, false);
+  assert.equal(intakeRes.errorCode, 'unknown_write_outcome');
+  assert.equal(intakeRes.receipt?.batch_ref, 'intake_rb_fail_01');
+
+  // 11d. ops_morning_plan(approve) commits, then head readback fails
+  const contentHash = 'b'.repeat(64);
+  const reviewObj: PlanReviewV1 = {
+    schema_version: 'oaktown.plan-review.v1',
+    proposal_id: PROPOSAL_ID,
+    content_hash: contentHash,
+    review_token: '77777777-7777-4777-8777-777777777777',
+    confirmation: `APPROVE ${PROPOSAL_ID}`,
+    expires_at: new Date(Date.now() + 600_000).toISOString(),
+    event: {
+      id: EVENT_ID,
+      event_type: 'morning_plan_approved_v1',
+      entity_type: 'morning_plan',
+      entity_id: PLAN_ID,
+      event_metadata: {
+        approval_contract: 'oaktown.sod-review.v1',
+        review_request_id: PROPOSAL_ID,
+        plan: { planId: PLAN_ID },
+      },
+    },
+  };
+  const { transport: sodFailHead } = await createAuthenticatedTransport({
+    role: 'editor',
+    onRequest: (_url, _init, body) => {
+      const req = body as { action: string };
+      if (req.action === 'approve') {
+        return jsonResponse({
+          event: {
+            id: EVENT_ID,
+            actor_id: USER_ID,
+            review_proof: { request_id: PROPOSAL_ID, content_hash: contentHash },
+          },
+          receipt: {
+            schema_version: 'oaktown.plan-approval-receipt.v1',
+            event_id: EVENT_ID,
+            proposal_id: PROPOSAL_ID,
+            reviewer_id: USER_ID,
+            content_hash: contentHash,
+          },
+        });
+      }
+      throw new TypeError('Head readback timed out after approve commit');
+    },
+  });
+  const sodRes = await sodFailHead.approveMorningPlan({
+    review: reviewObj,
+    workDate: '2026-12-12',
+    confirmationInput: reviewObj.confirmation,
+    options: { requestRef: 'sod_rb_fail_01' },
+  });
+  assert.equal(sodRes.status, 'unknown_reconcile_required');
+  assert.equal(sodRes.readbackVerified, false);
+  assert.equal(sodRes.errorCode, 'unknown_write_outcome');
+  assert.equal(sodRes.receipt?.receipt.event_id, EVENT_ID);
+});
+
+test('12. Exact V1 intake payload parity: resolutions/workflow_key, batch-scoped refs, no changes.eod or activity.label', async () => {
+  const task = makeSampleTask({ waitingOn: 'Tenant', blockedReason: 'Awaiting slip' });
+  const propId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const unitId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+  // 12a. General create includes resolutions[proposalRef] + workflow_key='general' + scoped refs
+  const generalCreate = buildTaskIntakeCreatePayload({
+    sessionId: SESSION_ID,
+    batchRef: 'batch_gen_01',
+    workDate: '2026-12-12',
+    title: 'General ops follow-up',
+    nextAction: 'Audit checklist',
+    priorityLevel: 3,
+    sourceKind: 'text',
+    sourceLabel: 'Staff note',
+    evidenceExcerpt: 'Fictional general task',
+  });
+  const genProp = generalCreate.export.proposals[0];
+  assert.equal(genProp.proposal_ref, 'P_batch_gen_01');
+  assert.equal(generalCreate.export.sources[0].source_ref, 'S_batch_gen_01');
+  assert.equal(genProp.context.workflow_key, 'general');
+  assert.deepEqual(generalCreate.resolutions['P_batch_gen_01'], {
+    property_id: null,
+    unit_id: null,
+  });
+
+  // 12b. Property-linked create resolves property/unit & rejects general+property mismatch
+  const propCreate = buildTaskIntakeCreatePayload({
+    sessionId: SESSION_ID,
+    batchRef: 'batch_prop_01',
+    workDate: '2026-12-12',
+    title: 'Maple Court inspection',
+    nextAction: 'Walk hallway',
+    priorityLevel: 2,
+    propertyId: propId,
+    unitId,
+    workflowKey: 'maintenance',
+    sourceKind: 'text',
+    sourceLabel: 'Staff note',
+    evidenceExcerpt: 'Fictional property task',
+  });
+  assert.equal(propCreate.export.proposals[0].context.workflow_key, 'maintenance');
+  assert.deepEqual(propCreate.resolutions['P_batch_prop_01'], {
+    property_id: propId,
+    unit_id: unitId,
+  });
+  assert.throws(
+    () =>
+      buildTaskIntakeCreatePayload({
+        sessionId: SESSION_ID,
+        batchRef: 'batch_bad_01',
+        workDate: '2026-12-12',
+        title: 'Bad general',
+        nextAction: null,
+        priorityLevel: 2,
+        propertyId: propId,
+        workflowKey: 'general',
+        sourceKind: 'text',
+        sourceLabel: 'Note',
+        evidenceExcerpt: 'Mismatch',
+      }),
+    (err: unknown) => err instanceof StagingBackendError && err.code === 'validation_failed',
+  );
+
+  // 12c. Focus complete emits NO forbidden changes.eod, emits V1 activity with completed_by, & passes dual readback
+  const completePayload = buildFocusActionIntakePayload({
+    sessionId: SESSION_ID,
+    batchRef: 'focus_done_01',
+    workDate: '2026-12-12',
+    task,
+    actionKind: 'complete',
+    performer: 'Huzy',
+    completionSummary: 'Verified REI Hub deposit and sent receipt',
+  });
+  assert.equal('eod' in completePayload.export.proposals[0].changes, false);
+  assert.equal(completePayload.export.proposals[0].changes.status, 'completed');
+  assert.deepEqual(completePayload.accept_clears, ['P_focus_done_01']);
+  assert.equal(completePayload.export.activities.length, 1);
+  assert.equal(completePayload.export.activities[0].activity_ref, 'A_focus_done_01');
+  assert.equal(completePayload.export.activities[0].completed_by, 'Huzy');
+  assert.equal('label' in completePayload.export.activities[0], false);
+
+  // 12d. Work activity payload omits forbidden `label` key and uses batch-scoped refs
+  const workPayload = buildWorkActivityIntakePayload({
+    sessionId: SESSION_ID,
+    batchRef: 'work_ref_02',
+    workDate: '2026-12-12',
+    task,
+    performer: 'Garry',
+    summary: 'Checked furnace filter',
+    minutes: 15,
+    durationBasis: 'reported',
+    evidenceExcerpt: 'Garry log',
+  });
+  assert.equal(workPayload.export.activities[0].activity_ref, 'A_work_ref_02');
+  assert.equal('label' in workPayload.export.activities[0], false);
+
+  // 12e. Dual proposal + activity save verifies BOTH task_intake_reviewed AND task_work_recorded events
+  const savedAt = '2026-12-12T18:50:00.000001Z';
+  const { transport } = await createAuthenticatedTransport({
+    role: 'editor',
+    onRequest: (url, _init, body) => {
+      if (url.includes('/rpc/ops_task_intake')) {
+        const req = body as { p_action: string };
+        if (req.p_action === 'new') return jsonResponse({ session_id: SESSION_ID });
+        return jsonResponse({
+          schema_version: 'oaktown.task-receipt.v1',
+          session_id: SESSION_ID,
+          batch_ref: 'focus_done_01',
+          saved_at: savedAt,
+          proposals: [{ proposal_ref: 'P_focus_done_01', task_id: TASK_ID, result: 'imported' }],
+          activities: [{ activity_ref: 'A_focus_done_01', task_id: TASK_ID, result: 'imported' }],
+          tasks: [{ id: TASK_ID, updated_at: savedAt }],
+        });
+      }
+      if (url.includes('/rest/v1/ops_tasks')) {
+        return jsonResponse([
+          {
+            id: TASK_ID,
+            task_code: 'OAK-101',
+            task_title: task.title,
+            status: 'completed',
+            priority: 'high',
+            updated_at: savedAt,
+            archived_at: null,
+          },
+        ]);
+      }
+      if (url.includes('/rest/v1/ops_events')) {
+        return jsonResponse([
+          {
+            id: EVENT_ID,
+            entity_type: 'task',
+            entity_id: TASK_ID,
+            event_type: 'task_intake_reviewed',
+            actor_id: USER_ID,
+            occurred_at: savedAt,
+            summary: 'Focus Board complete',
+          },
+          {
+            id: '99999999-9999-4999-8999-999999999999',
+            entity_type: 'task',
+            entity_id: TASK_ID,
+            event_type: 'task_work_recorded',
+            actor_id: USER_ID,
+            occurred_at: savedAt,
+            summary: 'Verified REI Hub deposit and sent receipt',
+            event_metadata: { activity: { completed_by: 'Huzy', work_date: '2026-12-12' } },
+          },
+        ]);
+      }
+      return jsonResponse({}, 404);
+    },
+  });
+  const dualRes = await transport.executeTaskIntakeSave(
+    (sessionId, batchRef) =>
+      buildFocusActionIntakePayload({
+        sessionId,
+        batchRef,
+        workDate: '2026-12-12',
+        task,
+        actionKind: 'complete',
+        performer: 'Huzy',
+        completionSummary: 'Verified REI Hub deposit and sent receipt',
+      }),
+    { requestRef: 'focus_done_01' },
+  );
+  assert.equal(dualRes.status, 'verified');
+  assert.equal(dualRes.readbackVerified, true);
+});
+
+test('13. Competing SOD approval (40001) and mid-readback logout/mode-switch fail closed', async () => {
+  const contentHash = 'c'.repeat(64);
+  const reviewObj: PlanReviewV1 = {
+    schema_version: 'oaktown.plan-review.v1',
+    proposal_id: PROPOSAL_ID,
+    content_hash: contentHash,
+    review_token: '77777777-7777-4777-8777-777777777777',
+    confirmation: `APPROVE ${PROPOSAL_ID}`,
+    expires_at: new Date(Date.now() + 600_000).toISOString(),
+    event: {
+      id: EVENT_ID,
+      event_type: 'morning_plan_approved_v1',
+      entity_type: 'morning_plan',
+      entity_id: PLAN_ID,
+      event_metadata: {
+        approval_contract: 'oaktown.sod-review.v1',
+        review_request_id: PROPOSAL_ID,
+        plan: { planId: PLAN_ID },
+      },
+    },
+  };
+
+  // 13a. Competing SOD approval returns 40001 -> conflict_stale_version
+  const { transport: sodConflict } = await createAuthenticatedTransport({
+    role: 'editor',
+    onRequest: () =>
+      jsonResponse({ code: '40001', message: 'A newer morning plan approval already exists for this date.' }, 409),
+  });
+  const conflictRes = await sodConflict.approveMorningPlan({
+    review: reviewObj,
+    workDate: '2026-12-12',
+    confirmationInput: reviewObj.confirmation,
+    options: { requestRef: 'sod_compete_40001' },
+  });
+  assert.equal(conflictRes.status, 'failed');
+  assert.equal(conflictRes.errorCode, 'conflict_stale_version');
+  assert.equal(conflictRes.readbackVerified, false);
+
+  // 13b. Logout / mode-switch occurring AFTER commit during readback returns superseded
+  let clientRef!: OaktownStagingReadOnlyClient;
+  const { client, transport: midReadbackLogout } = await createAuthenticatedTransport({
+    role: 'editor',
+    onRequest: (_url, _init, body) => {
+      const req = body as { action: string };
+      if (req.action === 'approve') {
+        return jsonResponse({
+          event: {
+            id: EVENT_ID,
+            actor_id: USER_ID,
+            review_proof: { request_id: PROPOSAL_ID, content_hash: contentHash },
+          },
+          receipt: {
+            schema_version: 'oaktown.plan-approval-receipt.v1',
+            event_id: EVENT_ID,
+            proposal_id: PROPOSAL_ID,
+            reviewer_id: USER_ID,
+            content_hash: contentHash,
+          },
+        });
+      }
+      if (req.action === 'head') {
+        clientRef.invalidateInFlight();
+        return jsonResponse({ work_date: '2026-12-12', approval_id: EVENT_ID, event: null });
+      }
+      return jsonResponse({}, 404);
+    },
+  });
+  clientRef = client;
+  const supersededRes = await midReadbackLogout.approveMorningPlan({
+    review: reviewObj,
+    workDate: '2026-12-12',
+    confirmationInput: reviewObj.confirmation,
+    options: { requestRef: 'sod_mid_readback_logout' },
+  });
+  assert.equal(supersededRes.status, 'superseded');
+  assert.equal(supersededRes.errorCode, 'session_superseded');
+  assert.equal(supersededRes.readbackVerified, false);
 });

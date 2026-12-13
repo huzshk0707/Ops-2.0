@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP:** `P1C-B staging rollout review` — Review the Phase 1C-A branch/patch (`phase1c/reviewed-execution-foundation` against `Ops-2.0@d38d266`), verify hosted CI, run the read-only preflight queries in `docs/STAGING-PHASE1C-MIGRATION-PROPOSAL.md`, and approve the conditional Staging SQL and dedicated Editor account plan before any live Staging writes.
+- **NEXT STEP:** `P1C-A.1 PR #3 CI verification -> P1C-B Staging Schema Manifest preflight` — Apply the Phase 1C-A.1 patch onto PR #3 (`phase1c/reviewed-execution-foundation` @ `48adad5`), verify hosted CI (`verify` + `disposable-postgres-sql`) passes green, run read-only `docs/sql/phase1c-candidate/00_preflight_readonly_checks.sql` on Staging (`plfzlbuoqqxfckslfrev`), and approve the conditional SQL and Editor plan before any Phase 1C-B Staging writes.
 
 ---
 
@@ -24,7 +24,8 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 - [x] **P1B-STAGING-GUARDS-CI:** Pin strict staging host allowlist (`https://plfzlbuoqqxfckslfrev.supabase.co`), block production (`wjdzaexhhjsjtdgxivyw`), add POST body/action allowlist, bounded pagination diagnostics, session-epoch race protection, committed `package-lock.json`, and hosted CI green on `Ops-2.0@d38d266` (run `49059072308`).
 - [x] **P1B-LIVE-STAGING-SIGNOFF:** User-operated Viewer acceptance completed by Huzy on `plfzlbuoqqxfckslfrev.supabase.co` (4 tasks, 2 properties, 2 units, 1 renewal, 4 events, empty SOD on date checked; read-only `ops_morning_plan(head)` stub noted).
 - [x] **P1C-A-REVIEWED-EXECUTION-FOUNDATION:** Build default-off `staging_write_test` mode, exact V1 RPC write transport (`ops_task_update_v1`, `ops_task_set_archived`, `ops_task_intake`, native staff `ops_morning_plan`), fail-closed redirect/role/partial-snapshot/idempotency/readback guards, reviewed Capture/Edit/Work/Archive/Restore/Defer/SOD UI, conditional Staging SQL & Editor plans, clean `public/assets/aistudio`, and mocked/browser verification suites.
-- [ ] **P1C-B-STAGING-ROLLOUT:** Review & approve conditional Staging SQL + dedicated Staging Editor account, execute live Staging fictional-data write verification (Editor + Viewer negative tests + readback), and sign off before Phase 2.
+- [x] **P1C-A.1-REVIEW-CORRECTIONS:** Fix PR #3 hosted CI browser regression without UI copy changes (`scripts/verify-browser.mjs` + artifact upload), author complete placeholder-free V1-parity SQL & two-mode rollback/revocation candidates (`docs/sql/phase1c-candidate/`), add disposable PostgreSQL 16+ CI test harness (`scripts/verify-sql-disposable.mjs` + `.github/workflows/ci.yml`), fix commit-before-readback-failure & V1 intake wire contracts in `src/services/v1WriteTransport.ts`, and document the pre-Phase 1C-B Staging Schema Manifest gate.
+- [ ] **P1C-B-STAGING-ROLLOUT:** Confirm PR #3 hosted CI (`verify` + `disposable-postgres-sql`) green, run Staging Schema Manifest preflight (`00_preflight_readonly_checks.sql`), approve & apply Staging SQL + dedicated Editor account, execute live Staging fictional-data write verification (Editor + Viewer negative tests + readback), and sign off before Phase 2.
 - [ ] **P1-TERMINOLOGY-REVIEW:** Review proposed terminology changes in `docs/TERMINOLOGY.md` with Huzy; apply only explicitly approved labels.
 
 ## Phase 2 — Notices & Working Document Generators

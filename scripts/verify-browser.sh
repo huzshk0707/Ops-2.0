@@ -88,7 +88,7 @@ playwright-cli eval "async () => {
   capBtn.click();
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const dlg = document.querySelector('[role=\"dialog\"]');
-  if (!dlg || !/Capture \/ Intake/i.test(dlg.textContent || '')) throw new Error('IntakeReviewModal did not open');
+  if (!dlg || !/Reviewed Task Capture/i.test(dlg.textContent || '')) throw new Error('IntakeReviewModal did not open');
   return 'intake-modal-ok';
 }"
 playwright-cli press Escape

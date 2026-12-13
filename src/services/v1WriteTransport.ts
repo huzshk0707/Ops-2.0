@@ -159,9 +159,17 @@ export interface V1IntakeSource {
   evidence_excerpt: string;
 }
 
+export type V1IntakeWorkflowKey =
+  | 'notices'
+  | 'renewal'
+  | 'properties'
+  | 'maintenance'
+  | 'listings'
+  | 'general';
+
 export interface V1IntakeProposalWire {
   proposal_ref: string;
-  operation: 'create' | 'update' | 'observe';
+  operation: 'create' | 'update' | 'activity' | 'duplicate' | 'clarify';
   task_id: string | null;
   expected_updated_at: string | null;
   match_reason: string;
@@ -183,7 +191,6 @@ export interface V1IntakeActivityWire {
   duration_basis: 'reported' | 'user_estimate' | 'not_provided';
   source_refs: string[];
   completed_by: string;
-  label?: string;
 }
 
 export interface V1TaskIntakeSavePayload {
@@ -300,6 +307,15 @@ function assertValidBatchRef(ref: string): void {
   }
 }
 
+/**
+ * Derives deterministic per-batch item references (`S_<batchRef>`, `P_<batchRef>`, `A_<batchRef>`)
+ * so identical `batch_ref` retries produce byte-identical payloads while distinct batches within the
+ * same `ops_task_intake` session never collide on `(session_id, kind, ref)`.
+ */
+function makeScopedRef(prefix: 'S' | 'P' | 'A', batchRef: string): string {
+  return `${prefix}_${batchRef}`.slice(0, 79);
+}
+
 export function buildTaskIntakeCreatePayload(params: {
   sessionId: string;
   batchRef: string;
@@ -314,6 +330,7 @@ export function buildTaskIntakeCreatePayload(params: {
   blockedReason?: string | null;
   propertyId?: string | null;
   unitId?: string | null;
+  workflowKey?: V1IntakeWorkflowKey;
   sourceKind: 'voice' | 'image' | 'email' | 'text';
   sourceLabel: string;
   evidenceExcerpt: string;
@@ -333,6 +350,25 @@ export function buildTaskIntakeCreatePayload(params: {
   }
   if (params.waitingOn && !params.blockedReason?.trim()) {
     throw new StagingBackendError('validation_failed', 'Waiting tasks require an explicit reason.');
+  }
+
+  const propertyId = params.propertyId ?? null;
+  const unitId = params.unitId ?? null;
+  if (unitId && !propertyId) {
+    throw new StagingBackendError('validation_failed', 'A unit cannot be linked without its parent property.');
+  }
+  const workflowKey: V1IntakeWorkflowKey = params.workflowKey ?? (propertyId ? 'properties' : 'general');
+  if (workflowKey === 'general' && (propertyId || unitId)) {
+    throw new StagingBackendError(
+      'validation_failed',
+      'General workflow tasks cannot carry property or unit context.',
+    );
+  }
+  if (workflowKey !== 'general' && !propertyId) {
+    throw new StagingBackendError(
+      'validation_failed',
+      `Workflow "${workflowKey}" requires a resolved property_id.`,
+    );
   }
 
   const changes: Record<string, unknown> = {
@@ -367,13 +403,22 @@ export function buildTaskIntakeCreatePayload(params: {
     };
   }
 
-  const context: Record<string, unknown> = {};
-  if (params.propertyId) context.property_id = params.propertyId;
-  if (params.unitId) context.unit_id = params.unitId;
+  const sourceRef = makeScopedRef('S', params.batchRef);
+  const proposalRef = makeScopedRef('P', params.batchRef);
+  const context: Record<string, unknown> = {
+    workflow_key: workflowKey,
+  };
+  if (propertyId) context.property_id = propertyId;
+  if (unitId) context.unit_id = unitId;
 
   return {
     reviewed: true,
-    resolutions: {},
+    resolutions: {
+      [proposalRef]: {
+        property_id: propertyId,
+        unit_id: unitId,
+      },
+    },
     expected_versions: {},
     accept_clears: [],
     accept_suggestions: [],
@@ -386,7 +431,7 @@ export function buildTaskIntakeCreatePayload(params: {
       snapshot_ref: null,
       sources: [
         {
-          source_ref: 'S1',
+          source_ref: sourceRef,
           kind: params.sourceKind,
           label: sourceLabel,
           occurred_at: null,
@@ -395,7 +440,7 @@ export function buildTaskIntakeCreatePayload(params: {
       ],
       proposals: [
         {
-          proposal_ref: 'P1',
+          proposal_ref: proposalRef,
           operation: 'create',
           task_id: null,
           expected_updated_at: null,
@@ -403,7 +448,7 @@ export function buildTaskIntakeCreatePayload(params: {
           context,
           changes,
           suggestions: {},
-          source_refs: ['S1'],
+          source_refs: [sourceRef],
           needs_clarification: false,
           proposed_clear_fields: [],
         },
@@ -445,8 +490,12 @@ export function buildFocusActionIntakePayload(params: {
     throw new StagingBackendError('validation_failed', 'Restore archived tasks before running Focus actions.');
   }
 
+  const sourceRef = makeScopedRef('S', params.batchRef);
+  const proposalRef = makeScopedRef('P', params.batchRef);
+  const activityRef = makeScopedRef('A', params.batchRef);
   const changes: Record<string, unknown> = {};
   const clears: string[] = [];
+  const activities: V1IntakeActivityWire[] = [];
   let evidence = '';
 
   if (params.actionKind === 'complete') {
@@ -454,17 +503,25 @@ export function buildFocusActionIntakePayload(params: {
     if (!summary) {
       throw new StagingBackendError('validation_failed', 'Completion summary is required before marking done.');
     }
+    const performer = (params.performer ?? 'Huzy').trim() || 'Huzy';
     changes.status = 'completed';
     changes.completion_summary = summary;
-    changes.eod = {
-      completed_by: (params.performer ?? 'Huzy').trim() || 'Huzy',
-      work_date: params.workDate,
-      summary,
-      label: `${task.code} · ${task.title}`,
-    };
     if (task.waitingOn) clears.push('waiting_on');
     if (task.blockedReason) clears.push('blocked_reason');
-    evidence = `Completed by ${changes.eod && (changes.eod as { completed_by: string }).completed_by}: ${summary}`;
+    evidence = `Completed by ${performer}: ${summary}`;
+    // Emit performer-attributed EOD activity via V1 20261123030000 export.activities
+    // (V1 ops_intake_private.check_fields does not permit an `eod` key inside proposal.changes).
+    activities.push({
+      activity_ref: activityRef,
+      task_id: task.id,
+      proposal_ref: null,
+      work_date: params.workDate,
+      summary,
+      minutes: null,
+      duration_basis: 'not_provided',
+      source_refs: [sourceRef],
+      completed_by: performer,
+    });
   } else if (params.actionKind === 'defer') {
     const targetDate = (params.deferDate ?? '').trim();
     if (!isValidIsoDate(targetDate) || targetDate <= params.workDate) {
@@ -528,7 +585,7 @@ export function buildFocusActionIntakePayload(params: {
     reviewed: true,
     resolutions: {},
     expected_versions: { [task.id]: task.updatedAt },
-    accept_clears: clears.length > 0 ? ['P1'] : [],
+    accept_clears: clears.length > 0 ? [proposalRef] : [],
     accept_suggestions: [],
     export: {
       schema_version: 'oaktown.task-intake.v1',
@@ -539,7 +596,7 @@ export function buildFocusActionIntakePayload(params: {
       snapshot_ref: null,
       sources: [
         {
-          source_ref: 'S1',
+          source_ref: sourceRef,
           kind: 'text',
           label: `Staff-confirmed Focus Board ${params.actionKind}`,
           occurred_at: null,
@@ -548,7 +605,7 @@ export function buildFocusActionIntakePayload(params: {
       ],
       proposals: [
         {
-          proposal_ref: 'P1',
+          proposal_ref: proposalRef,
           operation: 'update',
           task_id: task.id,
           expected_updated_at: task.updatedAt,
@@ -556,12 +613,12 @@ export function buildFocusActionIntakePayload(params: {
           context: {},
           changes,
           suggestions: {},
-          source_refs: ['S1'],
+          source_refs: [sourceRef],
           needs_clarification: false,
           proposed_clear_fields: clears,
         },
       ],
-      activities: [],
+      activities,
       questions: [],
     },
   };
@@ -609,6 +666,9 @@ export function buildWorkActivityIntakePayload(params: {
     }
   }
 
+  const sourceRef = makeScopedRef('S', params.batchRef);
+  const activityRef = makeScopedRef('A', params.batchRef);
+
   return {
     reviewed: true,
     resolutions: {},
@@ -624,7 +684,7 @@ export function buildWorkActivityIntakePayload(params: {
       snapshot_ref: null,
       sources: [
         {
-          source_ref: 'S1',
+          source_ref: sourceRef,
           kind: 'text',
           label: `Staff work log (${performer})`,
           occurred_at: null,
@@ -634,16 +694,15 @@ export function buildWorkActivityIntakePayload(params: {
       proposals: [],
       activities: [
         {
-          activity_ref: 'A1',
+          activity_ref: activityRef,
           task_id: params.task.id,
           proposal_ref: null,
           work_date: params.workDate,
           summary,
           minutes: params.durationBasis === 'not_provided' ? null : params.minutes,
           duration_basis: params.durationBasis,
-          source_refs: ['S1'],
+          source_refs: [sourceRef],
           completed_by: performer,
-          label: `${params.task.code} · ${params.task.title}`,
         },
       ],
       questions: [],
@@ -980,7 +1039,17 @@ export class OaktownReviewedWriteTransport {
         throw err;
       }
 
-      if (!receipt || receipt.task_id !== task.id || !normalizeVersion(receipt.updated_at)) {
+      const receiptValid =
+        Boolean(receipt) &&
+        receipt.task_id === task.id &&
+        Boolean(normalizeVersion(receipt.updated_at)) &&
+        (receipt.status ?? '').toLowerCase() === changes.status &&
+        (receipt.property_id ?? null) === changes.property_id &&
+        (receipt.unit_id ?? null) === changes.unit_id &&
+        (receipt.lease_id ?? null) === changes.lease_id &&
+        (receipt.renewal_case_id ?? null) === changes.renewal_case_id;
+
+      if (!receiptValid) {
         return {
           status: 'readback_mismatch',
           readbackVerified: false,
@@ -988,17 +1057,45 @@ export class OaktownReviewedWriteTransport {
           requestRef,
           receipt: null,
           errorCode: 'readback_mismatch',
-          message: 'Server returned an incomplete ops_task_update_v1 receipt; task edit is NOT verified.',
+          message: 'Server returned an incomplete or inconsistent ops_task_update_v1 receipt; task edit is NOT verified.',
         };
       }
 
       // Mandatory independent readback of ops_tasks + ops_events
-      const { row, events } = await this.readbackTaskAndEvents(
-        task.id,
-        pre.accessToken,
-        startedEpoch,
-        'task_updated_from_today',
-      );
+      let row: RawSupabaseTaskRow | null;
+      let events: RawSupabaseEventRow[];
+      try {
+        const readback = await this.readbackTaskAndEvents(
+          task.id,
+          pre.accessToken,
+          startedEpoch,
+          'task_updated_from_today',
+        );
+        row = readback.row;
+        events = readback.events;
+      } catch (err) {
+        if (err instanceof StagingBackendError && err.code === 'session_superseded') {
+          return {
+            status: 'superseded',
+            readbackVerified: false,
+            serverIdempotent: false,
+            requestRef,
+            receipt,
+            errorCode: 'session_superseded',
+            message: 'Session changed while verifying task edit; stale result discarded.',
+          };
+        }
+        return {
+          status: 'unknown_reconcile_required',
+          readbackVerified: false,
+          serverIdempotent: false,
+          requestRef,
+          receipt,
+          errorCode: 'unknown_write_outcome',
+          message:
+            'Task edit RPC returned a receipt, but independent readback failed. Do NOT blindly retry — reconcile via refresh before editing again.',
+        };
+      }
       if (this.client.getSessionEpoch() !== startedEpoch) {
         return {
           status: 'superseded',
@@ -1010,6 +1107,11 @@ export class OaktownReviewedWriteTransport {
           message: 'Session changed while verifying task edit; stale result discarded.',
         };
       }
+
+      const readbackDueDate =
+        row?.intake_details?.due?.date ??
+        (row?.due_at ? row.due_at.slice(0, 10) : null);
+      const readbackFollowUpDate = row?.intake_details?.follow_up?.date ?? null;
 
       const fieldsMatch =
         Boolean(row) &&
@@ -1025,7 +1127,9 @@ export class OaktownReviewedWriteTransport {
         (row!.lease_id ?? null) === changes.lease_id &&
         (row!.renewal_case_id ?? null) === changes.renewal_case_id &&
         (row!.notes ?? null) === changes.notes &&
-        ((row!.intake_details?.next_action ?? null) === changes.next_action);
+        ((row!.intake_details?.next_action ?? null) === changes.next_action) &&
+        readbackDueDate === changes.due_date &&
+        readbackFollowUpDate === changes.follow_up_date;
 
       const matchingAudit = events.find(
         (ev) => ev.entity_id === task.id && ev.event_type === 'task_updated_from_today',
@@ -1133,12 +1237,40 @@ export class OaktownReviewedWriteTransport {
       }
 
       const expectedEvent = archived ? 'task_archived' : 'task_restored';
-      const { row, events } = await this.readbackTaskAndEvents(
-        task.id,
-        pre.accessToken,
-        startedEpoch,
-        expectedEvent,
-      );
+      let row: RawSupabaseTaskRow | null;
+      let events: RawSupabaseEventRow[];
+      try {
+        const readback = await this.readbackTaskAndEvents(
+          task.id,
+          pre.accessToken,
+          startedEpoch,
+          expectedEvent,
+        );
+        row = readback.row;
+        events = readback.events;
+      } catch (err) {
+        if (err instanceof StagingBackendError && err.code === 'session_superseded') {
+          return {
+            status: 'superseded',
+            readbackVerified: false,
+            serverIdempotent: false,
+            requestRef,
+            receipt,
+            errorCode: 'session_superseded',
+            message: 'Session changed while verifying archive/restore; stale result discarded.',
+          };
+        }
+        return {
+          status: 'unknown_reconcile_required',
+          readbackVerified: false,
+          serverIdempotent: false,
+          requestRef,
+          receipt,
+          errorCode: 'unknown_write_outcome',
+          message:
+            'Archive/restore RPC returned a receipt, but independent readback failed. Do NOT blindly retry — reconcile via refresh.',
+        };
+      }
       if (this.client.getSessionEpoch() !== startedEpoch) {
         return {
           status: 'superseded',
@@ -1287,17 +1419,49 @@ export class OaktownReviewedWriteTransport {
         };
       }
 
-      const expectedEventType =
-        payload.export.activities.length > 0 && payload.export.proposals.length === 0
-          ? 'task_work_recorded'
-          : 'task_intake_reviewed';
+      const hasProposals = payload.export.proposals.length > 0;
+      const hasActivities = payload.export.activities.length > 0;
+      const expectedEventFilter =
+        hasProposals && hasActivities
+          ? undefined
+          : hasActivities
+            ? 'task_work_recorded'
+            : 'task_intake_reviewed';
 
-      const { row, events } = await this.readbackTaskAndEvents(
-        primaryTaskId,
-        pre.accessToken,
-        startedEpoch,
-        expectedEventType,
-      );
+      let row: RawSupabaseTaskRow | null;
+      let events: RawSupabaseEventRow[];
+      try {
+        const readback = await this.readbackTaskAndEvents(
+          primaryTaskId,
+          pre.accessToken,
+          startedEpoch,
+          expectedEventFilter,
+        );
+        row = readback.row;
+        events = readback.events;
+      } catch (err) {
+        if (err instanceof StagingBackendError && err.code === 'session_superseded') {
+          return {
+            status: 'superseded',
+            readbackVerified: false,
+            serverIdempotent: true,
+            requestRef: batchRef,
+            receipt,
+            errorCode: 'session_superseded',
+            message: 'Session changed while verifying intake save; stale result discarded.',
+          };
+        }
+        return {
+          status: 'unknown_reconcile_required',
+          readbackVerified: false,
+          serverIdempotent: true,
+          requestRef: batchRef,
+          receipt,
+          errorCode: 'unknown_write_outcome',
+          message:
+            'Intake save RPC returned a receipt, but independent readback failed. Refresh to reconcile before assuming the task is saved.',
+        };
+      }
       if (this.client.getSessionEpoch() !== startedEpoch) {
         return {
           status: 'superseded',
@@ -1315,21 +1479,28 @@ export class OaktownReviewedWriteTransport {
         Boolean(row) &&
         row!.id === primaryTaskId &&
         (!receiptTask || sameVersion(row!.updated_at, receiptTask.updated_at));
-      const matchingEvent = events.find(
-        (ev) => ev.entity_id === primaryTaskId && ev.event_type === expectedEventType,
-      );
+      const matchingIntakeEvent = hasProposals
+        ? events.find(
+            (ev) => ev.entity_id === primaryTaskId && ev.event_type === 'task_intake_reviewed',
+          )
+        : undefined;
+      const matchingWorkEvent = hasActivities
+        ? events.find(
+            (ev) =>
+              ev.entity_id === primaryTaskId &&
+              ev.event_type === 'task_work_recorded' &&
+              ev.event_metadata?.activity?.completed_by ===
+                payload.export.activities[0].completed_by &&
+              ev.event_metadata?.activity?.work_date ===
+                payload.export.activities[0].work_date,
+          )
+        : undefined;
 
-      // Verify activity attribution when recording personal work
-      const activityCheckOk =
-        payload.export.activities.length === 0 ||
-        Boolean(
-          matchingEvent?.event_metadata?.activity?.completed_by ===
-            payload.export.activities[0].completed_by &&
-            matchingEvent?.event_metadata?.activity?.work_date ===
-              payload.export.activities[0].work_date,
-        );
+      const proposalsEventOk = !hasProposals || Boolean(matchingIntakeEvent);
+      const activityCheckOk = !hasActivities || Boolean(matchingWorkEvent);
+      const matchingEvent = matchingIntakeEvent ?? matchingWorkEvent;
 
-      if (!versionMatches || !matchingEvent || !activityCheckOk) {
+      if (!versionMatches || !proposalsEventOk || !activityCheckOk || !matchingEvent) {
         return {
           status: 'readback_mismatch',
           readbackVerified: false,
@@ -1408,7 +1579,13 @@ export class OaktownReviewedWriteTransport {
         },
       );
 
-      if (!submission || !submission.proposal_id || !UUID_RE.test(submission.proposal_id)) {
+      if (
+        !submission ||
+        submission.schema_version !== 'oaktown.plan-submission.v1' ||
+        !submission.proposal_id ||
+        !UUID_RE.test(submission.proposal_id) ||
+        (submission.state !== 'pending_staff_review' && submission.state !== 'approved')
+      ) {
         return {
           status: 'readback_mismatch',
           readbackVerified: false,
@@ -1416,7 +1593,7 @@ export class OaktownReviewedWriteTransport {
           requestRef,
           receipt: null,
           errorCode: 'readback_mismatch',
-          message: 'ops_morning_plan(prepare) did not return a valid proposal_id.',
+          message: 'ops_morning_plan(prepare) did not return a valid oaktown.plan-submission.v1 envelope.',
         };
       }
 
@@ -1538,16 +1715,41 @@ export class OaktownReviewedWriteTransport {
       }
 
       // Mandatory independent readback via ops_morning_plan('head')
-      const head = await this.client.requestJson<RawMorningPlanHeadResponse>(
-        '/rest/v1/rpc/ops_morning_plan',
-        {
-          method: 'POST',
-          accessToken: pre.accessToken,
-          expectedEpoch: startedEpoch,
-          mode: 'staging_write_test',
-          body: { action: 'head', payload: { work_date: params.workDate } },
-        },
-      );
+      let head: RawMorningPlanHeadResponse;
+      try {
+        head = await this.client.requestJson<RawMorningPlanHeadResponse>(
+          '/rest/v1/rpc/ops_morning_plan',
+          {
+            method: 'POST',
+            accessToken: pre.accessToken,
+            expectedEpoch: startedEpoch,
+            mode: 'staging_write_test',
+            body: { action: 'head', payload: { work_date: params.workDate } },
+          },
+        );
+      } catch (err) {
+        if (err instanceof StagingBackendError && err.code === 'session_superseded') {
+          return {
+            status: 'superseded',
+            readbackVerified: false,
+            serverIdempotent: true,
+            requestRef,
+            receipt: approveResp,
+            errorCode: 'session_superseded',
+            message: 'Session changed while verifying SOD head readback; stale approval discarded.',
+          };
+        }
+        return {
+          status: 'unknown_reconcile_required',
+          readbackVerified: false,
+          serverIdempotent: true,
+          requestRef,
+          receipt: approveResp,
+          errorCode: 'unknown_write_outcome',
+          message:
+            'SOD approval RPC returned a receipt, but independent ops_morning_plan(head) readback failed. Refresh SOD status to reconcile.',
+        };
+      }
 
       if (this.client.getSessionEpoch() !== startedEpoch) {
         return {

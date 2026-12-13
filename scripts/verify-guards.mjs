@@ -64,6 +64,66 @@ for (const wf of ['.github/workflows/ci.yml', '.github/workflows/pages-preview.y
   assertIncludes(wf, "OAKTOWN_BRAIN_SYNC_ACTIVE: 'false'", `${wf} must keep Brain sync inactive`);
 }
 
+// 5. Phase 1C SQL candidates must exist outside auto-deploy supabase/migrations/ with zero placeholders
+assertDirEmptyOrMissing(
+  'supabase/migrations',
+  'Phase 1C-A.1 must not place unapproved SQL candidates in auto-deploy supabase/migrations/',
+);
+const requiredSqlCandidates = [
+  'docs/sql/phase1c-candidate/00_preflight_readonly_checks.sql',
+  'docs/sql/phase1c-candidate/01_staging_phase1c_reviewed_execution_candidate.sql',
+  'docs/sql/phase1c-candidate/02_rollback_pre_writes_restore_stub.sql',
+  'docs/sql/phase1c-candidate/03_revoke_post_writes_preserve_history.sql',
+  'docs/sql/phase1c-candidate/99_disposable_ci_baseline_readonly_foundation.sql',
+];
+const forbiddenPlaceholderPatterns = [
+  /Copy\s+.*\s+verbatim/i,
+  /Port\s+.*\s+from/i,
+  /\bTODO\b/,
+  /\bTBD\b/,
+  /PLACEHOLDER/i,
+];
+for (const sqlPath of requiredSqlCandidates) {
+  const full = path.resolve(process.cwd(), sqlPath);
+  if (!fs.existsSync(full)) {
+    console.error(`GUARD FAILED: Missing required Phase 1C SQL candidate ${sqlPath}`);
+    process.exit(1);
+  }
+  const sql = fs.readFileSync(full, 'utf8');
+  if (sql.trim().length < 200) {
+    console.error(`GUARD FAILED: SQL candidate ${sqlPath} is unexpectedly short/incomplete.`);
+    process.exit(1);
+  }
+  for (const pat of forbiddenPlaceholderPatterns) {
+    if (pat.test(sql)) {
+      console.error(`GUARD FAILED: Forbidden placeholder pattern (${pat}) found in ${sqlPath}`);
+      process.exit(1);
+    }
+  }
+}
+
+// 6. Disposable Postgres CI harness must fail closed against any remote/Staging/Production database
+assertIncludes(
+  'scripts/verify-sql-disposable.mjs',
+  "parsed.pathname !== '/oaktown_disposable_ci'",
+  'Disposable SQL verifier must pin database name to /oaktown_disposable_ci',
+);
+assertIncludes(
+  'scripts/verify-sql-disposable.mjs',
+  'supabase.co',
+  'Disposable SQL verifier must explicitly reject supabase.co hosts',
+);
+assertIncludes(
+  'scripts/verify-sql-disposable.mjs',
+  'plfzlbuoqqxfckslfrev',
+  'Disposable SQL verifier must explicitly reject Staging project ref',
+);
+assertIncludes(
+  'scripts/verify-sql-disposable.mjs',
+  'wjdzaexhhjsjtdgxivyw',
+  'Disposable SQL verifier must explicitly reject Production project ref',
+);
+
 console.log(
-  'Guards verified: Live disabled + Staging pinned to plfzlbuoqqxfckslfrev + Staging Write-Test OFF by default + public/assets/aistudio clean + CI/Pages guards locked.',
+  'Guards verified: Live disabled + Staging pinned to plfzlbuoqqxfckslfrev + Staging Write-Test OFF by default + public/assets/aistudio clean + CI/Pages guards locked + executable Phase 1C SQL candidates & disposable Postgres guard verified.',
 );
