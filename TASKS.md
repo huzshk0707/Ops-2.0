@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Review Phase 1C-A.2 [Draft PR #3](https://github.com/huzshk0707/Ops-2.0/pull/3) and final hosted evidence. Phase 1C-B stays blocked until separate owner approval, refreshed manifest, backup, migration review and dedicated Editor provisioning. Keep staging writes off.
+- **NEXT STEP** — Review [Phase 2 Notices and Firm Book](docs/NOTICES-PARITY.md) on [draft PR #4](https://github.com/huzshk0707/Ops-2.0/pull/4), stacked on #3. Hold integrated live testing until the complete app is ready.
 
 ---
 
@@ -26,15 +26,18 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 - [x] **P1C-A-REVIEWED-EXECUTION-FOUNDATION:** Build default-off `staging_write_test` mode, exact V1 RPC write transport (`ops_task_update_v1`, `ops_task_set_archived`, `ops_task_intake`, native staff `ops_morning_plan`), fail-closed redirect/role/partial-snapshot/idempotency/readback guards, reviewed Capture/Edit/Work/Archive/Restore/Defer/SOD UI, conditional Staging SQL & Editor plans, clean `public/assets/aistudio`, and mocked/browser verification suites.
 - [x] **P1C-A.1-REVIEW-CORRECTIONS:** Fix PR #3 hosted CI browser regression without UI copy changes (`scripts/verify-browser.mjs` + artifact upload), author complete placeholder-free V1-parity SQL & two-mode rollback/revocation candidates (`docs/sql/phase1c-candidate/`), add disposable PostgreSQL 16+ CI test harness (`scripts/verify-sql-disposable.mjs` + `.github/workflows/ci.yml`), fix commit-before-readback-failure & V1 intake wire contracts in `src/services/v1WriteTransport.ts`, and document the pre-Phase 1C-B Staging Schema Manifest gate.
 - [x] **P1C-A.2-SQL-ACCEPTANCE** — Reproduce the CI failure, align PostgreSQL 16 with the six-table staging foundation, harden reviewed writes and readback, and verify all nine database stages plus browser checks. See [handoff](HANDOFF.md) and [source mapping](docs/STAGING-PHASE1C-MIGRATION-PROPOSAL.md).
-- [ ] **P1C-B-STAGING-ROLLOUT:** Confirm PR #3 hosted CI (`verify` + `disposable-postgres-sql`) green, run Staging Schema Manifest preflight (`00_preflight_readonly_checks.sql`), approve & apply Staging SQL + dedicated Editor account, execute live Staging fictional-data write verification (Editor + Viewer negative tests + readback), and sign off before Phase 2.
+- [x] **P1C-B-INSTALL** — Migration `20261213055130` installed separately on Staging. Owner waived backup. No backup or restore rehearsal occurred.
+- [ ] **P1C-B-ACCEPTANCE** — Dedicated Editor provisioning, managed Editor/Viewer acceptance and write/readback verification deferred to final integrated testing. Keep write-test disabled.
 - [ ] **P1-TERMINOLOGY-REVIEW:** Review proposed terminology changes in `docs/TERMINOLOGY.md` with Huzy; apply only explicitly approved labels.
 
 ## Phase 2 — Notices & Working Document Generators
 
-- [ ] **P2-NOTICE-MODELS:** Adapt V1 `notice-bulk-model.js`, `notice-statement.js`, `notice-recipient.js`, `notice-contact.js`, and `model.js` into V2 domain services.
-- [ ] **P2-NOTICE-UI:** Build V2-styled Notice Generator workspace inside `LinkedModuleShell` (individual & bulk notices, local CSV ledger import, draft persistence, JSON import/export, copy-message, inline validation).
-- [ ] **P2-FIRMBOOK-PARITY:** Preserve exact V1 7-day Notice PDF, batch ZIP, and USPS PS Form 3877 Firm Book templates including **PR #98** field-specific sender/recipient review, entered-sender precedence, and verbatim recipient lines.
-- [ ] **P2-DIFF-TEST:** Compare V1 vs V2 generated Notice PDF, ZIP, and Firm Book PDF outputs using fictional fixtures (rendered text, dimensions, pagination, address lines, downloads).
+- [x] **P2-NOTICE-MODELS:** Adapt V1 `notice-bulk-model.js`, `notice-statement.js`, `notice-recipient.js`, `notice-contact.js`, and `model.js` into V2 domain services.
+- [x] **P2-NOTICE-UI:** Build V2-styled Notice Generator workspace inside `LinkedModuleShell` (individual & bulk notices, local CSV ledger import, draft persistence, JSON import/export, copy-message, inline validation).
+- [x] **P2-FIRMBOOK-PARITY:** Preserve exact V1 7-day Notice PDF, batch ZIP, and USPS PS Form 3877 Firm Book templates including **PR #98** field-specific sender/recipient review, entered-sender precedence, and verbatim recipient lines.
+- [x] **P2-DIFF-TEST:** Compare V1 vs V2 generated Notice PDF, ZIP, and Firm Book PDF outputs using fictional fixtures (rendered text, dimensions, pagination, address lines, downloads).
+
+- [ ] **P2-LINKED-DATA** — Verify addressees, aliases, tenancy and contact sources in consolidated acceptance once those sources are available.
 
 ## Phase 3 — Portfolio, Leases, Renewals & Additional Operational Tools
 

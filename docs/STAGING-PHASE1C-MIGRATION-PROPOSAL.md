@@ -1,7 +1,7 @@
 # Staging-Only Phase 1C Backend Migration Candidate & Rollback Plan
 
-> **STOP GATE — DO NOT APPLY IN PHASE 1C-A THROUGH 1C-A.2**
-> **Status:** `REVIEW ONLY · PHASE 1C-B BLOCKED`
+> **Historical installation plan.** Staging migration `20261213055130` was installed separately. Do not reapply. The owner waived the pre-install backup. Recovery and functional acceptance remain unverified. See the [release checklist](RELEASE-AND-ROLLBACK.md).
+>
 > **Target Environment:** Dedicated Staging ONLY (`plfzlbuoqqxfckslfrev.supabase.co`)  
 > **Production (`wjdzaexhhjsjtdgxivyw.supabase.co`):** **STRICTLY UNTOUCHED — ZERO MIGRATIONS OR WRITES**  
 > **V1 Source Pin:** `huzshk0707/Oaktown-ops` @ `d1c01a334e3c0a2b2c272cedc602569ef5002522` (`v0.5.6`)

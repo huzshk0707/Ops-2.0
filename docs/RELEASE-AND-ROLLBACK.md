@@ -1,5 +1,14 @@
 # Oaktown Ops — Release Safety, Staging Verification & Rollback Plan
 
+## December 13 staging checkpoint and remaining release gates
+
+The [registry installation receipt](https://github.com/huzshk0707/Ops-2.0/blob/0773f425b2fd67e4d022ed20b09fba6762825a55/builder-prompts/phase-1c-b-installation-checkpoint.md) records `20261213055130_phase1c_reviewed_execution_staging` after foundation `20261207193908`. It identifies blob `d635ef45823beaa3c597356c47227f8c4619b5a7` at PR #3 head `7e0bac0`. Catalog verification preserved the six table fingerprints, two Viewers and all records. Do not reinstall. No remote checks ran as part of Phase 2.
+
+- [x] Owner waived this staging backup requirement. There was **no backup or restore rehearsal**. Disposable SQL rollback tests cover only the tested migration cases.
+- [ ] Revisit recovery readiness and leaked-password protection before production acceptance.
+- [ ] At consolidated testing only, with separate authorization, provision the dedicated fictional Editor. Test Editor and Viewer permissions, authentication, session changes, protected RPCs, stale and competing updates, receipt recovery and independent readback on managed Staging. Verify task history, SOD approval and personal EOD attribution. Keep both existing Viewers unchanged and restore the default-off write flag after authorized tests.
+- [ ] Exercise the Notices directory and approved contact sources, actual print settings, and cross-module Focus return in the complete application. Confirm draft retention and device privacy procedures. Source-dependent acceptance is deferred.
+
 ## 1. Zero-Impact Rules During Phases 0–4
 
 - **V1 Production Protection:** `https://huzshk0707.github.io/Oaktown-ops/` and `huzshk0707/Oaktown-ops` remain untouched and fully operational throughout development. Do not alter V1 GitHub Pages, V1 Auth Site URL, V1 OAuth redirect URIs, or production Supabase (`wjdzaexhhjsjtdgxivyw`) data/schema.
