@@ -221,6 +221,51 @@ async function main() {
   assert.equal(foundationAccess(), access);
   verifyRpcBoundary();
   console.log('[3/9] Applied 01_staging_phase1c_reviewed_execution_candidate.sql cleanly.');
+  // Prove the exact connector packet independently of the individual unit tests below.
+  // Roll the entire rehearsal back to the Phase 1C checkpoint before continuing.
+  const packet = name => fs.readFileSync(path.resolve(SQL_DIR, '../phase5/'+name+'.sql'), 'utf8');
+  const install = packet('01_required'), revoke = packet('02_revoke'), inspect = packet('00_catalog');
+  const prepare = `create schema supabase_migrations;
+    create table supabase_migrations.schema_migrations(version text primary key,name text);
+    insert into supabase_migrations.schema_migrations values
+      ('20261207193908','v2_staging_readonly_foundation'),('20261213055130','phase1c_reviewed_execution_staging');
+    delete from public.staff_memberships where role<>'viewer';`;
+  for (const [setup,code] of [
+    ["update public.staff_memberships set is_active=false;",'55000'],
+    ["create unique index ops_task_code_unique on public.ops_tasks(id);",'42P07'],
+    ["grant update(task_title) on public.ops_tasks to authenticated;",'P0001'],
+    [install,'55000'],
+  ]) {
+    const result=spawnSync('psql',[...psqlArgs,'-c','begin;'+prepare+setup+install+'rollback;'],psqlOptions);
+    assert.equal(result.status,1,result.stderr);
+    assert.ok(result.stderr.includes('ERROR:  '+code+':'),result.stderr.slice(0,550));
+    assert.equal(runSql("select to_regnamespace('ops_directory') is null"),'t');
+  }
+  const checks = runSql(prepare + inspect + install + inspect +
+    `set local role authenticated; set local request.jwt.claims='${JSON.stringify(VIEWER1)}';
+     select jsonb_array_length(public.ops_directory_snapshot()->'properties');
+     select public.ops_lease_references();
+     select public.ops_bill_reminders()->'rules';
+     select public.ops_renewal_history(null,null);
+     reset role;
+     insert into public.staff_memberships(user_id,role,is_active) values ('${EDITOR.sub}','editor',true);
+     set local role authenticated; set local request.jwt.claims='${JSON.stringify(EDITOR)}';
+     select public.ops_tool_review('property','${PROP1}',
+       '{"p_id":null,"p_expected_updated_at":null,"p_data":{"street_address":"201 Fictional Road","city":"Example","postal_code":"40001","state":"KY"}}',true)->>'operation';
+     reset role;` + revoke +
+    `select count(*) from ops_directory.tool_receipts;
+     select count(*) from public.ops_events;
+     select has_function_privilege('authenticated','public.ops_tool_review(text,uuid,jsonb,boolean)','execute');
+     select has_function_privilege('authenticated','public.ops_task_intake(text,uuid,jsonb)','execute');
+     rollback; begin;`);
+  const [beforeJson, afterJson, ...remaining] = checks.split('\n');
+  const beforeCatalog=JSON.parse(beforeJson), afterCatalog=JSON.parse(afterJson);
+  assert.deepEqual(afterCatalog.row_checks,beforeCatalog.row_checks);
+  assert.equal(Object.keys(afterCatalog.tables).length,Object.keys(beforeCatalog.tables).length+16);
+  assert.equal(Object.keys(afterCatalog.routines).length,Object.keys(beforeCatalog.routines).length+12);
+  assert.deepEqual(remaining,['2','[]','[]','[]','property','1','5','f','t']);
+  assert.deepEqual(snapshot(),baseline);
+  console.log('[5B] Atomic packet, role and ACL drift, mid-install failure, replay refusal, readbacks, retained receipt and revocation passed.');
 
   // 3. Test pre-write rollback while empty -> verify restored stub -> re-apply candidate
   // The real rollback succeeds here. A negative test expecting an error must itself fail.

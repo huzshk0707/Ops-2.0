@@ -10,12 +10,14 @@ on:
       - 'phase2/**'
       - 'phase3/**'
       - 'phase4/**'
+      - 'phase5/**'
   pull_request:
     branches:
       - main
       - phase1c/reviewed-execution-foundation
       - phase2/notices-firm-book
       - phase3/portfolio-leases-tools
+      - phase4/integration-readiness
   workflow_dispatch:
 
 permissions:
@@ -59,6 +61,9 @@ jobs:
 
       - name: Run unit and parity regression test suite
         run: npm test
+
+      - name: Check isolated private build with fictional configuration only
+        run: node --import tsx scripts/private-preview.mjs --offline-check
 
       - name: Production bundle build check (no deploy)
         run: npm run build
@@ -155,6 +160,8 @@ jobs:
         run: psql --version
 
       - name: Verify existing pinned candidate bytes
-        run: sha256sum -c docs/sql/phase4-candidate/SHA256SUMS
+        run: |
+          sha256sum -c docs/sql/phase4-candidate/SHA256SUMS
+          node scripts/phase5-packet.mjs
       - name: Run disposable PostgreSQL 16+ Phase 1C SQL, security, parity & rollback harness
         run: node scripts/verify-sql-disposable.mjs

@@ -17,7 +17,7 @@ export function ProposalReview({
     [approval, confirm] = useState('');
   const [message, say] = useState(''),
     [busy, lock] = useState(false),
-    [done, finish] = useState<string[]>([]);
+    [done, finish] = useState(new Map<string, string>());
   let rows: Proposal[] = [];
   let problem = '';
   try {
@@ -40,7 +40,7 @@ export function ProposalReview({
     try {
       const checked = approveRow(raw, day, row.ref, approval, tasks);
       const outcome = await save(checked);
-      finish((old) => [...old, row.ref]);
+      finish((old) => new Map(old).set(row.ref, JSON.stringify(row)));
       say(outcome);
       pick('');
     } catch (e) {
@@ -132,14 +132,18 @@ export function ProposalReview({
           key={r.ref}
           type="button"
           aria-pressed={ref === r.ref}
-          disabled={done.includes(r.ref)}
+          disabled={done.has(r.ref)}
           onClick={() => {
             confirm('');
             pick(r.ref);
             say('');
           }}
         >
-          {done.includes(r.ref) ? 'Saved' : r.operation === 'create' ? 'New task' : 'Change next step'} ·{' '}
+          {done.has(r.ref)
+            ? done.get(r.ref) === JSON.stringify(r)
+              ? 'Saved'
+              : 'Reference already used. Check history before assigning a new reference'
+            : r.operation === 'create' ? 'New task' : 'Change next step'} ·{' '}
           {r.title}
         </button>
       ))}

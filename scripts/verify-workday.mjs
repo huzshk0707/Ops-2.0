@@ -52,6 +52,15 @@ try {
     await save.click();
     await button('Saved · ' + item.title).waitFor();
   }
+  // A replacement packet can reuse a ref but must never inherit a prior save label.
+  const changed = { ...packet.items[0], title: 'Different fictional inspection' };
+  await input.fill(JSON.stringify({ ...packet, items: [changed] }));
+  assert.ok(await button(/Reference already used/).isDisabled());
+  assert.equal(await button('Saved · ' + changed.title).count(), 0);
+  await page.getByLabel('Find a task').fill(changed.title);
+  await page.getByText('0 matches', { exact: false }).first().waitFor();
+  await input.fill(JSON.stringify(packet));
+  await button('Saved · ' + packet.items[0].title).waitFor();
   await page.getByLabel('Find a task').fill('Inspect example vent');
   await page.getByText('1 matches', { exact: false }).first().waitFor();
   await page.getByLabel('Close capture intake dialog').click();

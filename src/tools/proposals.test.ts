@@ -61,3 +61,10 @@ test('4B reviewed JSON is bound to exact proposal, date and time with waiting an
   assert.throws(() => approveRow(raw.replace('Owner decision', 'Modified'), day, row.ref, proof, [], 11));
   assert.throws(() => approveRow(raw, day, row.ref, proof, [task], 11));
 });
+
+test('5A proposal lookup accepts the displayed code as well as the persisted code', () => {
+  const displayed = { ...task, code: 'CAP-TEST', taskCode: 'M02' };
+  for (const value of [displayed.id, displayed.code, displayed.taskCode])
+    assert.deepEqual(lookup([displayed], value), [displayed]);
+  assert.deepEqual(lookup([displayed], 'CAP-TES'), []);
+});

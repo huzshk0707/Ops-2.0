@@ -9,7 +9,7 @@ import { driveUrl, type Reference } from './operations';
 import type { Directory } from '../notices/directory';
 
 // Requires a separate reviewed build after installation. No query/local storage switch.
-export const MANAGED_TOOLS_AVAILABLE = false;
+export const MANAGED_TOOLS_AVAILABLE = import.meta.env?.MODE === 'private-staging';
 type Json = Record<string, any>;
 type Action = 'property' | 'renewal' | 'bill' | 'import';
 type Options = {
@@ -117,7 +117,7 @@ export function toolSession(
     } // Missing catalog never substitutes public or fictional files.
     return { directory: d, references };
   }
-  async function write(action: Action, input: Json) {
+  async function write<T = Json>(action: Action, input: Json, verify?: (result: Json) => Promise<T>) {
     current();
     check(writable && !busy && !uncertain, 'Save unavailable. Refresh and review history.');
     busy = true;
@@ -146,8 +146,12 @@ export function toolSession(
           proof.result &&
           (!response || same(proof, response)),
       );
+      // Hold the same request lock through independent property readback. A
+      // confirmed receipt alone cannot release another create after a lost read.
+      const result = verify ? await verify(proof.result) : proof.result;
+      current();
       uncertain = false;
-      return proof.result as Json;
+      return result as T;
     } catch (e) {
       if (uncertain) throw Error(reconcile + ' Request ' + ref);
       throw e;
@@ -161,16 +165,17 @@ export function toolSession(
     input: Form,
     expected: Form,
   ) {
-    const result = await write('property', propertyRequest(id ?? null, version ?? null, input));
-    check(uuid.test(result.id) && (!id || id === result.id));
-    const next = await directory();
-    check(
-      next.properties.find((p) => p.id === result.id)?.updatedAt === result.updated_at &&
-        result.updated_at !== version,
-    );
-    verifyProperty(next, result.id, expected);
-    callbacks.directoryChanged(next);
-    return { id: result.id, next, expected };
+    return write('property', propertyRequest(id ?? null, version ?? null, input), async (result) => {
+      check(uuid.test(result.id) && (!id || id === result.id));
+      const next = await directory();
+      check(
+        next.properties.find((p) => p.id === result.id)?.updatedAt === result.updated_at &&
+          result.updated_at !== version,
+      );
+      verifyProperty(next, result.id, expected);
+      callbacks.directoryChanged(next);
+      return { id: result.id as string, next, expected };
+    });
   }
   async function history(p_case: string | null, p_id: string | null) {
     const rows = await rpc<Json[]>('ops_renewal_history', { p_case, p_id });

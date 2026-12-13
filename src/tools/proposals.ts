@@ -109,7 +109,7 @@ export function parsePacket(raw: string, day: string): Packet {
 }
 export function lookup(tasks: OpsTask[], query: string) {
   const q = key(query);
-  return tasks.filter((t) => q && (t.id === query || t.taskCode === query || key(t.title).includes(q)));
+  return tasks.filter((t) => q && (t.id === query || t.taskCode === query || t.code === query || key(t.title).includes(q)));
 }
 export function assess(row: Proposal, tasks: OpsTask[]) {
   if (row.operation === 'create') {

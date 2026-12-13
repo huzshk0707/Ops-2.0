@@ -1,0 +1,18 @@
+do $oa5$
+begin
+  perform set_config('search_path','pg_catalog',true);
+  perform set_config('lock_timeout','5s',true);
+  if current_user<>'postgres' or to_regclass('ops_directory.tool_receipts') is null or
+     not exists(select from supabase_migrations.schema_migrations where version='20261213055130'
+       and name='phase1c_reviewed_execution_staging')
+  then raise exception 'Wrong owner or installation state'; end if;
+-- INSERT UNITS
+  if exists(select from pg_proc cross join unnest(array['anon','authenticated']) u
+       where pronamespace in ('public'::regnamespace,'ops_bill_private'::regnamespace,'ops_intake_private'::regnamespace)
+       and proname in ('ops_directory_snapshot','ops_bill_reminders','ops_lease_references','ops_tool_review','ops_renewal_history',
+         'save_property','ops_record_renewal','ops_master_backlog_import','ops_bill_reminder_record','record','snapshot','master_backlog_import')
+       and has_function_privilege(u,oid,'EXECUTE'))
+  then raise exception 'Inherited execute remains. Stop traffic and review privileges.'; end if;
+  perform pg_notify('pgrst','reload schema');
+end
+$oa5$;

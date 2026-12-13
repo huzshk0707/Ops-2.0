@@ -60,6 +60,7 @@ async function fixture(
         case 'staff_memberships':
           return json([{ role, is_active: true }]);
         case 'ops_directory_snapshot':
+          if (fault === 'read-lost' && state.writes) throw TypeError('offline');
           return json({
             properties: [{ id, ...form, updated_at: version.replace('000001', '000002') }],
             units: [],
@@ -189,4 +190,13 @@ test('4A iframe requests translate to scoped history, reminder, import and indep
   await api('/rest/v1/ops_tasks?');
   assert.equal(state.writes, 3);
   await assert.rejects(api('/rest/v1/rpc/unapproved', post({})));
+});
+
+test('5A confirmed receipt followed by lost directory read holds the session until reconciliation', async () => {
+  const f = await fixture('editor', 'staging_write_test', 'read-lost');
+  await f.tools.connect();
+  await assert.rejects(f.save(), /Save unverified.*Request [0-9a-f-]{36}/);
+  await assert.rejects(f.save(), /Refresh and review history/);
+  assert.equal(f.state.writes, 1);
+  assert.equal(f.state.changed, false);
 });
