@@ -38,7 +38,7 @@ test('Candidate snapshot joins aliases, tenant and verified lease without droppi
         contact_verification: 'verified',
       },
     ],
-    leases: [{ unit_id: 'u', tenancy_id: 't' }],
+    leases: [{ id:'lease', unit_id: 'u', tenancy_id: 't' }],
   };
   const data = fromSnapshot(raw);
   const [item] = search(directoryItems(data), 'Demo Top');
@@ -52,7 +52,7 @@ test('Candidate snapshot joins aliases, tenant and verified lease without droppi
   assert.throws(() => fromSnapshot({ ...raw, people: [] }));
   assert.throws(() => fromSnapshot({ ...raw, units: [] }));
   assert.throws(() => fromSnapshot({ ...raw, units: [...raw.units, ...raw.units] }));
-  assert.throws(() => fromSnapshot({ ...raw, leases: [{ unit_id: 'u', tenancy_id: 'bad' }] }));
+  assert.throws(() => fromSnapshot({ ...raw, leases: [{ id:'lease', unit_id: 'u', tenancy_id: 'bad' }] }));
 });
 test('Demo deck handoff checks code conflicts and avoids duplicate reminder tasks', () => {
   const list: OpsTask[] = [];
