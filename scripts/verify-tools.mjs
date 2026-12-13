@@ -1,3 +1,4 @@
+import {testOperations} from './operations-browser.mjs';
 import { compareLeases } from './compare-leases.mjs';
 import { leaseFlow } from './lease-browser.mjs';
 import { chromium } from 'playwright';
@@ -49,6 +50,9 @@ try {
     if (width === 1440) await leaseFlow(page, dir, 'v2');
     await click('Return to Focus');
     assert.equal(await page.locator('#focus-task-title').innerText(), original);
+    await testOperations(page,open,click,shot,width);
+    await click('Return to Focus');
+    assert.equal(await page.locator('#focus-task-title').innerText(),original);
     await page.close();
   }
   await compareLeases(browser, base, dir);

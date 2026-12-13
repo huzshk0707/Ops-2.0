@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -173,7 +173,7 @@ function verifyRpcBoundary() {
   expectSqlError("perform ops_task_private.set_archived(null,null,true);", '42501', editorSession);
 }
 
-function main() {
+async function main() {
   for (const bad of ['?host=example.invalid', '?hostaddr=1.2.3.4', '?service=test', '#fragment']) {
     assert.throws(() => assertDisposableTarget(PG_URL + bad), /Refusing/);
   }
@@ -938,6 +938,41 @@ function main() {
   candidate('rollback_renewals');
   expectSqlError('perform '+renewal+';', '42501',editorSession);
   console.log('[3B] Renewal role, atomic append, stale version, readback and revocation passed.');
+  candidate('20261213092000_import');
+  candidate('20261213092100_bills');
+  candidate('20261213092200_references');
+  const importCall="perform public.ops_master_backlog_import('preview','{}');";
+  expectSqlError(importCall, '42501',viewer);
+  expectSqlError(importCall, '42501',{role:'anon'});
+  candidate('test_import');
+  runSql(`insert into public.lease_reference_documents(source_name,drive_file_id,drive_folder_id,drive_url,sha256,size_bytes,page_count)
+    values('Test reference','example','test','https://drive.google.com/file/d/example/view',repeat('a',64),10,10);
+    insert into ops_bill_private.rules(id,rule_key,label,recipient,day_from,day_through,kind,instructions,start_month,source_ref)
+    values('dddddddd-0000-4000-8000-000000000001','demo','Demo','Example',1,3,'payment','Verify','2025-01-01','demo');`);
+  const refs=JSON.parse(runSql('select public.ops_lease_references()',viewer));
+  assert.equal(refs[0].source_name,'Test reference');
+  assert.equal(refs[0].drive_url,undefined);
+  expectSqlError('perform 1 from public.lease_reference_documents;', '42501',viewer);
+  expectSqlError('perform public.ops_lease_references();','42501',{role:'authenticated',claims:INACTIVE});
+  const record=(action,revision)=>`public.ops_bill_reminder_record('dddddddd-0000-4000-8000-000000000001','2025-01-01','${action}',${revision},'Test note')`;
+  const reminder=record('reminded',0);
+  expectSqlError('perform '+reminder+';', '42501',viewer);
+  expectSqlError('perform 1 from ops_bill_private.rules;','42501',editorSession);
+  const race=sql=>new Promise(resolve=>execFile('psql',[...psqlArgs,'-c',`begin;${sessionSetup('authenticated',EDITOR)} select ${sql};select pg_sleep(0.1);commit;`],psqlOptions,(e,out,err)=>resolve(e?err:'ok')));
+  const results=await Promise.all([race(reminder),race(reminder)]);
+  assert.equal(results.filter(x=>x==='ok').length,1);
+  assert.match(results.find(x=>x!=='ok'),/40001/);
+  const receipt=JSON.parse(runSql("select "+record('verified',1),editorSession));
+  const bills=JSON.parse(runSql('select public.ops_bill_reminders()',viewer));
+  assert.equal(bills.can_edit,false);
+  assert.equal(bills.occurrences[0].last_event_id,receipt.last_event_id);
+  assert.equal(JSON.parse(runSql("select "+record('reopened',2),editorSession)).verified_at,null);
+  candidate('rollback_operations');
+  for(const call of [importCall,'perform '+reminder+';','perform public.ops_bill_reminders();','perform public.ops_lease_references();'])
+    expectSqlError(call,'42501',editorSession);
+  assert.equal(runSql('select count(*) from ops_bill_private.events'),'3');
+  assert.equal(runSql('select count(*) from ops_intake_private.master_backlog_imports'),'1');
+  console.log('[3C] Import, stale/replay, concurrent bills, provenance, denial and revocation passed.');
 
   runPsqlFile('02_rollback_pre_writes_restore_stub.sql', { expectFailureCode: '55000' });
 
@@ -973,4 +1008,4 @@ function main() {
   console.log('ALL DISPOSABLE POSTGRESQL 16+ PHASE 1C SQL VERIFICATION CHECKS PASSED.');
 }
 
-main();
+await main();

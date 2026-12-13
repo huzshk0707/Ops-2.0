@@ -43,3 +43,23 @@ table{display:block;overflow:auto}
  .lease-template-box{position:absolute;border:1px solid #237bd0;background:rgba(35,123,208,.10);box-sizing:border-box}
  .lease-template-box.protected{border:2px dashed #b94520;background:rgba(185,69,32,.10)}
  .lease-template-paper{max-width:780px;margin:0 auto;width:100%}
+.ops-workspace{
+ --ui-text:#e2e8f0;--ui-muted:#acbdd2;--ui-border:#24334a;--ui-control:#30435d;
+ --ui-surface:#0b1626;--ui-soft:#101e32;--mode-accent:#38bdf8;--ui-accent-soft:#0e2b41;
+ --depth-raised:none;--depth-face:none;--depth-inset:none;--ui-radius:12px;
+}
+*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+dialog{border:1px solid #30435d;border-radius:12px;background:#0a1424;color:#f1f5f9;width:min(460px,95%);padding:18px}
+dialog::backdrop{background:#060b13cd}
+.bill-actions,.bill-toolbar,.bill-heading,.bill-dialog-actions,.backlog-import-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#bill-attention article,#bill-month-list article{border-top:1px solid #30435d;padding:10px 0}
+#backlog-import-input{min-height:140px}
+#backlog-import-summary{overflow:auto}
+#backlog-import-summary table{min-width:640px}
+#bill-dialog[open]{display:block;position:static;max-height:none;width:100%;margin:12px auto}
+#bill-dialog button{margin:6px 4px}
+.ops-workspace .guide-step-nav{display:block}
+@media(max-width:740px){
+ .ops-workspace .guide-step-nav li{flex:none}
+ .ops-workspace .guide-step-nav .guide-step-button{width:auto;max-width:none}
+}

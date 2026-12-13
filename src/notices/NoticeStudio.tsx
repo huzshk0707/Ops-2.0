@@ -1,3 +1,4 @@
+import type {Bridge,Reference} from "../tools/operations";
 import { memoryDraft, remember } from './drafts';
 import type { RawSupabaseRenewalRow } from '../services/supabaseMappers';
 import { useMemo, useRef, useState } from 'react';
@@ -22,6 +23,7 @@ import './studio.css';
 
 export interface NoticeSource {
   storageKey: string;
+  bridge?:Bridge;references?:Reference[];
   journal?:unknown[];tasks?:OpsTask[];version?:string;
   update?: (d: Directory) => void;
   cases?: RawSupabaseRenewalRow[];

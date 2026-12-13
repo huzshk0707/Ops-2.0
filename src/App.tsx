@@ -1,5 +1,6 @@
+import {createBridge,demoOperations} from './tools/operations';
 import {demoCases} from './tools/LeaseTools';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState,useRef } from 'react';
 import { RefreshCw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { BackendModeModal } from './components/BackendModeModal';
 import { BootStage } from './components/BootStage';
@@ -145,6 +146,15 @@ export default function App() {
   } | null>(null);
 
   const stagingConfig = useMemo(() => stagingSupabaseClient.getConfig(), []);
+  const [operations]=useState(demoOperations);
+  const demoTasks=useRef(state.tasks);
+  demoTasks.current=state.tasks;
+  const bridge=createBridge(operations,()=>demoTasks.current,(tasks,queue)=>{
+    const append=(old:OpsTask[])=>[...old,...tasks.filter(t=>!old.some(x=>x.id===t.id))];
+    demoTasks.current=append(demoTasks.current);
+    setState(prev=>({...prev,tasks:append(prev.tasks),approvedQueueIds:queue?
+      Array.from(new Set([tasks[0].id,...prev.approvedQueueIds])):prev.approvedQueueIds}));
+  });
   const [journal]=useState<unknown[]>([]);
   const [directory,updateDirectory]=useState(demoDirectory);
   const [noticeUnit,selectNoticeUnit]=useState<string>();
@@ -2137,7 +2147,7 @@ export default function App() {
                 storageKey: backendState.session?.userId ? 'ops.notices.staging.' + backendState.session.userId : '',
                 directory: stagingSnapshot,
                 partial: snapshotIsPartial,
-              } : { storageKey: 'ops.notices.demo', demo: true,journal,tasks:state.tasks,cases:demoCases,directory,update:updateDirectory,selectedUnit:noticeUnit }}
+              } : { storageKey: 'ops.notices.demo', demo: true,bridge,references:[],journal,tasks:state.tasks,cases:demoCases,directory,update:updateDirectory,selectedUnit:noticeUnit }}
               boundTask={activeTask}
               onReturnToFocus={handleReturnToFocusFromTool}
               onRecordModuleProgress={(note) => {

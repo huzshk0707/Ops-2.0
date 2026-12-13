@@ -1,0 +1,184 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Operational tools</title>
+<link rel="stylesheet" href="deck.css"></head><link rel="stylesheet" href="guided-workflows.css"><body hidden class="ops-workspace">
+<nav aria-label="Guides"><button data-page="listings">Listings</button><button data-page="leads">Lead handling</button><button data-page="applications">Applications</button></nav>
+<main><section id="leads-workflow" class="lead-guide" hidden aria-labelledby="leads-title">
+<div class="lead-panel">
+ <span class="stage">GUIDED WORKFLOW · HUMAN REVIEW REQUIRED</span>
+ <h2 id="leads-title">Lead Handling · Leslie reply assistant</h2>
+ <p class="lead-muted">A guide and copyable prompt for ChatGPT, Gemini or Claude. The app does not analyze or send tenant messages itself. Work from the full current thread, not just the latest line.</p>
+ <ol class="lead-flow">
+  <li>Read the complete inquiry and identify the exact property/unit, latest unanswered question, and conversation stage.</li>
+  <li>Check what Leslie already asked or promised and what the prospect has already answered. Do not restart prequalification or ask twice for identification.</li>
+  <li>Confirm property-specific facts. Old listing descriptions and past tenant quotes are not proof of current rent, availability, fees, showing access or utilities.</li>
+  <li>Use the prompt below to request one short, natural Suggested Reply plus a separate Internal Note; choose Analyze, Explain or Rewrite when needed.</li>
+  <li>Review for accuracy, fair-housing/accommodation questions, screening decisions and privacy. Leslie/staff reviews and sends through the original channel.</li>
+ </ol>
+ <p class="lead-muted">Source references: Lead Handling source register (restricted source) · Source library (restricted source). AI services do not automatically have access to these files.</p>
+</div>
+<div class="lead-panel">
+ <h2>Prepare a reusable AI prompt</h2>
+ <p class="lead-muted lead-notice">This app is a public static website. Do not paste ID images, financial statements, door codes, sensitive histories or unnecessary personal identifiers here. Redact names/contact details before giving any lead thread to an outside AI. Nothing is saved or sent from this form.</p>
+ <form id="lead-guide-form" autocomplete="off">
+  <div class="lead-fields">
+   <label for="lead-mode">What do you want AI to do?
+    <select id="lead-mode">
+     <option value="reply">Suggest Next Reply (default)</option>
+     <option value="analyze">Analyze This Lead</option>
+     <option value="explain">What Would Leslie Do?</option>
+     <option value="rewrite">Rewrite in Leslie Style</option>
+    </select>
+   </label>
+   <label for="lead-property">Exact property / unit (optional)
+    <input id="lead-property" autocomplete="off" placeholder="e.g., 100 Fictional Drive, Unit B">
+   </label>
+  </div>
+  <label for="lead-thread">Full tenant conversation (redacted; paste in chronological order if possible)
+   <textarea id="lead-thread" placeholder="Paste the tenant's messages and Leslie's earlier replies, including latest message. Redact names, contacts, IDs and access instructions."></textarea>
+  </label>
+  <div class="lead-fields">
+   <label for="lead-facts">Current verified property facts
+    <textarea id="lead-facts" placeholder="Only confirmed rent, availability, utilities, fees, etc.; include source and date. Leave unknowns blank."></textarea>
+   </label>
+   <label for="lead-corrections">Newest Leslie corrections (if any)
+    <textarea id="lead-corrections" placeholder="e.g., Leslie confirmed only the utility estimate changed. Do not infer rent or availability."></textarea>
+   </label>
+  </div>
+  <label for="lead-example">Relevant approved, anonymized example (optional)
+   <textarea id="lead-example" placeholder="Paste only a relevant redacted example of Leslie's preferred answer; historical examples are not current property facts."></textarea>
+  </label>
+ </form>
+ <h2>Master prompt · ready to copy</h2>
+ <label for="lead-guide-prompt" class="lead-muted">You can review or edit this generated prompt before copying.</label>
+ <textarea id="lead-guide-prompt" aria-label="Portable Lead Handling master prompt" spellcheck="false"></textarea>
+ <div class="lead-actions"><button type="button" class="button primary" id="lead-guide-copy">Copy AI prompt</button><button type="button" class="button" id="lead-guide-clear">Clear working inputs</button></div>
+ <p id="lead-guide-status" class="status" role="status" aria-live="polite">Prompt prepared in this browser.</p>
+ <p class="lead-muted">The Oaktown workflow prompt is a proposed pilot. No AI API integration, conversation storage, screening automation, or automatic reply sending is part of this tool.</p>
+</div>
+</section>
+<section id="listings-workflow" class="listing-guide" hidden aria-labelledby="listings-guide-title">
+<div class="listing-card"><span class="stage">GUIDED WORKFLOW · HUMAN APPROVAL REQUIRED</span>
+<h2 id="listings-guide-title">Prepare a property listing</h2>
+<p class="listing-lead">Follow the verified Oaktown process, then copy a reusable prompt into ChatGPT or Gemini. This guide prepares text only; no data is saved and nothing is published.</p>
+<ol class="listing-steps">
+<li><strong>Find the exact property/unit.</strong> Start with Leslie’s photos and notes or a previous Zillow listing. Use older descriptions as reference, never as proof of current facts.</li>
+<li><strong>Confirm details.</strong> Check rent, beds/baths, available amenities, utilities, pets, lease terms, deposit, availability and source dates. Ask Leslie for missing information. Do not borrow features from another unit.</li>
+<li><strong>Draft two descriptions.</strong> Use the first prompt below to produce Version 1 and Version 2 in Leslie’s direct, natural style; send both to Leslie for selection or corrections.</li>
+<li><strong>Get Leslie’s approval.</strong> Keep the approved full description unchanged. Only then use the Website features prompt to produce the companion ALL-CAPS feature lines.</li>
+<li><strong>Publish manually and check.</strong> Reuse the SAME approved description across Zillow, the apartment-listing platform and website. Add website-only feature lines. Verify structured TurboTenant amenities and check all live pages.</li>
+</ol><p class="listing-note">Source of truth: Oaktown Operations Playbook (restricted source). Prompts are portable and need no AI API connection.</p>
+</div>
+<div class="listing-card"><h2>Build a copyable AI prompt</h2>
+<p class="listing-note listing-warning">Do not paste tenant names, access codes, personal contact data, private photos or screening documents. If you only have rent and an old description, leave other fields blank: the AI will flag missing facts rather than guess.</p>
+<form id="listing-guide-form" autocomplete="off"><div class="listing-fields">
+<label for="listing-address">Property address and exact unit<input id="listing-address" placeholder="e.g. [Address], Unit 6" autocomplete="off"></label>
+<label for="listing-rent">Newest verified rent / change<input id="listing-rent" placeholder="e.g. $1,799 — confirmed by Leslie" autocomplete="off"></label>
+</div><div class="listing-fields">
+<label for="listing-facts">Confirmed details and updates<textarea id="listing-facts" placeholder="Bedrooms, baths, deposit, utilities, amenities, showing notes, Leslie corrections; include only confirmed facts."></textarea></label>
+<label for="listing-photoNotes">Photos: verified observations<textarea id="listing-photoNotes" placeholder="What the current photos show for this exact unit; note photo age/uncertainties."></textarea></label>
+</div><label for="listing-previous">Older Zillow/marketing description (optional; historical only)<textarea id="listing-previous" placeholder="Paste previous public description, if available. Override only fields explicitly updated by Leslie."></textarea></label>
+<div class="listing-fields"><label for="listing-guide-stage">Prompt stage<select id="listing-guide-stage"><option value="drafts">1 — Two full descriptions (before approval)</option><option value="features">2 — Website features (after approval)</option></select></label></div>
+<p id="listing-stage-explanation" class="listing-note" aria-live="polite"></p>
+<div id="listing-approved-wrap" hidden><label for="listing-approved">Paste Leslie’s approved full description<textarea id="listing-approved" placeholder="Required for website features; do not use an unapproved version."></textarea></label></div>
+</form><h3>Master prompt to paste into ChatGPT or Gemini</h3>
+<label for="listing-guide-prompt" class="listing-note">Generated prompt (editable before copying)</label><textarea id="listing-guide-prompt" spellcheck="false" aria-label="Master prompt generated from your details"></textarea>
+<div class="listing-actions"><button type="button" class="button primary" id="listing-guide-copy">Copy AI prompt</button><button type="button" class="button" id="listing-guide-clear">Clear working inputs</button></div>
+<p id="listing-guide-status" class="status" role="status" aria-live="polite">Prompt prepared locally.</p>
+</div></section><section id="applications-workflow" class="application-guide" hidden aria-labelledby="applications-title">
+<div class="application-panel">
+ <span class="stage">PILOT SOP v0.3 · STAFF-DESCRIBED</span>
+ <h2 id="applications-title">Application Processing · OAK-APP-001</h2>
+ <p class="application-muted">This working sequence is based on the staff process described November 2, 2026, supplemented by Leslie’s January 28 historical instructions. <strong>Dropbox e-signature and internal pay-stub income review run in parallel.</strong> Missing templates, exception procedures and current policy/legal review remain pending.</p>
+ <ol class="application-steps"><li><strong>Fillout submission:</strong> Open the Fillout email and View Submission link. Confirm exact property/unit and application/pay-stub files. A submission is not a signed application.</li>
+<li><strong>Parallel A — Dropbox e-signature:</strong> Send the application to the same applicant for e-signature. Track requested/sent, awaiting signature and signed. Do not hold internal income arithmetic while waiting. Obtain any legally required consent before third-party verification.</li>
+<li><strong>Parallel B — Income review:</strong> As soon as pay-stub PDFs and the verified rent are available, staff can review gross amounts and pay frequency and calculate monthly gross versus the 3× arithmetic benchmark <strong>while Dropbox signing is still pending</strong>. This is not an automatic housing decision.</li>
+<li><strong>Parallel preparation — Jurisdiction and landlord details:</strong> Identify current state/county and relevant prior jurisdictions and collect landlord contact details while signature is pending. Any applicant-specific external search or third-party request must meet applicable authorization and legal requirements. A same-name result needs verification, not automatic rejection.</li>
+<li><strong>Water verification — authorized external step:</strong> With all required signed permission, send application page 3 to the appropriate water company. Leslie historically used collections@louisvillewater.com; confirm destination. Track sent/pending/replied separately from the Dropbox signature status.</li>
+<li><strong>Landlord reference — authorized external step:</strong> Collect and verify landlord/property manager contact details while other tasks proceed. Send the approved reference form and cover message (examples pending) only when any necessary permission is in place; check ownership sources when needed. Track request sent versus reply received.</li>
+<li><strong>Findings summary:</strong> Compile signed authorizations, verified income comparison, records jurisdictions/findings, utility and landlord results, discrepancies and pending items.</li>
+<li><strong>Leslie approval:</strong> Leslie or authorized reviewer decides outcome and exceptions under current policy. Do not infer approval from AI, income ratio or a public search.</li>
+<li><strong>Post-approval documents:</strong> After documented approval, prepare the holding deposit form and fixed move-in vendor sheet using the deposit packet tool. Confirm the amounts and pet count, then track sending and receipt separately.</li>
+<li><strong>Handoff:</strong> Lease preparation, move-in and LG&E start/stop utility procedures are separate follow-on workflows. Templates and voice notes pending.</li></ol>
+ <h3>Official starting links — verify state and county</h3><p class="application-muted"><a href="https://www.jcsoky.org/criminal-division/process-unit-public-search-02" target="_blank" rel="noopener noreferrer">Jefferson KY civil process after Sept 11, 2023</a> · <a href="https://www.jcsoky.org/criminal-division/process-unit-public-search" target="_blank" rel="noopener noreferrer">Jefferson prior to Sept 11, 2023</a> · <a href="https://jeffersonpva.ky.gov/property-search/" target="_blank" rel="noopener noreferrer">Jefferson PVA ownership search</a> · <a href="https://www.jcsoky.org/" target="_blank" rel="noopener noreferrer">Jefferson Sheriff/tax</a>. These county-specific sources are not a nationwide eviction judgment database.</p><p class="application-muted"><strong>Source:</strong> Leslie O'Keefe, “Application Processing,” Jan 28, 2026. Related source files: private Applications source folder (restricted source). AI tools do not automatically see private Drive files.</p>
+ <p class="application-warning application-muted"><strong>Important:</strong> Applicant screening, accommodation requests, vouchers, adverse-history evaluation and any approval, denial or deposit requirements remain human decisions under current law and verified company policy.</p>
+</div>
+<div class="application-panel">
+ <h2>What belongs where? · Proposed design</h2>
+ <div class="application-system-split">
+  <div><strong>Oaktown Ops · Future</strong><p class="application-muted">Protected application case; property/unit link; verification checklist; requested/received status; source links; next actions and Leslie approval history. No case database was added in this PR.</p></div>
+  <div><strong>ChatGPT / Gemini / Claude</strong><p class="application-muted">Organize the actual SOP, summarize redacted updates, flag missing/contradictory steps, and draft internal or authorized follow-up correspondence.</p></div>
+  <div><strong>Staff + Leslie</strong><p class="application-muted">Inspect private source files, obtain consent, perform verification, make lawful case decisions, approve communications, send forms, and move approved applications into leases.</p></div>
+ </div>
+</div>
+<div class="application-panel">
+ <h2>Build an application-workflow prompt</h2>
+ <p class="application-warning application-muted">Use redacted procedural notes and numerical earnings summaries only. Never paste raw pay stubs, IDs, banking details, DOBs or other sensitive applicant information in this public static app or an unapproved AI chat. No protected file upload is provided.</p>
+ <form id="application-guide-form" autocomplete="off">
+  <div class="application-columns">
+   <label for="application-stage">Current verification stage
+    <select id="application-stage"><option value="intake">1 — Fillout View Submission</option><option value="signature">2A — Dropbox signature (parallel)</option><option value="income">2B — Income/pay stubs (parallel)</option><option value="records">4 — State/county records</option><option value="utility">5 — Water page 3</option><option value="landlord">6 — Landlord reference</option><option value="summary">7 — Findings summary</option><option value="review">8 — Leslie decision</option><option value="postapproval">9 — Deposit/vendor sheet</option><option value="lease">10 — Lease handoff</option><option value="lgande">11 — LG&E (future)</option></select>
+   </label>
+   <label for="application-mode">AI assistance mode
+    <select id="application-mode"><option value="next">Plan next step</option><option value="draft">Draft verification message</option><option value="income">Income worksheet review</option><option value="summary">Findings summary</option><option value="capture">Document my real workflow</option></select>
+   </label>
+  </div>
+  <label for="application-property">Property and unit (optional, non-sensitive)
+   <input id="application-property" placeholder="e.g. Sample Address, Unit 2" autocomplete="off">
+  </label>
+  <div class="application-columns"><label for="application-rent">Verified monthly property rent (optional)<input id="application-rent" inputmode="decimal" autocomplete="off" placeholder="e.g. 1500"></label><label for="application-grossPay">Gross pay per pay period (optional)<input id="application-grossPay" inputmode="decimal" autocomplete="off" placeholder="e.g. 2000"></label></div><label for="application-payFrequency">Verified pay frequency<select id="application-payFrequency"><option value="">Not provided</option><option value="weekly">Weekly</option><option value="biweekly">Every two weeks</option><option value="semimonthly">Twice per month</option><option value="monthly">Monthly</option></select></label><p id="application-income-result" class="application-muted" role="status" aria-live="polite">Enter numeric income and rent for arithmetic preview; does not verify pay stubs or decide eligibility.</p>
+  <div class="application-columns"><label for="application-status">Redacted progress / completed tasks
+    <textarea id="application-status" placeholder="Example: application notice arrived, utility authorization missing, landlord form not yet sent. No applicant identifiers."></textarea>
+   </label>
+   <label for="application-policy">Leslie-confirmed current process / exception
+    <textarea id="application-policy" placeholder="What Leslie explicitly confirmed, when, and which application or step it concerns. Leave blank when unknown."></textarea>
+   </label>
+  </div>
+  <label for="application-request">What should AI help you do?
+   <textarea id="application-request" placeholder="Explain the exact staff task and needed output. For SOP discovery, describe what you actually do step by step."></textarea>
+  </label>
+ </form>
+ <h3>Portable AI prompt</h3>
+ <label for="application-guide-prompt" class="application-muted">Generated prompt (review before copying)</label>
+ <textarea id="application-guide-prompt" spellcheck="false" aria-label="Application processing master prompt"></textarea>
+ <div class="application-actions"><button id="application-guide-copy" class="button primary" type="button">Copy AI prompt</button><button id="application-guide-clear" class="button" type="button">Clear working inputs</button></div>
+ <p id="application-guide-status" class="status" role="status" aria-live="polite">Draft prompt prepared locally.</p>
+ <p class="application-muted">No protected PDF upload, AI integration, applicant-case storage, automated decisions or external communication. This pilot prepares guidance, numeric arithmetic and prompts only.</p>
+</div>
+</section>
+<section hidden id="today-workflow"><section class="bill-reminders" id="bill-reminders" aria-labelledby="bill-heading">
+ <div class="bill-heading"><div><h3 id="bill-heading">Bills &amp; monthly reminders</h3><p id="bill-count"></p></div><div class="bill-toolbar"><button type="button" class="button" id="bill-signin">Sign in</button><button type="button" class="button" id="bill-refresh" disabled>Refresh</button><button type="button" class="button" id="bill-calendar" disabled>Get calendar alerts</button></div></div>
+ <p class="bill-help">Upcoming checks and payment reminders. Confirm each month separately.</p>
+ <p id="bill-status" role="status">Sign in to view private monthly reminders.</p><div id="bill-attention"></div>
+ <details class="bill-month"><summary id="bill-month-summary">This month’s schedule</summary><div id="bill-month-list"></div></details>
+ <details class="bill-about"><summary>How reminders and calendar alerts work</summary><p class="bill-help">A past reminder date asks for confirmation; it does not prove a bill is unpaid. Today reminders appear when you open or refresh the app. For alerts outside Oaktown Ops, import the calendar once. Imported events do not sync later changes or confirmations.</p></details>
+ <textarea id="bill-copy-text" aria-label="Reminder text for manual copying" rows="5" hidden></textarea>
+</section><dialog id="bill-dialog" class="bill-dialog" aria-labelledby="bill-dialog-title"><form id="bill-form"><h2 id="bill-dialog-title">Update reminder</h2><p class="bill-meta">Record only what happened. Copying a reminder does not send it or confirm payment. Payment confirmation is a staff record; this tool never moves money.</p><label for="bill-action">Record<select id="bill-action"></select></label><label for="bill-note"><span id="bill-note-label">Confirmation note</span><textarea id="bill-note" maxlength="500" rows="3" placeholder="For example: Leslie confirmed the statement payment. Do not enter account numbers or login details."></textarea></label><div class="bill-actions"><button class="button primary" type="submit" id="bill-save">Save update</button><button class="button" type="button" id="bill-cancel">Cancel</button></div><p id="bill-dialog-status" class="bill-meta" role="status"></p></form></dialog></section>
+<section hidden id="import-workflow"><details class="today-card backlog-import-settings" id="backlog-import-settings">
+ <summary>Master Backlog import · advanced and reviewed</summary>
+ <p class="today-muted">Staff-only, manually reviewed migration workflow. No data is saved by preview; never paste credentials or sensitive document contents.</p>
+ <form id="backlog-import-form">
+  <label for="backlog-import-input">Fictional JSON manifest</label>
+  <textarea id="backlog-import-input" spellcheck="false" autocomplete="off" placeholder="Paste the reviewed oaktown.master-backlog.v1 JSON manifest here."></textarea>
+  <div class="backlog-import-actions"><button class="button" type="submit" id="backlog-import-preview" disabled>Preview batch</button></div>
+ </form>
+ <div id="backlog-import-summary" aria-label="Proposed import rows"></div>
+ <label class="backlog-import-approval"><input id="backlog-import-reviewed" type="checkbox"> I reviewed all proposed task rows, statuses, hierarchy and provenance. I authorize this import batch.</label>
+ <label class="backlog-import-confirm" for="backlog-import-confirmation">To confirm, type IMPORT followed by the complete batch reference.
+ <input id="backlog-import-confirmation" type="text" autocomplete="off" spellcheck="false" placeholder="IMPORT master-backlog-YYYYMMDD"></label>
+ <div class="backlog-import-actions"><button class="button primary" type="button" id="backlog-import-save" disabled>Import approved batch</button></div>
+ <p id="backlog-import-status" role="status" aria-live="polite">No manifest previewed.</p>
+</details><button id="cancel-import">Cancel & clear</button></section></main>
+<script src="today-model.js"></script>
+<script src="listing-guide-model.js"></script>
+<script src="listing-guide.js"></script>
+<script src="lead-guide-model.js"></script>
+<script src="lead-guide.js"></script>
+<script src="application-guide-model.js"></script>
+<script src="application-guide.js"></script>
+<script src="guided-workflows.js"></script>
+<script src="bill-reminders-model.js"></script>
+<script src="backlog-import-model.js"></script>
+<script src="demo-operations.js"></script>
+<script src="bill-reminders.js"></script>
+<script src="backlog-import.js"></script></body></html>
