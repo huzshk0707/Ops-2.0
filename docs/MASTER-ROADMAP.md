@@ -31,7 +31,7 @@
 
 ### Phase 3 — Portfolio, Leases, Renewals & Additional Operational Tools
 
-[Draft PR #5](https://github.com/huzshk0707/Ops-2.0/pull/5) on #4 is ready for independent development review. See [checkpoint evidence and managed dependencies](PHASE3-PARITY.md). The next assignment after that review is Phase 4. Do not enable integrations or write access as part of Phase 3.
+[Draft PR #5](https://github.com/huzshk0707/Ops-2.0/pull/5) on #4 passed development review. See [checkpoint evidence and managed dependencies](PHASE3-PARITY.md). Do not enable integrations or write access as part of Phase 3.
 
 - **Goal:** Migrate all remaining working V1 modules into V2 with accurate capability labeling and preserved safety gates.
 - **Scope:**
@@ -42,7 +42,7 @@
 
 ### Phase 4 — Supabase, ChatGPT MCP & Oaktown Brain Integration
 
-Draft PR #6 continues #5. 4A tool transports/candidates and 4B proposal workday are implemented. 4C private Brain read/publication candidates and 4D [consolidated rollout proposal](PHASE5-ROLLOUT.md) are prepared. Final hosted verification and independent review remain required. No managed activation or publication.
+Draft PR #6 continues #5. 4A tool transports/candidates and 4B proposal workday are implemented. 4C private Brain read/publication candidates and 4D [consolidated rollout proposal](PHASE5-ROLLOUT.md) are prepared. Independent development review passed at `9b5d86b` with 184 tests and both hosted runs green. No managed activation or publication.
 - **Goal:** Establish production-ready backend, AI-assisted intake, and versioned knowledge boundaries without weakening RLS or leaking secrets.
 - **Scope:**
   - Reconcile Staging vs Production Supabase contracts (`wjdzaexhhjsjtdgxivyw` vs `plfzlbuoqqxfckslfrev`) without unapproved production migrations.
@@ -50,7 +50,10 @@ Draft PR #6 continues #5. 4A tool transports/candidates and 4B proposal workday 
   - Audit private `huzshk0707/Oaktownbrain` with authorized access, complete security review, and obtain approval before activating server-side read-only sync into `ops_knowledge_cache`.
 - **Exit Gate:** Separate security & operator sign-off for ChatGPT OAuth/MCP activation and Brain sync activation.
 
-### Phase 5 — Final Parity, Workday Rehearsals & Controlled Cutover
+### Phase 5 — Consolidated acceptance preparation · managed gates pending
+
+[Draft #7](https://github.com/huzshk0707/Ops-2.0/pull/7) prepares the [staging package](sql/phase5/README.md), [one operator cycle](PHASE5-ACCEPTANCE.md) and [release decision](PHASE5-ROLLOUT.md). No installation, operational acceptance or cutover yet.
+
 - **Goal:** Prove end-to-end operational readiness before retiring V1 as primary UI.
 - **Scope:** Full fictional workday rehearsals (morning intake → SOD approval → notices → renewal prep → interruption → waiting for Leslie → maintenance follow-up → completion → return to interrupted work → EOD → next-shift resume), responsive & keyboard accessibility checks, error/offline handling, and documented rollback verification.
 - **Exit Gate:** Explicit operator (Huzy) approval to enable Live Operations and promote V2 to primary. V1 remains rollback-ready.

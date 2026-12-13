@@ -1,5 +1,7 @@
 # Staging installation manifest · approval pending
 
+**Historical design superseded for execution.** Use the [Phase 5 atomic package](../phase5/README.md) only after approval. The individual files and their SHA-256 hashes remain source inputs. Do not run the separate committed steps below.
+
 Review artifacts only. No automatic migration path. [SHA-256 inventory](SHA256SUMS) covers exact SQL bytes in order including rollback files. Verify from the repository root with `sha256sum -c docs/sql/phase4-candidate/SHA256SUMS`. Never apply this stack to V1.
 
 ## Preflight

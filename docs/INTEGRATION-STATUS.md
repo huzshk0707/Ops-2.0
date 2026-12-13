@@ -1,6 +1,14 @@
 # Oaktown Ops — Integration Status Audit (Supabase, ChatGPT & Oaktown Brain)
 
-## Phase 4 development update (draft PR #6; acceptance in progress)
+## Phase 5 preparation · December 13
+
+Phase 4 development acceptance passed. The [current staging metadata and atomic package](sql/phase5/README.md) supersede older installation proposals. Only migration and public table metadata were refreshed. Row estimates need private reconciliation. No contact, tenancy or reference sources were imported. Managed tools require a [private build](PHASE5-ACCEPTANCE.md) after authorization. Public builds have no credentials and Live remains hard disabled.
+
+Rechecked [OpenAI custom MCP support](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) and [OAuth 2.1 callback guidance](https://developers.openai.com/apps-sdk/build/auth/) on 2026-12-13. Full custom MCP is documented for Business and Enterprise/Edu web with workspace controls. No workspace entitlement, client, allowlist, token hook or consent was independently established for this account. No upgrade required for the manual workflow. The nine V1 task and plan tools named in [the compatibility plan](CHATGPT-WORKDAY.md) match the pinned source. Preserve exact V1 native approval and consent endpoints. Require separately authorized issuer, full resource audience, valid signature, expiry, session binding, workspace permissions, scoped role and revocation checks. Keep Supabase administration separate from both native staff approval and scoped task access.
+
+[Brain review](PHASE4-BRAIN-REVIEW.md) remains private. No new private source was needed or fetched. No manifest has been approved for publication. Use manual staff verification when optional integrations are unavailable.
+
+## Phase 4 development update (historical)
 
 - [Backend candidate manifest](sql/phase4-candidate/README.md) and managed-tool transport are implemented, default off pending reviewed installation and managed acceptance. 4A hosted checkpoint passed. The next review must verify the exact final head.
 - [ChatGPT workday and manual/scoped boundary](CHATGPT-WORKDAY.md) implemented; the earlier legacy ESM/CJS test failure was corrected in the disposable V1 checkout. See CI for current verification. Actual account entitlement and OAuth configuration remain unverified. Current official [custom MCP help](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) and [plugin authentication documentation](https://developers.openai.com/plugins/build/auth) were rechecked 2026-12-13; full custom MCP write availability is documented for Business and Enterprise/Edu web, with workspace permissions. Manual path remains available without activation.

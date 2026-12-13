@@ -1,5 +1,19 @@
 # Oaktown Ops · Feature parity
 
+## Phase 5 freeze
+
+[Draft #7 evidence](../HANDOFF.md) covers the stacked #3–6 baseline. The numbered inventory below preserves the historical classification. The following decisions supersede historical implementation estimates.
+
+| Inventory | Actual candidate and deliberate limits |
+|---|---|
+| 1–10 | Native staff gate, Command Deck, Focus, full list, proposal review, task archive/restore, SOD and EOD. Synthetic and disposable tests only. No separate legacy dashboard, destructive reset or direct task deletion. Verify managed refresh and personal attribution. |
+| 11–12 | [Notice and Firm Book generators](NOTICES-PARITY.md) retained. Verified directory contacts depend on approved private mappings. Managed drafts are transient. |
+| 13–20 | [Tools and outputs](PHASE3-PARITY.md) retained. Private transports need installation and native permissions. No real source population. Full ten-page lease export and Page 8 storage excluded. Guides remain manual. |
+| 21–22 | Proposal JSON and staff approval work without MCP. Separate scoped connector and approved SOP retrieval remain inactive. Synthetic checklists cannot serve as staff policy. |
+| 23–25 | Secure Records and additional automation are future work. The approved V2 shell replaces the legacy shell. No duplicate workspace or extra dashboards. |
+
+The 236-file baseline from main through #6 was checked against the current stack. Phase 5 changes no public media or vendor files. The V1 references in `scripts/v1-documents.json`, notice asset hashes, embedded vendor licenses and font/WASM notices remain intact. A targeted review of changed paths and common credential patterns found no private key blocks, service secrets, GitHub tokens or signed JWTs. This is limited evidence. Confirm private release access, approvals for legal masters and retention controls before operational use. All 267 npm dependency entries carry exact versions, registry tarballs and SHA-512 integrity. Added missing metadata for 184 entries without version changes. Retain dependency licenses in distribution and conduct final license approval before cutover.
+
 ## Phase 4 development review
 
 | Area | Verified in development | Deferred |

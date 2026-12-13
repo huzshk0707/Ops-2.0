@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Independently review [Phase 4 results](HANDOFF.md) and the [consolidated Phase 5 proposal](docs/PHASE5-ROLLOUT.md). Managed testing requires separate authorization.
+- **NEXT STEP** — Review [Phase 5 preparation on draft PR #7](HANDOFF.md) and [ChatGPT handoff](docs/PHASE5-ROLLOUT.md). Hold managed work for recovery, preflight and approval.
 
 ---
 
@@ -59,6 +59,8 @@ Development scope only. [UI, disposable SQL and document verification](docs/PHAS
 
 ## Phase 5 — Final Parity, Fictional Workday Rehearsals & Controlled Cutover
 
+- [x] **P5-DEVELOPMENT** — Local and CI candidate, reviewed fixes, [atomic packet](docs/sql/phase5/README.md), private preview, [single rehearsal](docs/PHASE5-ACCEPTANCE.md) and release decision prepared.
+- [ ] **P5-MANAGED** — Reconcile exact counts and access, decide recovery and approve staging installation separately. Record new ledger version and verify read-only access before any Editor test.
 - [ ] **P5-REHEARSALS:** Execute full fictional workday rehearsals (morning intake, SOD approval, notice generation, renewal prep, interruption, waiting for Leslie, maintenance follow-up, completion, return to interrupted work, EOD prep, next-shift resume).
 - [ ] **P5-SIGNOFF:** Complete security, responsive, accessibility, rollback, and operator sign-off before enabling Live Operations or retiring V1.
 

@@ -1,6 +1,6 @@
 # Oaktown Ops — Release Safety, Staging Verification & Rollback Plan
 
-## Phase 4/5 review gate
+## Phase 5 · hold for [private preflight](sql/phase5/README.md) and [one operator cycle](PHASE5-ACCEPTANCE.md)
 
 Use [the consolidated rollout proposal](PHASE5-ROLLOUT.md). No production or managed activation is authorized. Actual recovery, cross-version compatibility, live role and source acceptance must be verified; the previous backup waiver was limited to one installation.
 
@@ -53,8 +53,6 @@ The [registry installation receipt](https://github.com/huzshk0707/Ops-2.0/blob/0
 
 ## 3. Rollback Strategy
 
-Because V1 and V2 share the existing Supabase schema and V1 stays untouched during consolidation:
+Keep V1 available and unchanged. V2 uses a separate, limited staging contract. Production compatibility, restoration and recovery time are unverified. Before any approved rollout preserve a reviewed fallback build, recovery evidence, source mappings, freeze window and incident owner.
 
-1. **Immediate UI Rollback (< 2 minutes):** Keep V1's GitHub Pages deployment live (or re-point the primary operator bookmark/URL back to `https://huzshk0707.github.io/Oaktown-ops/`). Because V2 writes strictly through V1's reviewed RPC contracts (`ops_task_intake`, `ops_task_update_v1`, `ops_task_set_archived`, `ops_morning_plan`, `save_property`), all operational records remain 100% compatible with V1.
-2. **Disable V2 Live Flag:** Flip `VITE_SUPABASE_LIVE_ENABLED="false"` and redeploy V2 staging preview; V2 immediately returns to Synthetic Demo / Staging Read-Only without touching database rows.
-3. **Database Rollback Discipline:** Any future additive migration must ship with a tested counterpart in `supabase/rollback/` (matching V1's established `supabase/rollback/` practice) and pass disposable-database restore verification before production apply.
+On a failed acceptance, pause clients and disable the private build. Reconcile uncertain receipts, actors, versions and journal evidence. Use only the separately approved [reverse-order access revocation](sql/phase5/README.md) for a fully installed tool package. Do not restore superseded mutation permissions, drop history or rerun the installer. A data restore requires a separate, verified recovery plan. Resume V1 only after validating consistency. Follow [the release decision and merge sequence](PHASE5-ROLLOUT.md).
