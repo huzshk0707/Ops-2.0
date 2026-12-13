@@ -1,3 +1,4 @@
+import {demoCases} from './tools/LeaseTools';
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { BackendModeModal } from './components/BackendModeModal';
@@ -144,6 +145,7 @@ export default function App() {
   } | null>(null);
 
   const stagingConfig = useMemo(() => stagingSupabaseClient.getConfig(), []);
+  const [journal]=useState<unknown[]>([]);
   const [directory,updateDirectory]=useState(demoDirectory);
   const [noticeUnit,selectNoticeUnit]=useState<string>();
   useEffect(()=>{window.addEventListener('beforeunload',warnBeforeReload);return ()=>window.removeEventListener('beforeunload',warnBeforeReload)},[]);
@@ -2131,11 +2133,11 @@ export default function App() {
               moduleId={state.activeModule as LinkedToolModule}
               onNotice={id=>{handleSelectModule('notices');selectNoticeUnit(id)}}
               source={isStagingMode ? {
-                selectedUnit:noticeUnit,cases:stagingSnapshot?.cases,
+                selectedUnit:noticeUnit,version:stagingSnapshot?.fetchedAt,tasks:stagingSnapshot?.tasks,cases:stagingSnapshot?.cases,
                 storageKey: backendState.session?.userId ? 'ops.notices.staging.' + backendState.session.userId : '',
                 directory: stagingSnapshot,
                 partial: snapshotIsPartial,
-              } : { storageKey: 'ops.notices.demo', demo: true,directory,update:updateDirectory,selectedUnit:noticeUnit }}
+              } : { storageKey: 'ops.notices.demo', demo: true,journal,tasks:state.tasks,cases:demoCases,directory,update:updateDirectory,selectedUnit:noticeUnit }}
               boundTask={activeTask}
               onReturnToFocus={handleReturnToFocusFromTool}
               onRecordModuleProgress={(note) => {

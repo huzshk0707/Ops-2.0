@@ -1,0 +1,45 @@
+*{box-sizing:border-box;min-width:0}
+:root{font:14px/1.55 Inter,system-ui,sans-serif;color:#dce6f5;color-scheme:dark}
+body{margin:0;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+h2,h3,h4,p{margin:.5em 0}
+h2,h3,legend,strong{color:#f1f5f9;font-weight:600}
+p,small,.property-record-meta,.ops-muted{color:#aec0d8}
+nav,.metrics,.lease-draft-actions,.renewal-actions,.deposit-actions,.section-head,.lease-draft-toolbar,.guide-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+nav{margin:0 0 12px}
+.metrics{gap:20px;padding:12px 0}
+.metrics strong,.metrics span,.property-record span{display:block}
+.metrics strong{font-size:21px}
+main>section,.ops-tracker,.lease-draft-step,details,fieldset{padding:clamp(12px,2vw,20px);background:#0c1626;border:1px solid #24334a;border-radius:14px;margin:12px 0}
+fieldset,details{background:#0a1321}
+label{display:block;margin:8px 0;color:#c0cfe2}
+input,textarea,select,button,summary{max-width:100%;background:#070f1c;color:#e3edf9;border:1px solid #30435d;border-radius:9px;padding:9px 12px;font:inherit}
+input:not([type=checkbox],[type=radio]),select,textarea{display:block;width:100%;margin-top:5px}
+button,summary{cursor:pointer;background:#101e32;font-weight:550}
+button:hover,summary:hover{border-color:#38bdf8}
+button.primary,button[aria-pressed=true],button[aria-selected=true]{background:#38bdf8;color:#041320}
+:disabled{opacity:.52;cursor:default}
+:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
+[role=alert],.tracker-error,.renewal-warning{color:#ffcc89}
+.ops-detail-line{display:grid;grid-template-columns:36% 1fr;padding:6px 0;border-bottom:1px solid #22324a;gap:8px}
+.renewal-grid,.lease-draft-grid,.deposit-grid,.tracker-grid,.lease-template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}
+.wide,.full{grid-column:1/-1}
+#ops-renewals-list{display:grid;gap:8px;max-height:310px;overflow:auto}
+.property-record{text-align:left}
+table{border-collapse:collapse;max-width:100%}
+th,td{padding:6px;text-align:left;border-bottom:1px solid #263954}
+img{max-width:100%}
+pre{white-space:pre-wrap}
+.lease-template-stage{position:relative;overflow:auto;max-height:70vh}
+a{color:#7dd3fc}
+@media(max-width:630px){
+.renewal-grid,.lease-draft-grid,.deposit-grid,.tracker-grid,.lease-template-grid,.ops-detail-line{grid-template-columns:minmax(0,1fr)}
+table{display:block;overflow:auto}
+}
+
+ .lease-template-paper{position:relative;min-width:0;border:1px solid var(--ui-control);background:#fff;line-height:0}
+ #lease-template-canvas{width:100%;height:auto;display:block;cursor:crosshair}
+ .lease-template-boxes{position:absolute;inset:0;pointer-events:none}
+ .lease-template-box{position:absolute;border:1px solid #237bd0;background:rgba(35,123,208,.10);box-sizing:border-box}
+ .lease-template-box.protected{border:2px dashed #b94520;background:rgba(185,69,32,.10)}
+ .lease-template-paper{max-width:780px;margin:0 auto;width:100%}

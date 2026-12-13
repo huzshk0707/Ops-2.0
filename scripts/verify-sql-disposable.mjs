@@ -928,6 +928,16 @@ function main() {
   expectSqlError('perform public.ops_directory_snapshot();', '42501',viewer);
   assert.equal(runSql('select count(*) from ops_directory.people'),'1');
   console.log('[3A] Native directory, property CAS, journal, role denials, links and revocation passed.');
+  candidate('20261213091000_renewals');
+  const renewal = `public.ops_record_renewal('70000000-0000-4000-8000-000000000001',
+    '{"version":1,"status":"preparing","next_action":"Verify source","note":null,"message":null,"previous_event_id":null}')`;
+  expectSqlError('perform '+renewal+';', '42501',viewer);
+  const eventId=runSql('select '+renewal,editorSession);
+  expectSqlError('perform '+renewal+';', '40001',editorSession);
+  assert.equal(runSql(`select event_metadata->>'next_action' from public.ops_events where id='${eventId}'`,viewer),'Verify source');
+  candidate('rollback_renewals');
+  expectSqlError('perform '+renewal+';', '42501',editorSession);
+  console.log('[3B] Renewal role, atomic append, stale version, readback and revocation passed.');
 
   runPsqlFile('02_rollback_pre_writes_restore_stub.sql', { expectFailureCode: '55000' });
 

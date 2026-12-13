@@ -1,3 +1,4 @@
+import { LeaseTools } from "../tools/LeaseTools";
 import {Portfolio} from '../tools/Portfolio';
 import { NoticeStudio, type NoticeSource } from '../notices/NoticeStudio';
 import { useEffect, useState } from 'react';
@@ -164,9 +165,9 @@ export function LinkedModuleShell({
         </button>
       </div>
 
-      {!meta||moduleId==='portfolio' ? (
+      {!meta||moduleId==='portfolio'||moduleId==='new-lease'||moduleId==='renewals' ? (
         <>
-           {moduleId==='portfolio'?<Portfolio key={source.storageKey} source={source} open={onNotice} focus={boundTask?.unitId}/>:<NoticeStudio key={source.storageKey} source={source} boundTask={boundTask} />}
+           {moduleId==='new-lease'||moduleId==='renewals'?<LeaseTools key={moduleId+source.storageKey+source.version} task={boundTask} source={source} initial={moduleId==='new-lease'?'lease':'watch'}/>:moduleId==='portfolio'?<Portfolio key={source.storageKey} source={source} open={onNotice} focus={boundTask?.unitId}/>:<NoticeStudio key={source.storageKey} source={source} boundTask={boundTask} />}
           <details className="text-sm text-slate-300">
             <summary className="mb-3 cursor-pointer">Oaktown Brain SOP · {sop.title}</summary>
             <SopRail sop={sop} />

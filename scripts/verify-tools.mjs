@@ -1,3 +1,5 @@
+import { compareLeases } from './compare-leases.mjs';
+import { leaseFlow } from './lease-browser.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +12,7 @@ try {
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     page.setDefaultTimeout(6000);
-    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('pageerror', (e) => (console.error(e.message), errors.push(e.message)));
     page.on('dialog', (d) => d.accept());
     const click = (name) => page.getByRole('button', { name, exact: true }).first().click();
     const shot = (name) => page.screenshot({ path: dir + '/' + name + '-' + width + '.png' });
@@ -37,8 +39,19 @@ try {
     await click('Return to Focus');
     assert.equal(await page.locator('#focus-task-title').innerText(), original);
     console.log('3A portfolio → Notices → Focus passed', width);
+    await open('Leases & Renewals');
+    await page
+      .frameLocator('iframe[title="Lease tools"]')
+      .locator('#ops-renewals-list button')
+      .first()
+      .waitFor();
+    await shot('renewals');
+    if (width === 1440) await leaseFlow(page, dir, 'v2');
+    await click('Return to Focus');
+    assert.equal(await page.locator('#focus-task-title').innerText(), original);
     await page.close();
   }
+  await compareLeases(browser, base, dir);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

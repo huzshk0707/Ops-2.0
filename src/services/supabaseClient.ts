@@ -1344,7 +1344,7 @@ export class OaktownStagingReadOnlyClient {
     const renewalsPromise = wrapAuxiliary('renewal_cases', () =>
       this.fetchKeysetCollection<RawSupabaseRenewalRow>({
         collection: 'renewal_cases',
-        select: 'id,property_id,unit_id,lease_id,oak_record_id,category,current_status,action_status,signature_status,turbo_tenant_status,next_action,action_owner_label,recorded_end,is_applicable',
+        select: 'id,property_id,unit_id,lease_id,oak_record_id,category,current_status,action_status,signature_status,turbo_tenant_status,next_action,action_owner_label,recorded_end,is_applicable,recorded_start,verification_flags,fixed_offer_raw,m2m_offer_raw,source_details',
         accessToken: token,
         startedEpoch,
       }),

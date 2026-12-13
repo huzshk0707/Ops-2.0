@@ -67,7 +67,20 @@ jobs:
       - name: Install PDF comparison tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng unzip
+          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng unzip libreoffice-writer
+
+      - name: Read pinned V1 document engines and blank masters for offline comparison
+        uses: actions/checkout@v4
+        with:
+          repository: huzshk0707/Oaktown-ops
+          ref: d1c01a334e3c0a2b2c272cedc602569ef5002522
+          path: v1-reference
+          persist-credentials: false
+          sparse-checkout: |
+            assets/deposit
+            renewal-assets
+            lease-assets
+            vendor
 
       - name: Run browser regression checks against built preview (fictional data only)
         run: |

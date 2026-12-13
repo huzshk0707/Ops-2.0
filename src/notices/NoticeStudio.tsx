@@ -22,6 +22,7 @@ import './studio.css';
 
 export interface NoticeSource {
   storageKey: string;
+  journal?:unknown[];tasks?:OpsTask[];version?:string;
   update?: (d: Directory) => void;
   cases?: RawSupabaseRenewalRow[];
   selectedUnit?: string;

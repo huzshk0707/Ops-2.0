@@ -1,2 +1,4 @@
 # Preserve byte-identical V1 rendering libraries on all checkout platforms.
 public/notices/vendor/*.min.js binary
+
+public/operations/vendor/** binary
