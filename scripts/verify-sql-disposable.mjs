@@ -1097,6 +1097,9 @@ async function main() {
   runSql("update ops_knowledge_private.ops_knowledge_cache set expires_at=now()-interval '1 hour' where sop_id='fictional-1';");
   assert.equal(knowledge(viewer).status,'stale');
   phase4('20261213101100_knowledge_publication');
+  runPsqlFile('../phase5/03_brain_publication_locale.sql');
+  assert.equal(runSql(`select (select count(*) from regexp_matches(prosrc,'array_agg\\(k order by k collate "C"\\)','g')) from pg_proc where oid='ops_knowledge_private.publish_reviewed(bigint,uuid,jsonb,boolean)'::regprocedure`),'2');
+
   const time=JSON.parse(runSql("select jsonb_build_object('reviewedAt',now()-interval '1 hour','syncedAt',now()-interval '1 minute','expiresAt',now()+interval '1 day')"));
   const manifest=[{sopId:'fictional-publication',module:'notices',sourcePath:'workflows/notices/reviewed.md',
     sourceCommit:'c'.repeat(40),sourceHash:'d'.repeat(64),version:'1',reviewedBy:'Fictional reviewer',
@@ -1106,6 +1109,8 @@ async function main() {
   expectSqlError('perform '+publication+';','42501',editorSession);
   expectSqlError('perform '+publication+';','42501',viewer);
   expectSqlError('perform '+publish(0,PROP1,manifest,false)+';','22023');
+  expectSqlError('perform '+publish(0,PROP1,[{...manifest[0],extraField:'not approved'}])+';','22023');
+  assert.equal(runSql('select generation from ops_knowledge_private.publication_state'),'0');
   const published=JSON.parse(runSql('select '+publication));
   assert.equal(published.generation,1);
   assert.equal(JSON.parse(runSql('select '+publication)).replayed,true);
