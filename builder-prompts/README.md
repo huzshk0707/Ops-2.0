@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 1C-B — Controlled staging integration (owner approved; backup gate pending).** [Read rollout plan](phase-1c-b-controlled-staging.md) and [readiness checkpoint](phase-1c-b-backup-gate.md). Phase 1C-A.2 passed at PR #3 head 7e0bac0. Huzy approved proceeding with staging only, beginning with backup verification. Do not apply the migration, provision an Editor, enable writes, deploy, or access production until the restorable backup and remaining preflight checks are verified.
+**Phase 2 — Notices and Firm Book parity.** [Read the new assignment](phase-2-notices-firm-book.md) and [Phase 1C-B installation checkpoint](phase-1c-b-installation-checkpoint.md). Owner waived backup and deferred live testing; reviewed migration installed on Staging, existing records preserved. Continue development on the approved V2 foundation, with local/CI tests only. No additional remote migrations, role changes, write activation, production access or deployment.
 
 ## Prompt history
 
@@ -14,8 +14,10 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 1C | [phase-1c.md](phase-1c.md) | Original specification; implementation PR #3 awaiting acceptance |
 | Phase 1C-A.1 | [phase-1c-a1-review-corrections.md](phase-1c-a1-review-corrections.md) | Implemented; browser CI passed; SQL acceptance pending |
 | Phase 1C-A.2 | [phase-1c-a2-sql-acceptance.md](phase-1c-a2-sql-acceptance.md) | Completed: hosted application and disposable SQL CI passed |
-| Phase 1C-B | [phase-1c-b-controlled-staging.md](phase-1c-b-controlled-staging.md) | Owner approved; blocked at backup verification |
-| Phase 1C-B checkpoint | [phase-1c-b-backup-gate.md](phase-1c-b-backup-gate.md) | Current: backup and recovery verification only |
+| Phase 1C-B | [phase-1c-b-controlled-staging.md](phase-1c-b-controlled-staging.md) | Migration installed; live functional acceptance deferred |
+| Phase 1C-B backup checkpoint | [phase-1c-b-backup-gate.md](phase-1c-b-backup-gate.md) | Historical; backup waived by owner, not verified |
+| Phase 1C-B installation | [phase-1c-b-installation-checkpoint.md](phase-1c-b-installation-checkpoint.md) | Installed; catalog confirmed; real write tests deferred |
+| Phase 2 | [phase-2-notices-firm-book.md](phase-2-notices-firm-book.md) | Current: V1 notices and Firm Book parity |
 
 ## Builder workflow
 
