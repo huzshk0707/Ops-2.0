@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 3 — Portfolio, leases, renewals and remaining V1 operational tools.** [Read the current assignment](phase-3-portfolio-leases-tools.md). Phase 2 development acceptance passed at PR #4 head 813ea5f; managed data and physical printing remain deferred. Continue from PR #4 using a separate stacked draft, with local/CI tests only. No additional remote migrations, role changes, write activation, production access or deployment.
+**Phase 4 — Supabase, ChatGPT and Oaktown Brain integration readiness.** [Read the current assignment](phase-4-integrations.md). Phase 3 development acceptance passed at PR #5 head ff96c58. Continue from #5 in a separate stacked draft. Prepare complete backend/client contracts, scoped MCP/manual intake and private Brain adapter; keep managed installation and activation pending separate approval. Local/CI only; no additional remote changes, deployment or intermediate operator testing.
 
 ## Prompt history
 
@@ -18,7 +18,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 1C-B backup checkpoint | [phase-1c-b-backup-gate.md](phase-1c-b-backup-gate.md) | Historical; backup waived by owner, not verified |
 | Phase 1C-B installation | [phase-1c-b-installation-checkpoint.md](phase-1c-b-installation-checkpoint.md) | Installed; catalog confirmed; real write tests deferred |
 | Phase 2 | [phase-2-notices-firm-book.md](phase-2-notices-firm-book.md) | Development accepted; managed data and printing deferred |
-| Phase 3 | [phase-3-portfolio-leases-tools.md](phase-3-portfolio-leases-tools.md) | Current: A portfolio/directory; B leases/renewals; C remaining tools |
+| Phase 3 | [phase-3-portfolio-leases-tools.md](phase-3-portfolio-leases-tools.md) | Development accepted; managed integration deferred |
+| Phase 4 | [phase-4-integrations.md](phase-4-integrations.md) | Current: backend transport, scoped ChatGPT and Brain integration readiness |
 
 ## Builder workflow
 
