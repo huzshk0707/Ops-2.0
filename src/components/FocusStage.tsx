@@ -38,6 +38,7 @@ interface FocusStageProps {
   nowMs: number;
   easternDay: string;
   activeTask: OpsTask | null;
+  knowledgeManaged?: boolean;
   effectiveElapsedSeconds: number;
   timerRunning: boolean;
   focusBlockMinutes: number;
@@ -86,6 +87,7 @@ export function FocusStage({
   nowMs,
   easternDay,
   activeTask,
+  knowledgeManaged = false,
   effectiveElapsedSeconds,
   timerRunning,
   focusBlockMinutes,
@@ -800,7 +802,7 @@ export function FocusStage({
         </div>
 
         {/* Right Column: Pinned Versioned Oaktown Brain SOP Rail */}
-        <SopRail sop={sop} />
+        <SopRail sop={sop} managed={knowledgeManaged} moduleId={activeTask?.workflowModule ?? 'unavailable'} />
       </div>
     </section>
   );

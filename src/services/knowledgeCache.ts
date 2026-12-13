@@ -185,16 +185,18 @@ export const PREVIEW_KNOWLEDGE_CACHE: KnowledgeSopRecord[] = [
   },
 ];
 
+const unavailablePreview: KnowledgeSopRecord = {
+  sopId: 'unavailable', module: 'portfolio', title: 'Workflow guidance unavailable',
+  repoPath: 'No matching source', version: 'unverified', approvedCommitSha: '',
+  approvedBy: '', approvedAt: '', sourceStatus: 'unverified_suggestion',
+  summary: 'No matching preview checklist. Confirm the workflow independently.',
+  steps: [], exceptions: [], unknowns: [], checkpointItems: [],
+};
+
 export function getSopById(sopId: string | null | undefined): KnowledgeSopRecord {
-  return (
-    PREVIEW_KNOWLEDGE_CACHE.find((sop) => sop.sopId === sopId) ??
-    PREVIEW_KNOWLEDGE_CACHE[0]
-  );
+  return PREVIEW_KNOWLEDGE_CACHE.find((sop) => sop.sopId === sopId) ?? unavailablePreview;
 }
 
 export function getSopByModule(moduleId: string): KnowledgeSopRecord {
-  return (
-    PREVIEW_KNOWLEDGE_CACHE.find((sop) => sop.module === moduleId) ??
-    PREVIEW_KNOWLEDGE_CACHE[0]
-  );
+  return PREVIEW_KNOWLEDGE_CACHE.find((sop) => sop.module === moduleId) ?? unavailablePreview;
 }

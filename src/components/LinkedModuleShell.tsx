@@ -64,7 +64,7 @@ export function LinkedModuleShell({
 
   const missingFlags = boundTask ? detectMissingFieldFlags(boundTask) : [];
   const allChecked =
-    sop.checkpointItems.length > 0 && sop.checkpointItems.every((_, idx) => Boolean(checks[idx]));
+    Boolean(source.demo) && sop.checkpointItems.length > 0 && sop.checkpointItems.every((_, idx) => Boolean(checks[idx]));
 
   const toggleCheck = (idx: number) => {
     setChecks((prev) => ({ ...prev, [idx]: !prev[idx] }));
@@ -124,8 +124,8 @@ export function LinkedModuleShell({
             <NoticeStudio key={source.storageKey} source={source} boundTask={boundTask} />
           )}
           <details className="text-sm text-slate-300">
-            <summary className="mb-3 cursor-pointer">Oaktown Brain SOP · {sop.title}</summary>
-            <SopRail sop={sop} />
+            <summary className="mb-3 cursor-pointer">Oaktown Brain SOP · {source.demo?sop.title:'Approved guidance'}</summary>
+            <SopRail sop={sop} managed={!source.demo} moduleId={moduleId} />
           </details>
         </>
       ) : (
@@ -223,7 +223,7 @@ export function LinkedModuleShell({
               )}
 
               <ul className="space-y-2">
-                {sop.checkpointItems.map((item, idx) => {
+                {(source.demo?sop.checkpointItems:[]).map((item, idx) => {
                   const done = Boolean(checks[idx]);
                   return (
                     <li key={idx}>
@@ -270,7 +270,7 @@ export function LinkedModuleShell({
           </div>
 
           {/* Pinned Versioned Oaktown Brain SOP Rail */}
-          <SopRail sop={sop} />
+          <SopRail sop={sop} managed={!source.demo} moduleId={moduleId} />
         </div>
       )}
     </section>

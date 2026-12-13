@@ -1,6 +1,10 @@
-# Phase 4 · Active claim · Codex · phase4/integration-readiness from ff96c585a7f43711c75cb0759a58c1f731206770
+# Phase 4 · ChatGPT continuation · phase4/integration-readiness
 
-**NEXT STEP** — 4A isolated transport and SQL verification. Phase 3 development accepted. No managed changes.
+Resumed the existing draft PR #6 from Codex head 675a6cd8c162d436effe9aebd57066b19654cc10 after the user reported its limit. Base #5 ff96c585. 4A earlier hosted checkpoint 3db2a9b passed. 4B latest prior CI 49082378247 failed due to the V1 root inheriting V2's ESM package scope; the throwaway V1 test checkout now has a CommonJS boundary. 4C adds a separately gated private knowledge read candidate, server-side reviewed-projection preparation and tests; see [Brain review](docs/PHASE4-BRAIN-REVIEW.md). No private Brain contents copied. No remote activation.
+
+**NEXT STEP** — Inspect hosted CI on this new head; resolve any remaining scoped MCP, browser, or SQL regressions. Complete private manifest publication/version-history design and consolidated Phase 5 rollout checklist. No claim of final integration acceptance yet. No remote writes, role changes, sync, deployment or merge. The current ChatGPT environment has no direct GitHub network access or PostgreSQL toolchain, so hosted CI is the executable acceptance environment.
+
+
 
 # Phase 3 · Portfolio, leases and remaining V1 tools
 

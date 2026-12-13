@@ -1,16 +1,49 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookOpen, CheckSquare, GitCommitHorizontal, ShieldCheck, Square } from 'lucide-react';
 import { KNOWLEDGE_SYNC_STATUS } from '../services/knowledgeCache';
+import { MANAGED_KNOWLEDGE_AVAILABLE, readApprovedSop, type KnowledgeResult } from '../services/brainRead';
+import { stagingSupabaseClient } from '../services/supabaseClient';
 import type { KnowledgeSopRecord } from '../types/ops';
 
 interface SopRailProps {
   sop: KnowledgeSopRecord;
   compact?: boolean;
+  managed?: boolean;
+  moduleId?: string;
 }
 
-export function SopRail({ sop, compact = false }: SopRailProps) {
+export function SopRail({ sop: preview, compact = false, managed = false, moduleId }: SopRailProps) {
+  const module = moduleId ?? preview.module;
+  const epoch = managed ? stagingSupabaseClient.getSessionEpoch() : -1;
+  const [loaded,setLoaded]=useState<{key:string;result:KnowledgeResult}|null>(null);
+  const [now,setNow]=useState(Date.now);
+  const key=epoch+':'+module;
+  useEffect(()=>{
+    if(!managed||!MANAGED_KNOWLEDGE_AVAILABLE)return;
+    let active=true,sequence=0;
+    const refresh=async()=>{
+      const request=++sequence;
+      setLoaded(null);
+      const result=await readApprovedSop(stagingSupabaseClient,module);
+      if(active&&request===sequence)setLoaded({key,result});
+    };
+    void refresh();
+    const timer=setInterval(()=>{setNow(Date.now());void refresh();},30000);
+    return ()=>{active=false;clearInterval(timer);};
+  },[managed,module,key]);
+  const approved=loaded?.key===key&&loaded.result.status==='approved'&&
+    stagingSupabaseClient.getSessionEpoch()===epoch&&
+    Date.parse(loaded.result.record.expiresAt)>now&&stagingSupabaseClient.expiresAt()>Date.now()
+    ?loaded.result.record:null;
+  const sop=managed?approved:preview;
   const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({});
 
+  useEffect(()=>setCheckedSteps({}),[key,sop?.sopId,sop?.version,sop?.approvedCommitSha]);
+  if(!sop)return <aside aria-label="Versioned Oaktown Brain SOP Rail" className="hud-panel rounded-xl p-5 text-xs text-slate-400 space-y-2">
+    <h3 className="text-sm font-semibold text-slate-100">Oaktown Brain SOP</h3>
+    <p>{!MANAGED_KNOWLEDGE_AVAILABLE?'Approved guidance is not connected. Brain sync is inactive.':loaded?.result.status==='stale'?'Approved guidance expired.':loaded?.result.status==='ambiguous'?'Multiple approved workflows require selection by a reviewer.':'Approved guidance is unavailable.'}</p>
+    <p>Verify the workflow independently. No demo checklist is used for managed records.</p>
+  </aside>;
   const toggleStep = (idx: number) => {
     setCheckedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
@@ -36,14 +69,13 @@ export function SopRail({ sop, compact = false }: SopRailProps) {
       <div className="rounded-lg border border-slate-800 bg-[#080E18] p-3 text-[11px] space-y-1">
         <div className="flex items-center gap-1.5 font-medium text-amber-300">
           <GitCommitHorizontal className="h-3.5 w-3.5 shrink-0" />
-          <span>Synthetic preview placeholder · Brain sync inactive</span>
+          <span>{sop.sourceStatus==='approved_brain'?'Approved staff workflow · versioned source':'Synthetic preview placeholder · Brain sync inactive'}</span>
         </div>
         <p className="font-mono-tabular text-slate-400 break-all">
-          Unverified placeholder path: {sop.repoPath}
+          {sop.sourceStatus==='approved_brain'?'Source: ':'Unverified placeholder path: '}{sop.repoPath}
         </p>
         <p className="text-slate-500">
-          Not authoritative Oaktown Brain content. Server-side read-only sync into Supabase{' '}
-          <code className="text-slate-300">{KNOWLEDGE_SYNC_STATUS.cacheTable}</code> activates only in Phase 4 after explicit approval.
+          {sop.sourceStatus==='approved_brain'?<>Commit: {sop.approvedCommitSha} · Reviewed: {sop.approvedAt}</>:<>Not authoritative Oaktown Brain content. Server-side read-only sync into Supabase{' '}<code className="text-slate-300">{KNOWLEDGE_SYNC_STATUS.cacheTable}</code> requires separate approval.</>}
         </p>
       </div>
 

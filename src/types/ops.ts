@@ -28,7 +28,7 @@ export type OperatingMode =
 
 export type StaffRole = 'admin' | 'editor' | 'viewer';
 
-export type SopSourceStatus = 'synthetic_preview' | 'unverified_suggestion';
+export type SopSourceStatus = 'synthetic_preview' | 'unverified_suggestion' | 'approved_brain';
 
 export type CollectionDiagnosticStatus =
   | 'complete'

@@ -2,6 +2,11 @@
 # Pinned public V1 checkout only. Private socket and freshly initialized cluster, no network.
 set -euo pipefail
 cd "${NOTICE_V1_DIR:-v1-reference}"
+# V1 root has no package.json; the V2 parent is type:module. Scope legacy
+# .js modules to CommonJS in a disposable checkout, not in the V1 repository.
+if [ ! -f package.json ]; then
+  printf '%s\n' '{"private":true,"type":"commonjs"}' > package.json
+fi
 export PATH="$(pg_config --bindir):$PATH"
 cluster=$(mktemp -d)
 export PGHOST="$cluster" PGUSER=postgres PGDATABASE=oaktown_portfolio_ci PGPORT=5489

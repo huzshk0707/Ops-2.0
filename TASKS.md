@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Independent review of [Phase 3 evidence](docs/PHASE3-PARITY.md) and [draft PR #5](https://github.com/huzshk0707/Ops-2.0/pull/5) against PR #4. Hold Phase 4 and managed testing for separate authorization.
+- **NEXT STEP** — Review [draft PR #6](https://github.com/huzshk0707/Ops-2.0/pull/6) hosted CI after the 4B module boundary correction and 4C inactive adapter candidate. Phase 3 development accepted; all managed testing deferred.
 
 ---
 

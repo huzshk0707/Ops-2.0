@@ -2430,6 +2430,7 @@ export default function App() {
             />
           ) : state.stage === 'focus' ? (
             <FocusStage
+              knowledgeManaged={isStagingMode}
               nowMs={nowMs}
               easternDay={easternDay}
               activeTask={activeTask}

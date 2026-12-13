@@ -363,6 +363,9 @@ export function guardStagingRequest(params: {
       if (['/rest/v1/rpc/ops_directory_snapshot','/rest/v1/rpc/ops_lease_references',
         '/rest/v1/rpc/ops_bill_reminders'].includes(pathname) && !keys) return {allowed:true};
       if (pathname==='/rest/v1/rpc/ops_renewal_history' && keys==='p_case,p_id') return {allowed:true};
+      if (pathname==='/rest/v1/rpc/ops_knowledge_read' && keys==='p_module' &&
+          typeof body.p_module==='string' &&
+          ['notices','renewals','new-lease','leasing','portfolio','maintenance','inspections','accounting'].includes(body.p_module)) return {allowed:true};
       if (mode==='staging_write_test' && pathname==='/rest/v1/rpc/ops_tool_review' &&
           keys==='p_action,p_input,p_request_ref,p_reviewed' &&
           typeof body.p_action==='string' &&

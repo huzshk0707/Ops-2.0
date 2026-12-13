@@ -1033,6 +1033,28 @@ async function main() {
   assert.equal(runSql("select count(*) from pg_proc where proname in ('ops_tool_review','ops_renewal_history','ops_directory_snapshot','ops_lease_references') and prosecdef and proowner=current_user::regrole and proconfig::text like '%search_path=%'"),'4');
   for (const call of [save(),renewal,reminder,"public.ops_master_backlog_import('preview','{}')"])
     expectSqlError('perform '+call+';', '42501',editorSession);
+  phase4('20261213101000_knowledge');
+  const knowledge=who=>JSON.parse(runSql("select public.ops_knowledge_read('notices')",who));
+  assert.equal(knowledge(viewer).status,'unavailable');
+  for(const who of [{role:'anon'},{role:'authenticated',claims:INACTIVE},{role:'authenticated',claims:{...EDITOR,client_id:'foreign'}}])
+    expectSqlError("perform public.ops_knowledge_read('notices');",'42501',who);
+  const projection=JSON.stringify({title:'Fictional SOP',summary:'Synthetic review',steps:['Check example'],exceptions:[],unknowns:[],checkpointItems:[],privateRaw:'Never project'});
+  runSql(`insert into ops_knowledge_private.ops_knowledge_cache values ('fictional-1','notices','workflows/notices/example.md',repeat('a',40),repeat('b',64),'1','Fictional reviewer',now()-interval '2 days',now()-interval '1 day',now()+interval '1 day','staff_workflow','approved','${projection}');`);
+  assert.equal(knowledge(viewer).record.sopId,'fictional-1');
+  assert.equal(knowledge(editorSession).status,'approved');
+  assert.equal(knowledge(viewer).record.privateRaw,undefined);
+  expectSqlError('perform 1 from ops_knowledge_private.ops_knowledge_cache;','42501',editorSession);
+  expectSqlError("update ops_knowledge_private.ops_knowledge_cache set review_status='approved';",'42501',editorSession);
+  runSql("insert into ops_knowledge_private.ops_knowledge_cache select 'fictional-2',module,source_path,source_commit,source_hash,version,reviewed_by,reviewed_at,synced_at,expires_at,classification,review_status,projection from ops_knowledge_private.ops_knowledge_cache;");
+  assert.equal(knowledge(viewer).status,'ambiguous');
+  runSql("update ops_knowledge_private.ops_knowledge_cache set review_status='revoked' where sop_id='fictional-2';");
+  assert.equal(knowledge(viewer).status,'approved');
+  runSql("update ops_knowledge_private.ops_knowledge_cache set expires_at=now()-interval '1 hour' where sop_id='fictional-1';");
+  assert.equal(knowledge(viewer).status,'stale');
+  phase4('revoke_knowledge');
+  expectSqlError("perform public.ops_knowledge_read('notices');",'42501',viewer);
+  assert.equal(runSql('select count(*) from ops_knowledge_private.ops_knowledge_cache'),'2');
+  console.log('[4C] Native read, provenance projection, ambiguity, expiry, revocation and private table denial passed.');
   phase4('revoke_tools');
   expectSqlError('perform '+write+';', '42501',editorSession);
   assert.equal(runSql('select count(*) from ops_directory.tool_receipts'),'4');
