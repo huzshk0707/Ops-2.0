@@ -6,25 +6,26 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP:** `P1B-LIVE-STAGING-SIGNOFF` — Sync Phase 1B checkpoint to branch `phase1b/foundation-corrections` on `huzshk0707/Ops-2.0`, open a Draft PR to run `.github/workflows/ci.yml`, and execute Huzy's authenticated read-only Staging verification against `https://plfzlbuoqqxfckslfrev.supabase.co`.
+- **NEXT STEP:** `P1C-B staging rollout review` — Review the Phase 1C-A branch/patch (`phase1c/reviewed-execution-foundation` against `Ops-2.0@d38d266`), verify hosted CI, run the read-only preflight queries in `docs/STAGING-PHASE1C-MIGRATION-PROPOSAL.md`, and approve the conditional Staging SQL and dedicated Editor account plan before any live Staging writes.
 
 ---
 
 ## Phase 0 — Comprehensive Consolidation Audit & Governance
 
-- [x] **P0-AUDIT-REPOS:** Inspect V1 (`d1c01a3`, tag `v0.5.6`), original V2 (`OAK-OPS-` @ `2adb686`), permanent unified repo (`Ops-2.0` @ `d5114e1`), open/merged PRs (#98 merged, #97 open draft, #96/#93/#92 merged), issues (#95, #83), migrations, Edge Functions, plugins, and tests.
+- [x] **P0-AUDIT-REPOS:** Inspect V1 (`d1c01a3`, tag `v0.5.6`), original V2 (`OAK-OPS-` @ `2adb686`), permanent unified repo (`Ops-2.0` @ `d38d266`), open/merged PRs (#98 merged, #97 open draft, #96/#93/#92 merged), issues (#95, #83), migrations, Edge Functions, plugins, and tests.
 - [x] **P0-BLOCKER-CHECK:** Document exact `huzshk0707/Oaktownbrain` access split (ChatGPT connected GitHub observed `7bda9f9e05c7ec6497cdb9f6962b6c8e0d2de842`; AI Studio builder gets HTTP 404 — zero Brain workflow IDs fabricated, sync inactive).
-- [x] **P0-GOVERNANCE-DOCS:** Establish durable coordination suite reconciled to `huzshk0707/Ops-2.0` (`AGENTS.md`, `HANDOFF.md`, `TASKS.md`, `docs/MASTER-ROADMAP.md`, `docs/FEATURE-PARITY-MATRIX.md`, `docs/ARCHITECTURE.md`, `docs/INTEGRATION-STATUS.md`, `docs/DECISION-LOG.md`, `docs/TERMINOLOGY.md`, `docs/RELEASE-AND-ROLLBACK.md`).
+- [x] **P0-GOVERNANCE-DOCS:** Establish durable coordination suite reconciled to `huzshk0707/Ops-2.0`.
 - [ ] **P0-BRAIN-AUDIT (Deferred to Phase 4 / Authorized Session):** Complete cross-repo workflow catalog audit of private `huzshk0707/Oaktownbrain` (`7bda9f9e`) in an authorized session before activating any Brain sync.
 
 ## Phase 1 — Unified Command Deck & Task Execution Foundation
 
-- [x] **P1-PRESERVE-V2:** Preserve complete V2 Command Deck UX (Boot, Scan, Focus, Debrief, LeftRail, Dual Clocks, Focus Timer, Interruption Stack, Park It, Low-Stim, Command Palette, Full List, SOP Rail, Linked Module Shells, 3 Operating Modes).
-- [x] **P1B-CONTRACT-CORRECTIONS:** Fix V1 contract & mapper parity (`task_code`/`parent_task_id`/`assigned_user_id` SELECT + legacy fallback, real vs display code separation, unknown status/priority/terminal status preservation, `ops_morning_plan(head)` real `plan_event`/`review_proof` parsing, `ops_task_set_archived` status-preserving restore, `dueDate`/`followUpDate` earliest schedule parity, synthetic SOP preview labeling).
-- [x] **P1B-STAGING-GUARDS-CI:** Pin strict staging host allowlist (`https://plfzlbuoqqxfckslfrev.supabase.co`), block production (`wjdzaexhhjsjtdgxivyw`), add POST body/action allowlist (`ops_morning_plan` `action: "head"` only), bounded pagination with explicit `complete/partial/empty/permission_denied/unavailable` diagnostics, session-epoch race protection, committed `package-lock.json`, CI-only `.github/workflows/ci.yml`, and full unit + repeatable browser regression tests.
-- [ ] **P1B-LIVE-STAGING-SIGNOFF:** Sync branch to `huzshk0707/Ops-2.0` Draft PR (verify hosted CI) and complete user-operated authenticated read-only Staging sign-in against `plfzlbuoqqxfckslfrev.supabase.co`.
+- [x] **P1-PRESERVE-V2:** Preserve complete V2 Command Deck UX (Boot, Scan, Focus, Debrief, LeftRail, Dual Clocks, Focus Timer, Interruption Stack, Park It, Low-Stim, Command Palette, Full List, SOP Rail, Linked Module Shells).
+- [x] **P1B-CONTRACT-CORRECTIONS:** Fix V1 contract & mapper parity (`task_code`/`parent_task_id`/`assigned_user_id` SELECT + legacy fallback, real vs display code separation, unknown status/priority/terminal status preservation, `ops_morning_plan(head)` real parsing, `ops_task_set_archived` status-preserving restore, `dueDate`/`followUpDate` earliest schedule parity).
+- [x] **P1B-STAGING-GUARDS-CI:** Pin strict staging host allowlist (`https://plfzlbuoqqxfckslfrev.supabase.co`), block production (`wjdzaexhhjsjtdgxivyw`), add POST body/action allowlist, bounded pagination diagnostics, session-epoch race protection, committed `package-lock.json`, and hosted CI green on `Ops-2.0@d38d266` (run `49059072308`).
+- [x] **P1B-LIVE-STAGING-SIGNOFF:** User-operated Viewer acceptance completed by Huzy on `plfzlbuoqqxfckslfrev.supabase.co` (4 tasks, 2 properties, 2 units, 1 renewal, 4 events, empty SOD on date checked; read-only `ops_morning_plan(head)` stub noted).
+- [x] **P1C-A-REVIEWED-EXECUTION-FOUNDATION:** Build default-off `staging_write_test` mode, exact V1 RPC write transport (`ops_task_update_v1`, `ops_task_set_archived`, `ops_task_intake`, native staff `ops_morning_plan`), fail-closed redirect/role/partial-snapshot/idempotency/readback guards, reviewed Capture/Edit/Work/Archive/Restore/Defer/SOD UI, conditional Staging SQL & Editor plans, clean `public/assets/aistudio`, and mocked/browser verification suites.
+- [ ] **P1C-B-STAGING-ROLLOUT:** Review & approve conditional Staging SQL + dedicated Staging Editor account, execute live Staging fictional-data write verification (Editor + Viewer negative tests + readback), and sign off before Phase 2.
 - [ ] **P1-TERMINOLOGY-REVIEW:** Review proposed terminology changes in `docs/TERMINOLOGY.md` with Huzy; apply only explicitly approved labels.
-- [ ] **P1C-WRITES-STAGING:** Wire reviewed write adapters (`ops_task_intake`, `ops_task_update_v1`, `ops_task_set_archived`, `ops_morning_plan` prepare/approve) strictly in isolated Staging after Phase 1B sign-off.
 
 ## Phase 2 — Notices & Working Document Generators
 

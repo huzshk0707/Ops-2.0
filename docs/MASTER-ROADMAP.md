@@ -1,7 +1,7 @@
 # Oaktown Ops — Master Consolidation Roadmap
 
 **Product Name:** Oaktown Ops  
-**Permanent Unified Development Repository:** `https://github.com/huzshk0707/Ops-2.0` (built on V2 Command Deck; checkpoint `d5114e1`)  
+**Permanent Unified Development Repository:** `https://github.com/huzshk0707/Ops-2.0` (built on V2 Command Deck; `main` baseline `d38d266`, CI run `49059072308` green)  
 **Historical Reference Repositories:** V1 Operations Workspace (`huzshk0707/Oaktown-ops` @ `d1c01a3`, kept operational and unchanged) · Original V2 Prototype (`huzshk0707/OAK-OPS-` @ `2adb686`, historical reference only)  
 **Knowledge Source:** Oaktown Brain (`huzshk0707/Oaktownbrain`, private independent SOP source; ChatGPT connected GitHub observed `7bda9f9e`; sync strictly inactive)
 
@@ -12,15 +12,16 @@
 ### Phase 0 — Comprehensive Consolidation Audit & Permanent Governance *(Completed — Reconciled to `Ops-2.0`)*
 - **Goal:** Establish one authoritative record of V1 capabilities, unified `Ops-2.0` status, Supabase/ChatGPT/Brain integration realities, terminology proposals, and permanent handoff discipline.
 - **Deliverables:** `AGENTS.md`, `HANDOFF.md`, `TASKS.md`, `docs/MASTER-ROADMAP.md`, `docs/FEATURE-PARITY-MATRIX.md`, `docs/ARCHITECTURE.md`, `docs/INTEGRATION-STATUS.md`, `docs/DECISION-LOG.md`, `docs/TERMINOLOGY.md`, `docs/RELEASE-AND-ROLLBACK.md`.
-- **Exit Gate:** Exact source commits audited (`Ops-2.0@d5114e1`, `Oaktown-ops@d1c01a3`, `OAK-OPS-@2adb686`), PR #98 and Draft PR #97 accounted for, Nov 22 findings marked as historical, `Oaktownbrain` access split honestly reported, zero production changes confirmed.
+- **Exit Gate:** Exact source commits audited (`Ops-2.0@d38d266`, `Oaktown-ops@d1c01a3`, `OAK-OPS-@2adb686`), PR #98 and Draft PR #97 accounted for, Nov 22 findings marked as historical, `Oaktownbrain` access split honestly reported, zero production changes confirmed.
 
-### Phase 1 — Unified Command Deck & Task Execution Foundation *(Phase 1B Code-Ready; Live Authenticated Staging Sign-Off Next)*
-- **Goal:** Preserve 100% of V2's ADHD-friendly Command Deck UX while proving the adapter/domain architecture matches verified V1 task, plan, concurrency, pagination, and attribution contracts.
+### Phase 1 — Unified Command Deck & Task Execution Foundation *(Phase 1B Accepted; Phase 1C-A Complete; Phase 1C-B Rollout Review Next)*
+- **Goal:** Preserve 100% of V2's ADHD-friendly Command Deck UX while proving the adapter/domain architecture and reviewed write execution match verified V1 task, plan, concurrency, pagination, and attribution contracts.
 - **Scope:**
   - Preserve Boot, Scan, Focus, Debrief, Full List, Dual EST/IST Clocks, Focus Timer, Interruption Stack, Park It, Low-Stim, Command Palette, SOP Rail, and Linked Module Shells.
-  - **Phase 1B (Complete in code; awaiting live Staging sign-off & hosted CI):** Reconcile governance to `Ops-2.0`, fix `ops_tasks` `task_code`/`parent_task_id`/`assigned_user_id` + legacy fallback, fix `ops_morning_plan(head)` `plan_event`/`review_proof` parsing, fix status-preserving archive restore (`ops_task_set_archived`), pin strict Staging host allowlist (`plfzlbuoqqxfckslfrev.supabase.co`, prod blocked) + POST body/action allowlist, add bounded pagination & completeness diagnostics, add session-epoch race protection, restore committed `package-lock.json` and CI-only `.github/workflows/ci.yml`.
-  - **Phase 1C (Gated on Phase 1B live Staging sign-off):** Wire reviewed Staging writes (`ops_task_intake`, `ops_task_update_v1`, `ops_task_set_archived`, `ops_morning_plan` prepare/approve) strictly against isolated Staging using fictional fixtures.
-- **Exit Gate:** All unit/contract/build/browser checks pass, hosted CI passes on `Ops-2.0` Draft PR, Huzy verifies authenticated read-only Staging sign-in on `plfzlbuoqqxfckslfrev.supabase.co`, and Huzy reviews `docs/TERMINOLOGY.md` before any UI label renames.
+  - **Phase 1B (Complete & User-Verified):** Reconciled governance to `Ops-2.0`, fixed V1 mapper/restore/pagination/session-epoch parity, pinned Staging strictly to `plfzlbuoqqxfckslfrev.supabase.co` (prod blocked), passed hosted CI (`49059072308`), and passed Huzy's authenticated Staging Viewer read-only verification (4 tasks, 2 properties, 2 units, 1 renewal, 4 events, empty SOD stub).
+  - **Phase 1C-A (Complete in Code & Mocked/Browser Tests):** Built default-off `staging_write_test` mode, fail-closed redirect/role/partial-snapshot/idempotency/readback guards, exact V1 RPC transport (`ops_task_update_v1`, `ops_task_set_archived`, `ops_task_intake`, native staff `ops_morning_plan`), reviewed Capture/Edit/Work/Archive/Restore/Defer/SOD UI, conditional Staging SQL (`docs/STAGING-PHASE1C-MIGRATION-PROPOSAL.md`) and Editor plan (`docs/STAGING-EDITOR-PROVISIONING-PLAN.md`), and cleaned `public/assets/aistudio`.
+  - **Phase 1C-B (STOP GATE — Next):** Review & approve conditional Staging SQL + dedicated Editor test account, execute live Staging fictional-data write tests (Editor + Viewer negative checks + independent readback), and sign off before Phase 2.
+- **Exit Gate:** Hosted CI passes on `phase1c/reviewed-execution-foundation`, live Staging Editor/Viewer write verification passes in Phase 1C-B, and Huzy reviews `docs/TERMINOLOGY.md` before any UI label renames.
 
 ### Phase 2 — Notices & Working Document Generators
 - **Goal:** Migrate the complete working V1 notice system into V2's design system without removing or simplifying any working capability.

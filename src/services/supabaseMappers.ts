@@ -141,6 +141,8 @@ export interface RawMorningPlanHeadResponse {
       plan?: {
         planId?: string;
         workDate?: string;
+        revision?: number;
+        text?: string;
         rows?: Array<{
           id?: string;
           key?: string;
@@ -400,6 +402,9 @@ export function mapSupabaseTask(
     sopId: mapPreviewSopForModule(workflowModule),
     sopSourceStatus: 'unverified_suggestion',
     archived: Boolean(row.archived_at),
+    archivedAt: row.archived_at ?? null,
+    notes: row.notes ?? null,
+    completionSummary: details.completion_summary ?? null,
     parentTaskId: row.parent_task_id ?? null,
     assignedUserId: row.assigned_user_id ?? null,
     propertyId: row.property_id ?? null,
@@ -607,5 +612,8 @@ export function mapSupabaseMorningPlanHead(
       typeof ev.intake_reviewed_count === 'number' ? ev.intake_reviewed_count : planningRowCount,
     eventId: ev.id ?? ev.event_id ?? response.approval_id,
     requestId: proof?.request_id ?? meta?.review_request_id ?? undefined,
+    planText: typeof meta?.plan?.text === 'string' ? meta.plan.text : undefined,
+    revision: typeof meta?.revision === 'number' ? meta.revision : typeof meta?.plan?.revision === 'number' ? meta.plan.revision : undefined,
+    planId: meta?.plan_id ?? meta?.plan?.planId ?? ev.entity_id ?? undefined,
   };
 }

@@ -6,6 +6,7 @@ on:
       - main
       - 'phase1/**'
       - 'phase1b/**'
+      - 'phase1c/**'
   pull_request:
     branches:
       - main
@@ -24,10 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Explicitly enforce zero live/staging credentials in hosted CI
+      # Explicitly enforce zero live/staging credentials and write-test OFF in hosted CI
       VITE_SUPABASE_LIVE_ENABLED: 'false'
       VITE_SUPABASE_STAGING_URL: ''
       VITE_SUPABASE_STAGING_ANON_KEY: ''
+      VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED: 'false'
       OAKTOWN_BRAIN_SYNC_ACTIVE: 'false'
 
     steps:
@@ -43,7 +45,7 @@ jobs:
       - name: Reproducible dependency install (npm ci)
         run: npm ci
 
-      - name: Verify safety guards (Live disabled + Staging host pinned)
+      - name: Verify safety guards (Live disabled + Staging pinned + Write-Test default-off + clean assets)
         run: npm run verify:guards
 
       - name: TypeScript typecheck (lint)

@@ -383,12 +383,16 @@ export function verifyTaskReceiptV1(
 }
 
 /**
- * Enforces the 3-mode security & anti-fallback boundary:
+ * Enforces the 4-mode security & anti-fallback boundary:
  * - synthetic_demo: always permitted
  * - staging_readonly: permitted; never falls back to demo data if unconfigured or failing
+ * - staging_write_test: OFF by default; requires explicit writeTestEnabled opt-in; never silently promoted
  * - live_operations: hard-blocked while LIVE_OPERATIONS_ENABLED is false
  */
-export function validateOperatingModeTransition(requested: OperatingMode): {
+export function validateOperatingModeTransition(
+  requested: OperatingMode,
+  options?: { writeTestEnabled?: boolean },
+): {
   allowed: boolean;
   effectiveMode: OperatingMode;
   reason?: string;
@@ -398,7 +402,15 @@ export function validateOperatingModeTransition(requested: OperatingMode): {
       allowed: false,
       effectiveMode: 'synthetic_demo',
       reason:
-        'Live Operations is disabled in Phase 1B until Staging parity is verified and production cutover is explicitly approved.',
+        'Live Operations is disabled until Staging parity is verified and production cutover is explicitly approved.',
+    };
+  }
+  if (requested === 'staging_write_test' && options?.writeTestEnabled !== true) {
+    return {
+      allowed: false,
+      effectiveMode: 'staging_readonly',
+      reason:
+        'Staging Write-Test mode is OFF by default. Enable VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED=true only during authorized Phase 1C-B Staging verification.',
     };
   }
   return { allowed: true, effectiveMode: requested };

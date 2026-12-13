@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, CheckSquare, ExternalLink, Search, Square } from 'lucide-react';
+import { ArchiveRestore, ArrowLeft, CheckSquare, Edit3, ExternalLink, Search, Square } from 'lucide-react';
 import { formatDurationWords } from '../domain/opsEngine';
 import type { OpsTask, TaskStatus, WaitingParty } from '../types/ops';
 
 interface FullListViewProps {
   tasks: OpsTask[];
+  archivedTasks?: OpsTask[];
   approvedQueueIds: string[];
   activeTaskId: string | null;
   onFocusTask: (taskId: string) => void;
+  onInspectTask?: (taskId: string) => void;
+  onRestoreTask?: (task: OpsTask) => void;
   onBulkAddToQueue: (taskIds: string[]) => void;
   onBulkSetWaiting: (taskIds: string[], party: WaitingParty) => void;
   onBulkDefer: (taskIds: string[]) => void;
@@ -16,23 +19,37 @@ interface FullListViewProps {
 
 export function FullListView({
   tasks,
+  archivedTasks = [],
   approvedQueueIds,
   activeTaskId,
   onFocusTask,
+  onInspectTask,
+  onRestoreTask,
   onBulkAddToQueue,
   onBulkSetWaiting,
   onBulkDefer,
   onReturnToDeck,
 }: FullListViewProps) {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'active' | 'waiting' | 'completed' | 'all'>('active');
+  const [statusFilter, setStatusFilter] = useState<'active' | 'waiting' | 'completed' | 'archived' | 'all'>('active');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
 
+  const combinedArchived = useMemo(() => {
+    const map = new Map<string, OpsTask>();
+    for (const t of tasks) {
+      if (t.archived) map.set(t.id, t);
+    }
+    for (const t of archivedTasks) {
+      map.set(t.id, { ...t, archived: true });
+    }
+    return Array.from(map.values());
+  }, [tasks, archivedTasks]);
+
   const visibleTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return tasks.filter((t) => {
-      if (t.archived) return false;
+    const source = statusFilter === 'archived' ? combinedArchived : tasks.filter((t) => !t.archived);
+    return source.filter((t) => {
       if (statusFilter === 'active' && (t.status === 'completed' || t.status === 'deferred')) return false;
       if (statusFilter === 'waiting' && t.status !== 'waiting' && t.status !== 'blocked' && !t.waitingOn) return false;
       if (statusFilter === 'completed' && t.status !== 'completed') return false;
@@ -45,7 +62,7 @@ export function FullListView({
         (t.waitingOn ?? '').toLowerCase().includes(q)
       );
     });
-  }, [tasks, search, statusFilter]);
+  }, [tasks, combinedArchived, search, statusFilter]);
 
   const allSelected = visibleTasks.length > 0 && visibleTasks.every((t) => selectedIds.includes(t.id));
 
@@ -123,13 +140,17 @@ export function FullListView({
               { id: 'active', label: 'Active' },
               { id: 'waiting', label: 'Waiting On' },
               { id: 'completed', label: 'Completed' },
+              { id: 'archived', label: `Archived (${combinedArchived.length})` },
               { id: 'all', label: 'All' },
             ] as const
           ).map((f) => (
             <button
               key={f.id}
               type="button"
-              onClick={() => setStatusFilter(f.id)}
+              onClick={() => {
+                setStatusFilter(f.id);
+                setSelectedIds([]);
+              }}
               className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
                 statusFilter === f.id ? 'bg-[#38BDF8]/18 text-slate-100' : 'text-slate-400 hover:text-slate-200'
               }`}
@@ -274,14 +295,37 @@ export function FullListView({
                       {task.elapsedSeconds > 0 ? formatDurationWords(task.elapsedSeconds) : '—'}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onFocusTask(task.id)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#38BDF8] hover:text-[#72C9FA]"
-                      >
-                        <span>{isFocused ? 'In Focus' : 'Focus'}</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </button>
+                      <div className="inline-flex items-center gap-3">
+                        {onInspectTask && (
+                          <button
+                            type="button"
+                            onClick={() => onInspectTask(task.id)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-white"
+                          >
+                            <Edit3 className="h-3 w-3" />
+                            <span>Inspect</span>
+                          </button>
+                        )}
+                        {task.archived && onRestoreTask ? (
+                          <button
+                            type="button"
+                            onClick={() => onRestoreTask(task)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300 hover:text-emerald-200"
+                          >
+                            <ArchiveRestore className="h-3 w-3" />
+                            <span>Restore</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onFocusTask(task.id)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#38BDF8] hover:text-[#72C9FA]"
+                          >
+                            <span>{isFocused ? 'In Focus' : 'Focus'}</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );

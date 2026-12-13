@@ -33,7 +33,7 @@ export interface TerminologyProposalRow {
 
 export const AUDITED_SOURCE_COMMITS = {
   unifiedRepo: 'huzshk0707/Ops-2.0',
-  unifiedSha: 'd5114e1f90972eb367de2ca9d045ec3cf1fd6a45',
+  unifiedSha: 'd38d2662ca610ce2b36615c6157247f1fbf5dbfc',
   v1Repo: 'huzshk0707/Oaktown-ops',
   v1Sha: 'd1c01a334e3c0a2b2c272cedc602569ef5002522',
   v1Tag: 'v0.5.6 (PR #98 merged)',
@@ -45,13 +45,13 @@ export const AUDITED_SOURCE_COMMITS = {
 
 export const V1_BACKEND_AUDIT_ITEMS: V1BackendAuditItem[] = [
   {
-    surface: 'Staff Auth, Host Allowlist & Session Epoch',
+    surface: 'Staff Auth, Host Allowlist, Redirect Guard & Session Epoch',
     v1Source: 'cloud.js (POST /auth/v1/token, GET /auth/v1/user, GET /rest/v1/staff_memberships)',
     classification: 'Read-Only Wired',
     summary:
-      'Ops-2.0 pins Staging exclusively to https://plfzlbuoqqxfckslfrev.supabase.co (hard-blocking production wjdzaexhhjsjtdgxivyw) and verifies active staff_memberships (admin/editor/viewer).',
+      'Ops-2.0 pins Staging exclusively to https://plfzlbuoqqxfckslfrev.supabase.co (hard-blocking production wjdzaexhhjsjtdgxivyw), passed Huzy’s Phase 1B Viewer verification (4 tasks, 2 properties, 2 units, 1 renewal, 4 events), and gates Staging Write-Test OFF by default.',
     safeguard:
-      'Memory-only JWT storage, monotonic sessionEpoch stale-response guard on logout/mode switch, and zero fictional demo fallback.',
+      'Memory-only JWT storage, fail-closed HTTP redirect blocking, non-promoting mode sessions, monotonic sessionEpoch guard, and zero fictional demo fallback.',
   },
   {
     surface: 'Relational Core Tables & Bounded Keyset Reader',
@@ -60,25 +60,25 @@ export const V1_BACKEND_AUDIT_ITEMS: V1BackendAuditItem[] = [
     summary:
       'Bounded keyset pagination across ops_tasks (including task_code, parent_task_id, assigned_user_id + V1 400/404 legacy fallback), properties, units, renewal_cases, and ops_events.',
     safeguard:
-      'Explicit complete/partial/empty/permission_denied/unavailable diagnostics per collection; preserves raw status/priority/waiting strings without silent coercion.',
+      'Explicit complete/partial/empty/permission_denied/unavailable diagnostics per collection; partial snapshots fail-closed against writes.',
   },
   {
-    surface: 'Reviewed-Write, Concurrency, Intake & Status-Preserving Archive',
+    surface: 'Reviewed-Write Transport, Concurrency, Intake & Status-Preserving Archive',
     v1Source: 'reviewed-write-model.js, focus-actions-model.js, task-intake-model.js, task-edit-model.js, today-history.js, task_cleanup_v1.sql',
     classification: 'Ported to V2',
     summary:
-      'Pure TS adapters in v1Parity.ts & v1Contracts.ts enforce microsecond sameVersion checks, 200-char title limits, status-preserving archive restore, client UI reviewed-write transitions, and receipt validation.',
+      'Phase 1C-A wired v1WriteTransport.ts + Capture/Edit/Work/Archive/Restore UI for ops_task_update_v1 (exact 12 keys), ops_task_set_archived (status-preserving), and ops_task_intake (oaktown.task-receipt.v1) with mandatory independent readback.',
     safeguard:
-      'Client state machine is clearly separated from server-side RPC idempotency; remote write RPCs remain blocked until Phase 1C after live Staging read-only sign-off.',
+      'Gated behind default-off staging_write_test + active Editor/Admin role; live Staging SQL rollout & testing gated on Phase 1C-B.',
   },
   {
     surface: 'Morning Priority Snapshot & SOD Review Proof (PR #93, #96)',
     v1Source: 'migrations/20261116012926, 20261122064143, 20261122070313 + plan-review-api.js + morning-model.js',
     classification: 'Read-Only Wired',
     summary:
-      'Calls ops_morning_plan ONLY when JSON body is { action: "head", payload: { work_date } }; parses real V1 plan_event + review_proof + event_metadata.plan.rows and distinguishes approved vs empty vs unavailable.',
+      'Phase 1B verified read-only ops_morning_plan(head) stub on Staging; Phase 1C-A wired SodReviewModal & native staff prepare -> review (APPROVE <proposal_id>) -> approve -> head readback while blocking OAuth/MCP agent actions.',
     safeguard:
-      'Blocks prepare/approve/consent/configure actions in Phase 1B; earliest dueDate/followUpDate schedule matches V1 while undated never implies late.',
+      'Staging write RPCs are proposed conditionally in docs/STAGING-PHASE1C-MIGRATION-PROPOSAL.md and remain unexecuted until Phase 1C-B review.',
   },
   {
     surface: 'Performer Attribution & Personal EOD',

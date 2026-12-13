@@ -20,7 +20,11 @@ export type WaitingParty = 'Leslie' | 'Garry' | 'Tenant' | 'Vendor';
 
 export type LinkedToolModule = 'notices' | 'renewals' | 'new-lease' | 'leasing' | 'portfolio' | 'secure-vault';
 
-export type OperatingMode = 'synthetic_demo' | 'staging_readonly' | 'live_operations';
+export type OperatingMode =
+  | 'synthetic_demo'
+  | 'staging_readonly'
+  | 'staging_write_test'
+  | 'live_operations';
 
 export type StaffRole = 'admin' | 'editor' | 'viewer';
 
@@ -65,7 +69,7 @@ export interface BackendAuthSession {
   staffRole: StaffRole;
   isActive: boolean;
   verifiedAt: string;
-  mode: 'staging_readonly';
+  mode: 'staging_readonly' | 'staging_write_test';
 }
 
 export type BackendConnectionStatus =
@@ -74,6 +78,7 @@ export type BackendConnectionStatus =
   | 'unauthenticated'
   | 'connecting'
   | 'connected_readonly'
+  | 'connected_write_test'
   | 'error';
 
 export interface BackendRecordCounts {
@@ -85,26 +90,36 @@ export interface BackendRecordCounts {
   sodApprovals: number;
 }
 
+export type StagingErrorCode =
+  | 'unconfigured'
+  | 'invalid_url'
+  | 'production_blocked'
+  | 'invalid_key'
+  | 'invalid_credentials'
+  | 'inactive_staff'
+  | 'network_error'
+  | 'rls_denied'
+  | 'schema_error'
+  | 'live_disabled'
+  | 'write_blocked_readonly'
+  | 'write_test_disabled'
+  | 'editor_role_required'
+  | 'redirect_blocked'
+  | 'conflict_stale_version'
+  | 'validation_failed'
+  | 'readback_mismatch'
+  | 'unknown_write_outcome'
+  | 'partial_snapshot_blocked'
+  | 'session_superseded';
+
 export interface BackendConnectionState {
   mode: OperatingMode;
   status: BackendConnectionStatus;
   endpointHost: string | null;
   hostVerified: boolean;
+  writeTestEnabled?: boolean;
   session: BackendAuthSession | null;
-  errorCode:
-    | null
-    | 'unconfigured'
-    | 'invalid_url'
-    | 'production_blocked'
-    | 'invalid_key'
-    | 'invalid_credentials'
-    | 'inactive_staff'
-    | 'network_error'
-    | 'rls_denied'
-    | 'schema_error'
-    | 'live_disabled'
-    | 'write_blocked_readonly'
-    | 'session_superseded';
+  errorCode: null | StagingErrorCode;
   errorMessage: string | null;
   lastSyncedAt: string | null;
   recordCounts: BackendRecordCounts;
@@ -185,6 +200,9 @@ export interface OpsTask {
   /** Explicitly distinguishes synthetic/unverified preview SOP suggestions from authoritative Brain records */
   sopSourceStatus?: SopSourceStatus;
   archived?: boolean;
+  archivedAt?: string | null;
+  notes?: string | null;
+  completionSummary?: string | null;
   // Preserved V1 backend relational IDs & audit metadata
   parentTaskId?: string | null;
   assignedUserId?: string | null;
@@ -297,6 +315,9 @@ export interface SodApprovalProof {
   intakeReviewedCount: number;
   eventId?: string;
   requestId?: string;
+  planText?: string;
+  revision?: number;
+  planId?: string;
 }
 
 export interface UndoSnapshot {
@@ -363,3 +384,60 @@ export interface CommandDeckState {
   tomorrowPriorities: string[];
   lastSavedAt: string;
 }
+
+/**
+ * Exact V1 `public.ops_task_update_v1` `p_changes` 12-field contract
+ * (`supabase/schema/today_task_editor_v1.sql`).
+ */
+export interface V1TaskUpdateChanges {
+  property_id: string | null;
+  unit_id: string | null;
+  lease_id: string | null;
+  renewal_case_id: string | null;
+  task_title: string;
+  status: 'pending' | 'in_progress' | 'waiting' | 'blocked' | 'completed' | 'cancelled';
+  priority: 'low' | 'normal' | 'high' | 'urgent';
+  assigned_label: string | null;
+  due_date: string | null;
+  follow_up_date: string | null;
+  next_action: string | null;
+  notes: string | null;
+}
+
+export interface V1TaskUpdateReceipt {
+  task_id: string;
+  updated_at: string;
+  status: string;
+  property_id: string | null;
+  unit_id: string | null;
+  lease_id: string | null;
+  renewal_case_id: string | null;
+}
+
+export interface V1TaskArchiveReceipt {
+  task_id: string;
+  archived_at: string | null;
+  updated_at: string;
+}
+
+export type ReviewedWriteOutcomeStatus =
+  | 'verified'
+  | 'failed'
+  | 'unknown_reconcile_required'
+  | 'readback_mismatch'
+  | 'superseded';
+
+export interface ReviewedExecutionResult<TReceipt = unknown> {
+  status: ReviewedWriteOutcomeStatus;
+  readbackVerified: boolean;
+  serverIdempotent: boolean;
+  requestRef: string;
+  receipt: TReceipt | null;
+  verifiedTask?: OpsTask | null;
+  verifiedSod?: SodApprovalProof | null;
+  auditEventId?: string | null;
+  replayed?: boolean;
+  errorCode: StagingErrorCode | null;
+  message: string;
+}
+

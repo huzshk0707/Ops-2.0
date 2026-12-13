@@ -24,12 +24,13 @@ import type {
   SodHeadStatus,
   StaffRole,
   StagingCollectionDiagnostics,
+  StagingErrorCode,
   UnitRecord,
   WorkActivityEvent,
 } from '../types/ops';
 
 /**
- * Phase 1B Strict Staging Host Pinning:
+ * Phase 1B / 1C-A Strict Staging Host Pinning:
  * Only the dedicated Oaktown staging Supabase project is permitted.
  * Production (`wjdzaexhhjsjtdgxivyw`) and all other hosts fail closed.
  */
@@ -39,12 +40,17 @@ export const ALLOWED_STAGING_ORIGIN = `https://${ALLOWED_STAGING_HOST}`;
 export const BLOCKED_PRODUCTION_PROJECT_REF = 'wjdzaexhhjsjtdgxivyw';
 export const BLOCKED_PRODUCTION_HOST = `${BLOCKED_PRODUCTION_PROJECT_REF}.supabase.co`;
 
+export const STAGING_WRITE_TEST_DEFAULT_ENABLED = false;
+
+export type StagingClientMode = 'staging_readonly' | 'staging_write_test';
+
 export interface StagingEnvConfig {
   configured: boolean;
   url: string | null;
   endpointHost: string | null;
   hostVerified: boolean;
   anonKeyPresent: boolean;
+  writeTestEnabled: boolean;
   validationError: string | null;
   validationErrorCode: null | 'unconfigured' | 'invalid_url' | 'production_blocked' | 'invalid_key';
   liveEnabled: false;
@@ -52,6 +58,7 @@ export interface StagingEnvConfig {
 
 export interface StagingReadOnlySnapshot {
   tasks: OpsTask[];
+  archivedTasks: OpsTask[];
   properties: PropertyRecord[];
   units: UnitRecord[];
   renewals: RenewalWatchItem[];
@@ -65,29 +72,21 @@ export interface StagingReadOnlySnapshot {
 }
 
 export class StagingBackendError extends Error {
-  readonly code:
-    | 'unconfigured'
-    | 'invalid_url'
-    | 'production_blocked'
-    | 'invalid_key'
-    | 'invalid_credentials'
-    | 'inactive_staff'
-    | 'network_error'
-    | 'rls_denied'
-    | 'schema_error'
-    | 'write_blocked_readonly'
-    | 'session_superseded';
+  readonly code: StagingErrorCode;
   readonly httpStatus?: number;
+  readonly pgCode?: string;
 
   constructor(
-    code: StagingBackendError['code'],
+    code: StagingErrorCode,
     message: string,
     httpStatus?: number,
+    pgCode?: string,
   ) {
     super(message);
     this.name = 'StagingBackendError';
     this.code = code;
     this.httpStatus = httpStatus;
+    this.pgCode = pgCode;
   }
 }
 
@@ -248,13 +247,44 @@ export function validatePublishableAnonKey(
   return { valid: true };
 }
 
+const V1_TASK_UPDATE_REQUIRED_KEYS = [
+  'property_id',
+  'unit_id',
+  'lease_id',
+  'renewal_case_id',
+  'task_title',
+  'status',
+  'priority',
+  'assigned_label',
+  'due_date',
+  'follow_up_date',
+  'next_action',
+  'notes',
+] as const;
+
+const ALLOWED_NATIVE_MORNING_PLAN_ACTIONS = new Set([
+  'head',
+  'prepare',
+  'review',
+  'approve',
+  'status',
+  'pending',
+  'get',
+  'list',
+]);
+
+const ALLOWED_TASK_INTAKE_ACTIONS = new Set(['new', 'sessions', 'state', 'save']);
+
 /**
  * Strict outbound Staging request guard:
  * - Verifies exact allowed Staging origin (`https://plfzlbuoqqxfckslfrev.supabase.co`)
- * - Blocks all non-GET/POST methods (`PATCH`, `PUT`, `DELETE`, etc.)
- * - Requires authenticated JWT for every operational read endpoint (zero anonymous operational reads)
- * - Allows `POST /rest/v1/rpc/ops_morning_plan` ONLY when body is `{ action: "head", payload: { work_date: "YYYY-MM-DD" } }`
- * - Fails closed on all write RPCs (`ops_task_intake`, `ops_task_update_v1`, `ops_task_set_archived`, `save_property`, etc.)
+ * - Blocks all non-GET/POST methods (`PATCH`, `PUT`, `DELETE`, etc.) in ALL modes
+ * - Requires authenticated JWT for every operational endpoint (zero anonymous reads or writes)
+ * - In `staging_readonly` (default): allows `POST /rest/v1/rpc/ops_morning_plan` ONLY with
+ *   `{ action: "head", payload: { work_date: "YYYY-MM-DD" } }` and blocks every write RPC
+ * - In `staging_write_test` (explicitly opt-in ONLY): additionally permits ONLY exact validated
+ *   V1 reviewed RPCs (`ops_task_intake`, `ops_task_update_v1`, `ops_task_set_archived`, and native
+ *   staff `ops_morning_plan` actions) while keeping direct table writes and OAuth/MCP agent actions blocked
  */
 export function guardStagingRequest(params: {
   origin: string;
@@ -262,7 +292,9 @@ export function guardStagingRequest(params: {
   path: string;
   body?: unknown;
   hasAccessToken: boolean;
+  mode?: StagingClientMode;
 }): { allowed: true } | { allowed: false; code: StagingBackendError['code']; reason: string } {
+  const mode: StagingClientMode = params.mode ?? 'staging_readonly';
   const hostCheck = validateSupabaseEndpointUrl(params.origin);
   if (!hostCheck.valid) {
     return { allowed: false, code: hostCheck.code, reason: hostCheck.reason };
@@ -306,7 +338,7 @@ export function guardStagingRequest(params: {
         return {
           allowed: false,
           code: 'write_blocked_readonly',
-          reason: 'Only password staff sign-in grant_type is allowed on /auth/v1/token in Phase 1B.',
+          reason: 'Only password staff sign-in grant_type is allowed on /auth/v1/token.',
         };
       }
       return { allowed: true };
@@ -347,55 +379,190 @@ export function guardStagingRequest(params: {
           reason: 'Blocked ops_morning_plan RPC: unexpected top-level payload keys.',
         };
       }
-      if (bodyObj.action !== 'head') {
-        return {
-          allowed: false,
-          code: 'write_blocked_readonly',
-          reason: `Blocked ops_morning_plan action "${String(bodyObj.action ?? '')}": only read-only action "head" is permitted in Phase 1B.`,
-        };
+      const action = typeof bodyObj.action === 'string' ? bodyObj.action : '';
+      if (mode === 'staging_readonly') {
+        if (action !== 'head') {
+          return {
+            allowed: false,
+            code: 'write_blocked_readonly',
+            reason: `Blocked ops_morning_plan action "${action}": only read-only action "head" is permitted in Staging Read-Only mode.`,
+          };
+        }
+      } else {
+        if (!ALLOWED_NATIVE_MORNING_PLAN_ACTIONS.has(action)) {
+          return {
+            allowed: false,
+            code: 'write_blocked_readonly',
+            reason: `Blocked ops_morning_plan action "${action}": only native staff review actions are permitted in Staging Write-Test mode (agent/OAuth actions remain blocked).`,
+          };
+        }
       }
+
       const inner = bodyObj.payload;
       if (!inner || typeof inner !== 'object' || Array.isArray(inner)) {
         return {
           allowed: false,
           code: 'write_blocked_readonly',
-          reason: 'Blocked ops_morning_plan(head): payload object with valid work_date is required.',
+          reason: `Blocked ops_morning_plan(${action}): structured payload object is required.`,
         };
       }
       const innerObj = inner as Record<string, unknown>;
-      const innerKeys = Object.keys(innerObj);
-      if (
-        innerKeys.length !== 1 ||
-        innerKeys[0] !== 'work_date' ||
-        typeof innerObj.work_date !== 'string' ||
-        !isValidIsoDate(innerObj.work_date)
-      ) {
-        return {
-          allowed: false,
-          code: 'write_blocked_readonly',
-          reason: 'Blocked ops_morning_plan(head): payload must contain only a valid YYYY-MM-DD work_date.',
-        };
+      if (action === 'head') {
+        const innerKeys = Object.keys(innerObj);
+        if (
+          innerKeys.length !== 1 ||
+          innerKeys[0] !== 'work_date' ||
+          typeof innerObj.work_date !== 'string' ||
+          !isValidIsoDate(innerObj.work_date)
+        ) {
+          return {
+            allowed: false,
+            code: 'write_blocked_readonly',
+            reason: 'Blocked ops_morning_plan(head): payload must contain only a valid YYYY-MM-DD work_date.',
+          };
+        }
+      }
+      if (action === 'approve') {
+        if (
+          innerObj.reviewed !== true ||
+          typeof innerObj.proposal_id !== 'string' ||
+          typeof innerObj.review_token !== 'string' ||
+          innerObj.confirmation !== `APPROVE ${innerObj.proposal_id}`
+        ) {
+          return {
+            allowed: false,
+            code: 'validation_failed',
+            reason: 'Blocked ops_morning_plan(approve): exact reviewed=true, review_token, and APPROVE <proposal_id> confirmation required.',
+          };
+        }
       }
       return { allowed: true };
+    }
+
+    if (mode === 'staging_write_test') {
+      if (!params.hasAccessToken) {
+        return {
+          allowed: false,
+          code: 'invalid_credentials',
+          reason: `Anonymous write RPC blocked (${pathname}): authenticated active Editor/Admin session required.`,
+        };
+      }
+
+      if (pathname === '/rest/v1/rpc/ops_task_update_v1') {
+        if (!params.body || typeof params.body !== 'object' || Array.isArray(params.body)) {
+          return { allowed: false, code: 'validation_failed', reason: 'ops_task_update_v1 requires a JSON object body.' };
+        }
+        const b = params.body as Record<string, unknown>;
+        const keys = Object.keys(b);
+        if (
+          keys.length !== 3 ||
+          !keys.includes('p_task') ||
+          !keys.includes('p_expected_updated_at') ||
+          !keys.includes('p_changes') ||
+          typeof b.p_task !== 'string' ||
+          typeof b.p_expected_updated_at !== 'string' ||
+          !b.p_changes ||
+          typeof b.p_changes !== 'object' ||
+          Array.isArray(b.p_changes)
+        ) {
+          return {
+            allowed: false,
+            code: 'validation_failed',
+            reason: 'ops_task_update_v1 requires exact keys (p_task, p_expected_updated_at, p_changes).',
+          };
+        }
+        const changes = b.p_changes as Record<string, unknown>;
+        const changeKeys = Object.keys(changes);
+        const exact12 =
+          changeKeys.length === V1_TASK_UPDATE_REQUIRED_KEYS.length &&
+          V1_TASK_UPDATE_REQUIRED_KEYS.every((k) => Object.prototype.hasOwnProperty.call(changes, k));
+        if (!exact12) {
+          return {
+            allowed: false,
+            code: 'validation_failed',
+            reason: 'ops_task_update_v1 p_changes must contain the exact 12 V1 fields with no extra or missing keys.',
+          };
+        }
+        return { allowed: true };
+      }
+
+      if (pathname === '/rest/v1/rpc/ops_task_set_archived') {
+        if (!params.body || typeof params.body !== 'object' || Array.isArray(params.body)) {
+          return { allowed: false, code: 'validation_failed', reason: 'ops_task_set_archived requires a JSON object body.' };
+        }
+        const b = params.body as Record<string, unknown>;
+        const keys = Object.keys(b);
+        if (
+          keys.length !== 3 ||
+          typeof b.p_task !== 'string' ||
+          typeof b.p_expected_updated_at !== 'string' ||
+          typeof b.p_archived !== 'boolean'
+        ) {
+          return {
+            allowed: false,
+            code: 'validation_failed',
+            reason: 'ops_task_set_archived requires exact keys (p_task, p_expected_updated_at, p_archived boolean).',
+          };
+        }
+        return { allowed: true };
+      }
+
+      if (pathname === '/rest/v1/rpc/ops_task_intake') {
+        if (!params.body || typeof params.body !== 'object' || Array.isArray(params.body)) {
+          return { allowed: false, code: 'validation_failed', reason: 'ops_task_intake requires a JSON object body.' };
+        }
+        const b = params.body as Record<string, unknown>;
+        const keys = Object.keys(b);
+        if (keys.some((k) => k !== 'p_action' && k !== 'p_session' && k !== 'p_payload')) {
+          return { allowed: false, code: 'validation_failed', reason: 'ops_task_intake received unexpected parameter keys.' };
+        }
+        const pAction = typeof b.p_action === 'string' ? b.p_action : '';
+        if (!ALLOWED_TASK_INTAKE_ACTIONS.has(pAction)) {
+          return { allowed: false, code: 'validation_failed', reason: `Unsupported ops_task_intake action "${pAction}".` };
+        }
+        if (pAction === 'save') {
+          const payload = b.p_payload as Record<string, unknown> | undefined;
+          const exp = payload?.export as Record<string, unknown> | undefined;
+          if (
+            typeof b.p_session !== 'string' ||
+            !payload ||
+            payload.reviewed !== true ||
+            !exp ||
+            exp.schema_version !== 'oaktown.task-intake.v1' ||
+            exp.timezone !== 'America/New_York'
+          ) {
+            return {
+              allowed: false,
+              code: 'validation_failed',
+              reason: 'ops_task_intake(save) requires reviewed=true and a valid oaktown.task-intake.v1 America/New_York envelope.',
+            };
+          }
+        }
+        return { allowed: true };
+      }
     }
 
     return {
       allowed: false,
       code: 'write_blocked_readonly',
-      reason: `Write/RPC blocked (POST ${pathname}): Staging connection is strictly read-only in Phase 1B.`,
+      reason:
+        mode === 'staging_write_test'
+          ? `Blocked unapproved Staging POST endpoint (${pathname}): only reviewed V1 task/plan RPCs are permitted; direct table writes remain blocked.`
+          : `Write/RPC blocked (POST ${pathname}): Staging connection is strictly read-only.`,
     };
   }
 
   return {
     allowed: false,
     code: 'write_blocked_readonly',
-    reason: `Write method blocked (${method} ${pathname}): Staging connection is strictly read-only in Phase 1B.`,
+    reason: `Write method blocked (${method} ${pathname}): direct table mutations are never permitted.`,
   };
 }
 
 /**
  * Inspects publishable Vite Staging env vars only (never service_role).
- * Live Operations remains strictly disabled in Phase 1B.
+ * Staging Write-Test mode is OFF by default (`VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED !== 'true'`).
+ * Live Operations remains strictly disabled.
  */
 export function getStagingEnvConfig(
   envOverride?: Record<string, string | undefined>,
@@ -408,6 +575,8 @@ export function getStagingEnvConfig(
 
   const rawUrl = (metaEnv.VITE_SUPABASE_STAGING_URL ?? '').trim();
   const anonKey = (metaEnv.VITE_SUPABASE_STAGING_ANON_KEY ?? '').trim();
+  const requestedWriteTest =
+    (metaEnv.VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED ?? '').trim().toLowerCase() === 'true';
 
   if (!rawUrl || !anonKey) {
     return {
@@ -416,6 +585,7 @@ export function getStagingEnvConfig(
       endpointHost: null,
       hostVerified: false,
       anonKeyPresent: Boolean(anonKey),
+      writeTestEnabled: false,
       validationError: null,
       validationErrorCode: 'unconfigured',
       liveEnabled: false,
@@ -430,6 +600,7 @@ export function getStagingEnvConfig(
       endpointHost: null,
       hostVerified: false,
       anonKeyPresent: true,
+      writeTestEnabled: false,
       validationError: urlCheck.reason,
       validationErrorCode: urlCheck.code,
       liveEnabled: false,
@@ -444,6 +615,7 @@ export function getStagingEnvConfig(
       endpointHost: urlCheck.host,
       hostVerified: false,
       anonKeyPresent: true,
+      writeTestEnabled: false,
       validationError: keyCheck.reason,
       validationErrorCode: keyCheck.code,
       liveEnabled: false,
@@ -456,6 +628,7 @@ export function getStagingEnvConfig(
     endpointHost: urlCheck.host,
     hostVerified: true,
     anonKeyPresent: true,
+    writeTestEnabled: requestedWriteTest,
     validationError: null,
     validationErrorCode: null,
     liveEnabled: false,
@@ -567,7 +740,15 @@ export class OaktownStagingReadOnlyClient {
   }
 
   /**
-   * Executes a guarded Staging request. Exposed internally and testable for outbound method/body checks.
+   * Returns the current memory-only access token ONLY for guarded Staging transport calls.
+   */
+  getActiveAccessToken(): string | null {
+    return this.tokenState?.accessToken ?? null;
+  }
+
+  /**
+   * Executes a guarded Staging request with fail-closed redirect protection, host pinning,
+   * session-epoch validation, and PostgreSQL SQLSTATE error mapping.
    */
   async requestJson<T>(
     path: string,
@@ -576,15 +757,25 @@ export class OaktownStagingReadOnlyClient {
       body?: unknown;
       accessToken?: string;
       expectedEpoch?: number;
+      mode?: StagingClientMode;
     },
   ): Promise<T> {
     const { url, anonKey } = this.requireCredentials();
+    const requestMode: StagingClientMode = options.mode ?? 'staging_readonly';
+    if (requestMode === 'staging_write_test' && !this.getConfig().writeTestEnabled) {
+      throw new StagingBackendError(
+        'write_test_disabled',
+        'Staging Write-Test mode is OFF by default. Enable VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED=true only during authorized Phase 1C-B testing.',
+      );
+    }
+
     const guard = guardStagingRequest({
       origin: url,
       method: options.method,
       path,
       body: options.body,
       hasAccessToken: Boolean(options.accessToken),
+      mode: requestMode,
     });
     if (!guard.allowed) {
       throw new StagingBackendError(guard.code, guard.reason);
@@ -613,8 +804,22 @@ export class OaktownStagingReadOnlyClient {
         method: options.method.toUpperCase(),
         headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        redirect: 'error',
         signal: controller.signal,
       });
+
+      // Fail closed on HTTP 3xx or cross-origin redirect even if a custom fetch ignores `redirect: 'error'`
+      if (
+        response.redirected ||
+        (response.status >= 300 && response.status < 400) ||
+        (response.url && new URL(response.url).origin !== ALLOWED_STAGING_ORIGIN)
+      ) {
+        throw new StagingBackendError(
+          'redirect_blocked',
+          `Staging request redirected away from pinned origin (${ALLOWED_STAGING_ORIGIN}); blocked fail-closed.`,
+          response.status,
+        );
+      }
 
       if (options.expectedEpoch !== undefined) {
         this.assertEpochCurrent(options.expectedEpoch);
@@ -631,13 +836,45 @@ export class OaktownStagingReadOnlyClient {
       }
 
       if (!response.ok) {
-        const errObj = (parsed ?? {}) as { msg?: string; message?: string; error_description?: string };
+        const errObj = (parsed ?? {}) as {
+          code?: string;
+          msg?: string;
+          message?: string;
+          error_description?: string;
+        };
+        const pgCode = typeof errObj.code === 'string' ? errObj.code : undefined;
         const detail = errObj.error_description || errObj.msg || errObj.message || `HTTP ${response.status}`;
+
+        if (pgCode === '40001' || response.status === 409) {
+          throw new StagingBackendError(
+            'conflict_stale_version',
+            `Version conflict (${pgCode ?? response.status}): ${detail}`,
+            response.status,
+            pgCode,
+          );
+        }
+        if (pgCode === '42501') {
+          throw new StagingBackendError(
+            'rls_denied',
+            `Server authorization denied (${pgCode}): ${detail}`,
+            response.status,
+            pgCode,
+          );
+        }
+        if (pgCode === '22023') {
+          throw new StagingBackendError(
+            'validation_failed',
+            `Server validation rejected payload (${pgCode}): ${detail}`,
+            response.status,
+            pgCode,
+          );
+        }
         if (response.status === 401) {
           throw new StagingBackendError(
             'invalid_credentials',
             `Authentication rejected by Staging Supabase: ${detail}`,
             response.status,
+            pgCode,
           );
         }
         if (response.status === 403) {
@@ -645,6 +882,7 @@ export class OaktownStagingReadOnlyClient {
             'rls_denied',
             `Access denied by Supabase RLS policy: ${detail}`,
             response.status,
+            pgCode,
           );
         }
         if (response.status === 400 && path.startsWith('/auth/v1/token')) {
@@ -652,6 +890,7 @@ export class OaktownStagingReadOnlyClient {
             'invalid_credentials',
             `Authentication rejected by Staging Supabase: ${detail}`,
             response.status,
+            pgCode,
           );
         }
         if (response.status === 400 || response.status === 404) {
@@ -659,12 +898,14 @@ export class OaktownStagingReadOnlyClient {
             'schema_error',
             `Staging endpoint or column unavailable (${response.status}): ${detail}`,
             response.status,
+            pgCode,
           );
         }
         throw new StagingBackendError(
           'network_error',
           `Staging Supabase request failed (${response.status}): ${detail}`,
           response.status,
+          pgCode,
         );
       }
 
@@ -673,6 +914,12 @@ export class OaktownStagingReadOnlyClient {
       if (err instanceof StagingBackendError) throw err;
       if ((err as { name?: string })?.name === 'AbortError') {
         throw new StagingBackendError('network_error', 'Staging Supabase request timed out after 15 seconds.');
+      }
+      if (err instanceof TypeError && /redirect/i.test(err.message)) {
+        throw new StagingBackendError(
+          'redirect_blocked',
+          `Staging HTTP redirect blocked fail-closed: ${err.message}`,
+        );
       }
       throw new StagingBackendError(
         'network_error',
@@ -684,10 +931,24 @@ export class OaktownStagingReadOnlyClient {
   }
 
   /**
-   * Signs in authorized staff via Staging Supabase Auth and verifies active `staff_memberships`
-   * matching V1 `cloud.js` lines 35–38.
+   * Signs in authorized staff via Staging Supabase Auth and verifies active `staff_memberships`.
+   * Defaults strictly to `staging_readonly` and NEVER silently promotes a read-only session.
    */
   async signInStaff(email: string, password: string): Promise<BackendAuthSession> {
+    return this.signInStaffForMode(email, password, 'staging_readonly');
+  }
+
+  async signInStaffForMode(
+    email: string,
+    password: string,
+    targetMode: StagingClientMode,
+  ): Promise<BackendAuthSession> {
+    if (targetMode === 'staging_write_test' && !this.getConfig().writeTestEnabled) {
+      throw new StagingBackendError(
+        'write_test_disabled',
+        'Staging Write-Test mode is OFF by default. Enable VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED=true only during authorized Phase 1C-B Staging verification.',
+      );
+    }
     const cleanEmail = email.trim();
     if (!cleanEmail || !password) {
       throw new StagingBackendError('invalid_credentials', 'Enter both your authorized staff email and password.');
@@ -705,6 +966,7 @@ export class OaktownStagingReadOnlyClient {
       method: 'POST',
       body: { email: cleanEmail, password },
       expectedEpoch: startedEpoch,
+      mode: targetMode,
     });
 
     if (!authResp.access_token) {
@@ -715,6 +977,7 @@ export class OaktownStagingReadOnlyClient {
       method: 'GET',
       accessToken: authResp.access_token,
       expectedEpoch: startedEpoch,
+      mode: targetMode,
     });
 
     if (!who.id) {
@@ -727,6 +990,7 @@ export class OaktownStagingReadOnlyClient {
         method: 'GET',
         accessToken: authResp.access_token,
         expectedEpoch: startedEpoch,
+        mode: targetMode,
       },
     );
 
@@ -750,7 +1014,7 @@ export class OaktownStagingReadOnlyClient {
       staffRole: role as StaffRole,
       isActive: true,
       verifiedAt: new Date().toISOString(),
-      mode: 'staging_readonly',
+      mode: targetMode,
     };
 
     this.tokenState = {
@@ -1157,11 +1421,13 @@ export class OaktownStagingReadOnlyClient {
       }
     }
 
-    const tasks = tasksRes.rows
-      .filter((row) => !row.archived_at)
-      .map((row) => mapSupabaseTask(row, propertyMap, unitMap, auditCountMap));
+    const mappedTasks = tasksRes.rows.map((row) =>
+      mapSupabaseTask(row, propertyMap, unitMap, auditCountMap),
+    );
+    const tasks = mappedTasks.filter((t) => !t.archived);
+    const archivedTasks = mappedTasks.filter((t) => t.archived);
 
-    const taskMap = new Map(tasks.map((t) => [t.id, t]));
+    const taskMap = new Map(mappedTasks.map((t) => [t.id, t]));
     const renewals = renewalsRes.rows
       .map((row) => mapSupabaseRenewal(row, propertyMap, unitMap, tasks, easternWorkDate))
       .filter((item): item is RenewalWatchItem => Boolean(item));
@@ -1170,6 +1436,7 @@ export class OaktownStagingReadOnlyClient {
 
     return {
       tasks,
+      archivedTasks,
       properties,
       units,
       renewals,

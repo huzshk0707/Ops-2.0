@@ -8,6 +8,7 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Wrench,
   X,
 } from 'lucide-react';
 import { LIVE_OPERATIONS_ENABLED } from '../domain/v1Parity';
@@ -21,7 +22,11 @@ interface BackendModeModalProps {
   stagingConfig: StagingEnvConfig;
   onClose: () => void;
   onSelectMode: (mode: OperatingMode) => void;
-  onSignInStaging: (email: string, password: string) => Promise<void>;
+  onSignInStaging: (
+    email: string,
+    password: string,
+    targetMode: 'staging_readonly' | 'staging_write_test',
+  ) => Promise<void>;
   onRefreshStaging: () => Promise<void>;
   onSignOutStaging: () => Promise<void>;
 }
@@ -43,6 +48,11 @@ export function BackendModeModal({
 
   if (!open) return null;
 
+  const isStagingSelected =
+    operatingMode === 'staging_readonly' || operatingMode === 'staging_write_test';
+  const targetStagingMode: 'staging_readonly' | 'staging_write_test' =
+    operatingMode === 'staging_write_test' ? 'staging_write_test' : 'staging_readonly';
+
   const handleSubmitSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) return;
@@ -50,34 +60,37 @@ export function BackendModeModal({
     const pwd = password;
     setPassword(''); // Clear password immediately from React state
     try {
-      await onSignInStaging(email.trim(), pwd);
+      await onSignInStaging(email.trim(), pwd, targetStagingMode);
     } finally {
       setSubmitting(false);
     }
   };
+
+  const roleAllowsWrites =
+    backendState.session?.staffRole === 'editor' || backendState.session?.staffRole === 'admin';
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Operating Mode and Backend Connection"
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/75 px-4 py-12 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/75 px-4 py-10 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="hud-panel-accent w-full max-w-2xl rounded-xl p-6 space-y-5"
+        className="hud-panel-accent w-full max-w-3xl rounded-xl p-6 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
-              PHASE 1B · OPERATING MODE &amp; STAGING READ-ONLY VERIFICATION
+              PHASE 1C-A · OPERATING MODE &amp; REVIEWED EXECUTION GUARDS
             </p>
             <h2 className="mt-1 font-display text-lg font-semibold text-slate-100">
               Select Operating Environment
             </h2>
             <p className="mt-1 text-xs text-slate-400">
-              Explicit mode separation pins Staging strictly to plfzlbuoqqxfckslfrev.supabase.co, hard-blocks Production, and guarantees failed connections never silently fall back to fictional data.
+              Explicit mode separation pins Staging strictly to plfzlbuoqqxfckslfrev.supabase.co, keeps Staging Write-Test OFF by default, hard-blocks Production, and guarantees failed connections never silently fall back to fictional data.
             </p>
           </div>
           <button
@@ -90,14 +103,15 @@ export function BackendModeModal({
           </button>
         </div>
 
-        {/* Three Explicit Operating Mode Cards */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* Four Explicit Operating Mode Cards */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* Mode 1: Synthetic Demo */}
           <button
             type="button"
             onClick={() => onSelectMode('synthetic_demo')}
             aria-pressed={operatingMode === 'synthetic_demo'}
-            className={`rounded-xl border p-4 text-left transition-colors space-y-2 ${
+            data-testid="mode-card-synthetic-demo"
+            className={`rounded-xl border p-3.5 text-left transition-colors space-y-2 ${
               operatingMode === 'synthetic_demo'
                 ? 'border-[#38BDF8]/60 bg-[#38BDF8]/10'
                 : 'border-slate-800 bg-[#0A111D] hover:border-slate-700'
@@ -117,12 +131,13 @@ export function BackendModeModal({
             </p>
           </button>
 
-          {/* Mode 2: Staging / Test Backend */}
+          {/* Mode 2: Staging Read-Only */}
           <button
             type="button"
             onClick={() => onSelectMode('staging_readonly')}
             aria-pressed={operatingMode === 'staging_readonly'}
-            className={`rounded-xl border p-4 text-left transition-colors space-y-2 ${
+            data-testid="mode-card-staging-readonly"
+            className={`rounded-xl border p-3.5 text-left transition-colors space-y-2 ${
               operatingMode === 'staging_readonly'
                 ? 'border-[#38BDF8]/60 bg-[#38BDF8]/10'
                 : 'border-slate-800 bg-[#0A111D] hover:border-slate-700'
@@ -136,19 +151,77 @@ export function BackendModeModal({
                 </span>
               )}
             </div>
-            <p className="text-sm font-semibold text-slate-100">Staging / Test Backend</p>
+            <p className="text-sm font-semibold text-slate-100">Staging Read-Only</p>
             <p className="text-[11px] leading-relaxed text-slate-400">
-              Authenticated read-only Supabase connection (staff_memberships RLS). Zero silent demo fallback.
+              Authenticated read-only Staging connection (Viewer/Editor). Zero writes, zero demo fallback.
             </p>
           </button>
 
-          {/* Mode 3: Live Operations (Hard-Disabled) */}
+          {/* Mode 3: Staging Write-Test (OFF by default) */}
+          <button
+            type="button"
+            disabled={!stagingConfig.writeTestEnabled}
+            aria-disabled={!stagingConfig.writeTestEnabled}
+            aria-pressed={operatingMode === 'staging_write_test'}
+            data-testid="mode-card-staging-write-test"
+            title={
+              stagingConfig.writeTestEnabled
+                ? 'Explicit Staging Write-Test mode (requires dedicated Editor sign-in)'
+                : 'OFF by default. Requires VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="true" and dedicated Staging Editor sign-in.'
+            }
+            onClick={() => onSelectMode('staging_write_test')}
+            className={`rounded-xl border p-3.5 text-left transition-colors space-y-2 ${
+              !stagingConfig.writeTestEnabled
+                ? 'border-slate-800/80 bg-[#080D16] opacity-60 cursor-not-allowed'
+                : operatingMode === 'staging_write_test'
+                  ? 'border-emerald-400/60 bg-emerald-500/10'
+                  : 'border-slate-800 bg-[#0A111D] hover:border-emerald-500/40'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              {stagingConfig.writeTestEnabled ? (
+                <Wrench className="h-4 w-4 text-emerald-400 shrink-0" />
+              ) : (
+                <Lock className="h-4 w-4 text-slate-500 shrink-0" />
+              )}
+              <span
+                className={`font-mono-tabular text-[10px] font-semibold uppercase tracking-wider ${
+                  operatingMode === 'staging_write_test'
+                    ? 'text-emerald-300'
+                    : stagingConfig.writeTestEnabled
+                      ? 'text-emerald-400'
+                      : 'text-slate-500'
+                }`}
+              >
+                {operatingMode === 'staging_write_test'
+                  ? 'Active'
+                  : stagingConfig.writeTestEnabled
+                    ? 'Opt-In'
+                    : 'OFF Default'}
+              </span>
+            </div>
+            <p
+              className={`text-sm font-semibold ${
+                stagingConfig.writeTestEnabled ? 'text-slate-100' : 'text-slate-300'
+              }`}
+            >
+              Staging Write-Test
+            </p>
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              {stagingConfig.writeTestEnabled
+                ? 'Reviewed RPC writes with readback verification. Requires dedicated Editor sign-in.'
+                : 'Locked OFF by default. Enable only in Phase 1C-B after Staging SQL and Editor rollout.'}
+            </p>
+          </button>
+
+          {/* Mode 4: Live Operations (Hard-Disabled) */}
           <button
             type="button"
             disabled={!LIVE_OPERATIONS_ENABLED}
             aria-disabled="true"
+            data-testid="mode-card-live-operations"
             title="Disabled until staging parity is verified and production cutover is approved"
-            className="rounded-xl border border-slate-800/80 bg-[#080D16] p-4 text-left opacity-60 cursor-not-allowed space-y-2"
+            className="rounded-xl border border-slate-800/80 bg-[#080D16] p-3.5 text-left opacity-60 cursor-not-allowed space-y-2"
           >
             <div className="flex items-center justify-between gap-2">
               <Lock className="h-4 w-4 text-slate-500 shrink-0" />
@@ -158,18 +231,20 @@ export function BackendModeModal({
             </div>
             <p className="text-sm font-semibold text-slate-300">Live Operations</p>
             <p className="text-[11px] leading-relaxed text-slate-500">
-              Locked in Phase 1B. Production host (wjdzaexhhjsjtdgxivyw) is hard-blocked until Staging parity and operator sign-off are complete.
+              Hard-blocked. Production host (wjdzaexhhjsjtdgxivyw) stays untouched and operational in V1.
             </p>
           </button>
         </div>
 
-        {/* Staging Read-Only Connection Details & Staff Auth */}
-        {operatingMode === 'staging_readonly' && (
+        {/* Staging Connection Details & Staff Auth */}
+        {isStagingSelected && (
           <div className="rounded-xl border border-slate-800 bg-[#080E18] p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
               <div>
                 <p className="text-xs font-semibold text-slate-200">
-                  Staging Supabase Read-Only Integration
+                  {operatingMode === 'staging_write_test'
+                    ? 'Staging Reviewed Write-Test Integration (Fictional Test Records Only)'
+                    : 'Staging Supabase Read-Only Integration'}
                 </p>
                 <p className="font-mono-tabular text-[11px] text-slate-400">
                   {stagingConfig.configured
@@ -180,8 +255,16 @@ export function BackendModeModal({
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700/90 bg-[#0D1524] px-2.5 py-1 text-[11px] font-medium text-slate-300">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#38BDF8]" />
-                {stagingConfig.hostVerified ? 'Host Verified · Read-Only' : 'Read-Only Guard Active'}
+                <ShieldCheck
+                  className={`h-3.5 w-3.5 ${
+                    operatingMode === 'staging_write_test' ? 'text-emerald-400' : 'text-[#38BDF8]'
+                  }`}
+                />
+                {operatingMode === 'staging_write_test'
+                  ? 'Reviewed RPC Write-Test · Readback Required'
+                  : stagingConfig.hostVerified
+                    ? 'Host Verified · Read-Only'
+                    : 'Read-Only Guard Active'}
               </span>
             </div>
 
@@ -203,14 +286,18 @@ export function BackendModeModal({
             {!stagingConfig.configured ? (
               <div className="space-y-2 text-xs text-slate-300">
                 <p>
-                  To test against your Staging Supabase project, define publishable environment variables in <code className="text-[#38BDF8]">.env.local</code> (never commit real credentials or <code className="text-amber-300">service_role</code> keys):
+                  To test against your Staging Supabase project, define publishable environment variables in{' '}
+                  <code className="text-[#38BDF8]">.env.local</code> (never commit real credentials or{' '}
+                  <code className="text-amber-300">service_role</code> keys):
                 </p>
                 <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-[#05080F] p-3 font-mono-tabular text-[11px] text-slate-300">
 {`VITE_SUPABASE_STAGING_URL="https://plfzlbuoqqxfckslfrev.supabase.co"
-VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"`}
+VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"
+# Keep write-test OFF unless explicitly approved in Phase 1C-B:
+VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="false"`}
                 </pre>
                 <p className="text-[11px] text-slate-400">
-                  Only the dedicated Staging project is allowed. Fictional demo records are withheld while Staging mode is selected.
+                  Only the dedicated Staging project is allowed. Fictional demo records are withheld while any Staging mode is selected.
                 </p>
               </div>
             ) : backendState.session ? (
@@ -219,7 +306,8 @@ VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"`}
                   <div className="flex items-center gap-2 text-emerald-300">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     <span>
-                      Signed in as <strong>{backendState.session.email}</strong> ({backendState.session.staffRole} · active staff)
+                      Signed in as <strong>{backendState.session.email}</strong> (
+                      {backendState.session.staffRole} · active staff)
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -241,6 +329,18 @@ VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"`}
                     </button>
                   </div>
                 </div>
+
+                {operatingMode === 'staging_write_test' && !roleAllowsWrites && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200"
+                  >
+                    <strong>Viewer Role — Writes Blocked:</strong> Your active Staging role is{' '}
+                    <code className="font-mono-tabular">viewer</code>. Reviewed writes require a dedicated{' '}
+                    <code className="font-mono-tabular">editor</code> or <code className="font-mono-tabular">admin</code>{' '}
+                    Staging test account. Sign out and sign in with an Editor account after Phase 1C-B rollout.
+                  </div>
+                )}
 
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 text-center">
                   {(
@@ -279,7 +379,15 @@ VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"`}
             ) : (
               <form onSubmit={handleSubmitSignIn} className="space-y-3">
                 <p className="text-xs text-slate-300">
-                  Sign in with an authorized Staging staff account (<code className="text-[#38BDF8]">public.staff_memberships.is_active = true</code>). Session tokens remain in memory only.
+                  {operatingMode === 'staging_write_test' ? (
+                    <>
+                      Sign in explicitly with a dedicated Staging <code className="text-emerald-300">editor</code> test account. Read-only sessions are never silently promoted into write-test mode.
+                    </>
+                  ) : (
+                    <>
+                      Sign in with an authorized Staging staff account (<code className="text-[#38BDF8]">public.staff_memberships.is_active = true</code>). Session tokens remain in memory only.
+                    </>
+                  )}
                 </p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
@@ -315,14 +423,20 @@ VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"`}
                 </div>
                 <div className="flex items-center justify-between gap-3 pt-1">
                   <span className="text-[11px] text-slate-400">
-                    Read-only SELECT &amp; <code className="text-slate-300">ops_morning_plan</code> (<code className="text-slate-300">action: &quot;head&quot;</code> only).
+                    {operatingMode === 'staging_write_test'
+                      ? 'Allowlisted RPCs only (ops_task_intake, ops_task_update_v1, ops_task_set_archived, ops_morning_plan).'
+                      : 'Read-only SELECT & ops_morning_plan (action: "head" only).'}
                   </span>
                   <button
                     type="submit"
                     disabled={submitting || !email.trim() || !password}
-                    className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] disabled:opacity-45"
+                    className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] disabled:opacity-45 whitespace-nowrap"
                   >
-                    {submitting ? 'Verifying Staff Access…' : 'Sign In to Staging (Read-Only)'}
+                    {submitting
+                      ? 'Verifying Staff Access…'
+                      : operatingMode === 'staging_write_test'
+                        ? 'Sign In to Staging Write-Test'
+                        : 'Sign In to Staging (Read-Only)'}
                   </button>
                 </div>
               </form>

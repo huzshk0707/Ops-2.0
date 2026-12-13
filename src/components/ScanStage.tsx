@@ -7,7 +7,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Edit3,
   ExternalLink,
+  FilePlus2,
   GitMerge,
   ShieldCheck,
 } from 'lucide-react';
@@ -45,6 +47,9 @@ interface ScanStageProps {
   onResolveWaiting: (taskId: string) => void;
   onOpenModuleForTask: (mod: OpsModuleId, taskId: string | null) => void;
   onApproveSodAndFocus: () => void;
+  onOpenIntakeCapture?: () => void;
+  onInspectTask?: (taskId: string) => void;
+  canWrite?: boolean;
 }
 
 const WAITING_PARTIES: Array<'All' | WaitingParty> = ['All', 'Leslie', 'Garry', 'Tenant', 'Vendor'];
@@ -64,12 +69,16 @@ export function ScanStage({
   onResolveWaiting,
   onOpenModuleForTask,
   onApproveSodAndFocus,
+  onOpenIntakeCapture,
+  onInspectTask,
+  canWrite = true,
 }: ScanStageProps) {
   const [tab, setTab] = useState<ScanTab>('intake');
   const [page, setPage] = useState(0);
   const [levelFilter, setLevelFilter] = useState<'all' | PriorityLevel>('all');
   const [partyFilter, setPartyFilter] = useState<'All' | WaitingParty>('All');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showSodPreview, setShowSodPreview] = useState(false);
 
   const pendingIntake = useMemo(
     () => intakeProposals.filter((p) => p.status === 'pending_review'),
@@ -143,32 +152,70 @@ export function ScanStage({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onApproveSodAndFocus}
-          className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#38BDF8] px-5 text-sm font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] whitespace-nowrap shrink-0"
-        >
-          <span>{sodApproval ? 'Enter Focus' : 'Approve SOD & Enter Focus'}</span>
-          <ArrowRight className="h-4 w-4" />
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {onOpenIntakeCapture && (
+            <button
+              type="button"
+              onClick={onOpenIntakeCapture}
+              disabled={!canWrite}
+              data-testid="open-intake-capture-btn"
+              title={
+                canWrite
+                  ? 'Open reviewed manual task capture'
+                  : 'Capture disabled in Read-Only mode'
+              }
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-700/90 bg-[#0A111D] px-4 text-xs font-medium text-slate-200 transition-colors hover:border-[#38BDF8]/50 hover:text-white disabled:opacity-45 whitespace-nowrap shrink-0"
+            >
+              <FilePlus2 className="h-4 w-4 text-[#38BDF8]" />
+              <span>Capture / Intake</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onApproveSodAndFocus}
+            data-testid="approve-sod-primary-btn"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#38BDF8] px-5 text-sm font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] whitespace-nowrap shrink-0"
+          >
+            <span>{sodApproval ? 'Enter Focus' : 'Approve SOD & Enter Focus'}</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* Native SOD Proof Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800/90 bg-[#0A111D] px-4 py-3 text-xs">
-        <div className="flex items-center gap-2.5 text-slate-300">
-          <ShieldCheck className={`h-4 w-4 shrink-0 ${sodApproval ? 'text-emerald-400' : 'text-[#38BDF8]'}`} />
-          {sodApproval ? (
-            <span>
-              SOD approved natively ({sodApproval.schemaVersion}) · {approvedQueueIds.length} queued · Proof{' '}
-              <span className="font-mono-tabular text-slate-400">{sodApproval.contentHash.slice(0, 12)}</span>
-            </span>
-          ) : (
-            <span>
-              Draft SOD for {easternDay} ({approvedQueueIds.length} tasks queued) · Native staff approval required before lock
-            </span>
-          )}
+      <div className="rounded-xl border border-slate-800/90 bg-[#0A111D] px-4 py-3 text-xs space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-slate-300">
+            <ShieldCheck className={`h-4 w-4 shrink-0 ${sodApproval ? 'text-emerald-400' : 'text-[#38BDF8]'}`} />
+            {sodApproval ? (
+              <span>
+                SOD approved natively ({sodApproval.schemaVersion}) · {approvedQueueIds.length} queued · Proof{' '}
+                <span className="font-mono-tabular text-slate-400">{sodApproval.contentHash.slice(0, 12)}</span>
+              </span>
+            ) : (
+              <span>
+                Draft SOD for {easternDay} ({approvedQueueIds.length} tasks queued) · Native staff approval required before lock
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            {sodApproval?.planText && (
+              <button
+                type="button"
+                onClick={() => setShowSodPreview((v) => !v)}
+                className="font-medium text-[#38BDF8] hover:underline whitespace-nowrap"
+              >
+                {showSodPreview ? 'Hide approved SOD' : 'Preview approved SOD'}
+              </button>
+            )}
+            <span className="text-slate-500">Zero auto-sends · Updates existing tasks in place</span>
+          </div>
         </div>
-        <span className="text-slate-500">Zero auto-sends · Updates existing tasks in place</span>
+        {showSodPreview && sodApproval?.planText && (
+          <pre className="whitespace-pre-wrap rounded-lg border border-slate-800 bg-[#060A11] p-3 font-mono-tabular text-[11px] leading-relaxed text-slate-200">
+            {sodApproval.planText}
+          </pre>
+        )}
       </div>
 
       {/* Segmented Tabs */}
@@ -441,6 +488,16 @@ export function ScanStage({
                     >
                       Focus Now →
                     </button>
+                    {onInspectTask && (
+                      <button
+                        type="button"
+                        onClick={() => onInspectTask(task.id)}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-800 px-3 text-xs text-slate-300 hover:border-slate-600 hover:text-white whitespace-nowrap"
+                      >
+                        <Edit3 className="h-3.5 w-3.5 text-slate-400" />
+                        Inspect
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
@@ -487,6 +544,16 @@ export function ScanStage({
                   >
                     Dependency cleared → Queue
                   </button>
+                  {onInspectTask && (
+                    <button
+                      type="button"
+                      onClick={() => onInspectTask(task.id)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-800 px-3 text-xs text-slate-300 hover:border-slate-600 hover:text-white whitespace-nowrap"
+                    >
+                      <Edit3 className="h-3.5 w-3.5 text-slate-400" />
+                      Inspect
+                    </button>
+                  )}
                 </div>
               </article>
             ))

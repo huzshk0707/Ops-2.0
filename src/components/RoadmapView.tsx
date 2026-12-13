@@ -40,11 +40,11 @@ const ROADMAP_PHASES = [
     gate: 'Oaktownbrain returned HTTP 404 (private repo) — honestly flagged as blocker; zero Brain content fabricated.',
   },
   {
-    phase: 'Phase 1B (Corrections Complete · Live Staging Sign-In Pending)',
-    title: 'Unified Command Deck, V1 Parity Corrections & Read-Only Staging Guard',
+    phase: 'Phase 1C-A (Foundation Ready · Phase 1C-B Rollout Review Next)',
+    title: 'Unified Command Deck, Phase 1B Acceptance & Reviewed Task Execution Foundation',
     detail:
-      'Preserved 100% of V2 Command Deck UX (Boot, Scan, Focus, Debrief, Dual Clocks, Interruption Stack, Park It, Low-Stim, Full List, SOP Rail), reconciled all governance docs to permanent repo Ops-2.0, pinned Staging strictly to plfzlbuoqqxfckslfrev (blocking wjdzaexhhjsjtdgxivyw), fixed V1 mapper/restore/pagination/session-epoch parity bugs, and added CI + lockfile.',
-    gate: 'Zero production writes, Live Operations hard-locked, V1 unchanged; next step is user-operated authenticated read-only sign-in on Staging plfzlbuoqqxfckslfrev.',
+      'Preserved 100% of V2 Command Deck UX; passed hosted CI (run 49059072308) and Huzy’s Phase 1B Staging Viewer sign-in on plfzlbuoqqxfckslfrev (4 tasks, 2 properties, 2 units, 1 renewal, 4 events); built default-off Staging Write-Test mode, exact V1 RPC transport + independent readback verification, reviewed Capture/Edit/Work/Archive/Restore/Defer/SOD UI, and conditional Staging SQL & Editor plans.',
+    gate: 'Zero remote migrations or Staging writes executed in Phase 1C-A; Live Operations hard-locked; next step is P1C-B staging rollout review.',
   },
   {
     phase: 'Phase 2',
@@ -114,7 +114,7 @@ export function RoadmapView({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
-            OAKTOWN OPS · PERMANENT REPO OPS-2.0 · PHASE 1B FOUNDATION CORRECTIONS
+            OAKTOWN OPS · PERMANENT REPO OPS-2.0 · PHASE 1C-A REVIEWED EXECUTION FOUNDATION
           </p>
           <h1 id="roadmap-heading" className="mt-1.5 font-display text-2xl font-semibold text-slate-100">
             Unified Parity Matrix, Backend Audit &amp; Terminology Review
@@ -135,11 +135,15 @@ export function RoadmapView({
             <Database className="h-3.5 w-3.5 text-[#38BDF8]" />
             <span>
               Mode:{' '}
-              {operatingMode === 'staging_readonly'
-                ? backendState.status === 'connected_readonly'
-                  ? 'Staging Read-Only'
-                  : 'Staging (Auth Needed)'
-                : 'Synthetic Demo'}
+              {operatingMode === 'staging_write_test'
+                ? backendState.status === 'connected_write_test'
+                  ? 'Staging Write-Test'
+                  : 'Staging Write-Test (Auth Needed)'
+                : operatingMode === 'staging_readonly'
+                  ? backendState.status === 'connected_readonly'
+                    ? 'Staging Read-Only'
+                    : 'Staging (Auth Needed)'
+                  : 'Synthetic Demo'}
             </span>
           </button>
         </div>

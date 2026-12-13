@@ -67,8 +67,11 @@ export function LeftRail({
   onResetDemo,
 }: LeftRailProps) {
   const isCommandDeck = activeModule === 'command-deck';
-  const isStaging = operatingMode === 'staging_readonly';
-  const isStagingConnected = isStaging && backendState.status === 'connected_readonly';
+  const isStagingWriteTest = operatingMode === 'staging_write_test';
+  const isStaging = operatingMode === 'staging_readonly' || isStagingWriteTest;
+  const isStagingConnected =
+    isStaging &&
+    (backendState.status === 'connected_readonly' || backendState.status === 'connected_write_test');
 
   return (
     <aside
@@ -209,7 +212,12 @@ export function LeftRail({
       <div className="border-t border-slate-800/80 p-3.5 text-xs">
         <div className="rounded-lg border border-slate-800 bg-[#0A111D] p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            {isStagingConnected ? (
+            {isStagingConnected && isStagingWriteTest ? (
+              <span className="flex items-center gap-1.5 text-emerald-300 font-medium truncate">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Staging Write-Test</span>
+              </span>
+            ) : isStagingConnected ? (
               <span className="flex items-center gap-1.5 text-emerald-300 font-medium truncate">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">Staging Read-Only</span>
@@ -217,7 +225,9 @@ export function LeftRail({
             ) : isStaging ? (
               <span className="flex items-center gap-1.5 text-[#38BDF8] font-medium truncate">
                 <Database className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Staging Backend</span>
+                <span className="truncate">
+                  {isStagingWriteTest ? 'Staging Write-Test' : 'Staging Backend'}
+                </span>
               </span>
             ) : (
               <span className="flex items-center gap-1.5 text-amber-300 font-medium truncate">
@@ -231,7 +241,7 @@ export function LeftRail({
               ? `${backendState.session.email} · ${backendState.recordCounts.tasks} tasks`
               : isStaging
                 ? 'Auth/config required · No demo fallback'
-                : `Fictional data only · Zero writes · ${parkedCount} parked`}
+                : `Fictional data only · Local preview · ${parkedCount} parked`}
           </p>
           <div className="flex items-center justify-between pt-1 gap-2">
             <button
