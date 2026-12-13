@@ -1,4 +1,16 @@
-# Oaktown Ops — Complete V1 & V2 Feature Parity Matrix (Phase 0 Audit)
+# Oaktown Ops · Feature parity
+
+## Phase 4 development review
+
+| Area | Verified in development | Deferred |
+|---|---|---|
+| Portfolio, Notices and lease sources | Staff directory and property save, session and stale checks, verified-only contacts, renewal journal and return to Focus | [Installation](sql/phase4-candidate/README.md), authorized data and printing. Task and renewal lease/tenancy links remain null. |
+| Operational tools | Reminder revision, intake to SOD, backlog approval and readback, restricted reference catalog | Actual rules, Drive access, approved records and managed role tests |
+| ChatGPT | [Source-linked proposal import/export](CHATGPT-WORKDAY.md), individual native saves, exact next-step updates, SOD and EOD. Pinned V1 scoped connector rehearsed separately. | Workspace entitlements, OAuth, consent and live scoped access |
+| Brain | [Private projection preparation](PHASE4-BRAIN-REVIEW.md), generation and withdrawal, native staff read and task-specific checks | Owner-approved content list, managed cache, publication and activation |
+| Command Deck and documents | [Browser, workday and V1 output checks](../HANDOFF.md) | [Consolidated operator acceptance](PHASE5-ROLLOUT.md) |
+
+## Historical baseline
 
 **Audited Source Commits:**
 - **Permanent Unified Repo (`huzshk0707/Ops-2.0`):** `main` @ `d38d2662ca610ce2b36615c6157247f1fbf5dbfc` (CI run `49059072308` green; Phase 1C-A implementation on `phase1c/reviewed-execution-foundation`)

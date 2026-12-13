@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Review [draft PR #6](https://github.com/huzshk0707/Ops-2.0/pull/6) hosted CI after the 4B module boundary correction and 4C inactive adapter candidate. Phase 3 development accepted; all managed testing deferred.
+- **NEXT STEP** — Independently review [Phase 4 results](HANDOFF.md) and the [consolidated Phase 5 proposal](docs/PHASE5-ROLLOUT.md). Managed testing requires separate authorization.
 
 ---
 
@@ -15,7 +15,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 - [x] **P0-AUDIT-REPOS:** Inspect V1 (`d1c01a3`, tag `v0.5.6`), original V2 (`OAK-OPS-` @ `2adb686`), permanent unified repo (`Ops-2.0` @ `d38d266`), open/merged PRs (#98 merged, #97 open draft, #96/#93/#92 merged), issues (#95, #83), migrations, Edge Functions, plugins, and tests.
 - [x] **P0-BLOCKER-CHECK:** Document exact `huzshk0707/Oaktownbrain` access split (ChatGPT connected GitHub observed `7bda9f9e05c7ec6497cdb9f6962b6c8e0d2de842`; AI Studio builder gets HTTP 404 — zero Brain workflow IDs fabricated, sync inactive).
 - [x] **P0-GOVERNANCE-DOCS:** Establish durable coordination suite reconciled to `huzshk0707/Ops-2.0`.
-- [ ] **P0-BRAIN-AUDIT (Deferred to Phase 4 / Authorized Session):** Complete cross-repo workflow catalog audit of private `huzshk0707/Oaktownbrain` (`7bda9f9e`) in an authorized session before activating any Brain sync.
+- [x] **P0-BRAIN-AUDIT** — Authorized read-only catalog and linked-source audit completed. Publication and sync remain gated.
 
 ## Phase 1 — Unified Command Deck & Task Execution Foundation
 
@@ -52,6 +52,7 @@ Development scope only. [UI, disposable SQL and document verification](docs/PHAS
 
 ## Phase 4 — Supabase, ChatGPT MCP & Oaktown Brain Integration
 
+- [x] **P4-DEVELOPMENT** — [4A transports, 4B daily review, 4C approved guidance and 4D rollout proposal](HANDOFF.md) verified in isolation.
 - [ ] **P4-SUPABASE-PARITY:** Reconcile installed backend contracts on `wjdzaexhhjsjtdgxivyw` vs `plfzlbuoqqxfckslfrev` without disabling RLS or exposing service-role credentials.
 - [ ] **P4-CHATGPT-COMPAT:** Plan OAuth consent page & Site URL compatibility for `oaktown-task-api` MCP endpoint when V2 becomes primary; verify ChatGPT workspace eligibility (Go vs Pro vs Business/Enterprise) and preserve manual proposal-review-save fallback.
 - [ ] **P4-BRAIN-SYNC:** After authorized `Oaktownbrain` audit and security sign-off, implement server-side read-only sync into `ops_knowledge_cache` with commit SHAs, review status, citations, and stale/unavailable handling.
