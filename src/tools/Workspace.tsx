@@ -111,7 +111,17 @@ export function Workspace({
           />
           {handoff && (
             <>
-              <button onClick={() => prepare('')}>Back to application guide</button>
+              <button
+                onClick={() => {
+                  if (
+                    !document.querySelector('iframe[data-unsaved=true]') ||
+                    confirm('Discard the current preparation and return to the guide?')
+                  )
+                    prepare('');
+                }}
+              >
+                Back to application guide
+              </button>
               <LeaseTools task={task} source={source} initial={handoff} />
             </>
           )}

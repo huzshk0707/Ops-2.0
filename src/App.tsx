@@ -1,6 +1,6 @@
-import {createBridge,demoOperations} from './tools/operations';
-import {demoCases} from './tools/LeaseTools';
-import { useEffect, useMemo, useState,useRef } from 'react';
+import { createBridge, demoOperations } from './tools/operations';
+import { demoCases } from './tools/LeaseTools';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { RefreshCw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { BackendModeModal } from './components/BackendModeModal';
 import { BootStage } from './components/BootStage';
@@ -10,8 +10,8 @@ import { FocusStage } from './components/FocusStage';
 import { FullListView } from './components/FullListView';
 import { IntakeReviewModal, type IntakeCaptureSubmission } from './components/IntakeReviewModal';
 import { LeftRail } from './components/LeftRail';
-import {purgeDraft,warnBeforeReload} from './notices/drafts';
-import {demoDirectory} from './tools/portfolio';
+import { purgeDraft, warnBeforeReload } from './notices/drafts';
+import { demoDirectory } from './tools/propertyModel';
 import { LinkedModuleShell } from './components/LinkedModuleShell';
 import { ParkItModal } from './components/ParkItModal';
 import { RoadmapView } from './components/RoadmapView';
@@ -146,19 +146,32 @@ export default function App() {
   } | null>(null);
 
   const stagingConfig = useMemo(() => stagingSupabaseClient.getConfig(), []);
-  const [operations]=useState(demoOperations);
-  const demoTasks=useRef(state.tasks);
-  demoTasks.current=state.tasks;
-  const bridge=createBridge(operations,()=>demoTasks.current,(tasks,queue)=>{
-    const append=(old:OpsTask[])=>[...old,...tasks.filter(t=>!old.some(x=>x.id===t.id))];
-    demoTasks.current=append(demoTasks.current);
-    setState(prev=>({...prev,tasks:append(prev.tasks),approvedQueueIds:queue?
-      Array.from(new Set([tasks[0].id,...prev.approvedQueueIds])):prev.approvedQueueIds}));
-  });
-  const [journal]=useState<unknown[]>([]);
-  const [directory,updateDirectory]=useState(demoDirectory);
-  const [noticeUnit,selectNoticeUnit]=useState<string>();
-  useEffect(()=>{window.addEventListener('beforeunload',warnBeforeReload);return ()=>window.removeEventListener('beforeunload',warnBeforeReload)},[]);
+  const [operations] = useState(demoOperations);
+  const demoTasks = useRef(state.tasks);
+  demoTasks.current = state.tasks;
+  const bridge = createBridge(
+    operations,
+    () => demoTasks.current,
+    (tasks, queue) => {
+      const append = (old: OpsTask[]) => [...old, ...tasks.filter((t) => !old.some((x) => x.id === t.id))];
+      demoTasks.current = append(demoTasks.current);
+      setState((prev) => ({
+        ...prev,
+        tasks: append(prev.tasks),
+        approvedQueueIds: queue
+          ? Array.from(new Set([tasks[0].id, ...prev.approvedQueueIds]))
+          : prev.approvedQueueIds,
+      }));
+    },
+  );
+  const [journal] = useState<unknown[]>([]);
+  const [directory, updateDirectory] = useState(demoDirectory);
+  const [watchId, selectWatch] = useState<string>();
+  const [noticeUnit, selectNoticeUnit] = useState<string>();
+  useEffect(() => {
+    window.addEventListener('beforeunload', warnBeforeReload);
+    return () => window.removeEventListener('beforeunload', warnBeforeReload);
+  }, []);
   const [operatingMode, setOperatingMode] = useState<OperatingMode>('synthetic_demo');
   const [stagingSnapshot, setStagingSnapshot] = useState<StagingReadOnlySnapshot | null>(null);
   const [backendState, setBackendState] = useState<BackendConnectionState>(() => ({
@@ -230,7 +243,7 @@ export default function App() {
   const isStagingWriteTest = operatingMode === 'staging_write_test';
   const isStagingReadOnly = operatingMode === 'staging_readonly';
   const isStagingMode = isStagingReadOnly || isStagingWriteTest;
-  useEffect(()=>{selectNoticeUnit(undefined);return ()=>{purgeDraft()}},[operatingMode,backendState.session?.userId]);
+  useEffect(()=>{selectWatch(undefined);selectNoticeUnit(undefined);return ()=>{purgeDraft()}},[operatingMode,backendState.session?.userId]);
   const isStagingConnected =
     isStagingMode &&
     ((isStagingReadOnly && backendState.status === 'connected_readonly') ||
@@ -433,6 +446,7 @@ export default function App() {
   };
 
   const handleSelectOperatingMode = async (requested: OperatingMode) => {
+    if(!allowToolExit())return;
     setFeedbackBanner(null);
     setPendingServerSodReview(null);
     const check = validateOperatingModeTransition(requested, {
@@ -640,6 +654,7 @@ export default function App() {
   };
 
   const handleSignOutStaging = async () => {
+    if(!allowToolExit())return;
     if(!purgeDraft(true))return;
     stagingWriteTransport.resetSessionCache();
     setPendingServerSodReview(null);
@@ -681,7 +696,10 @@ export default function App() {
     );
   };
 
+  const allowToolExit=()=>!document.querySelector('iframe[data-unsaved=true]')||
+    confirm('Leaving clears the open tool’s unsaved fields. Cancel to finish or download first. Continue?');
   const handleSelectStage = (stage: ShiftStage) => {
+    if(!allowToolExit())return;
     setMobileNavOpen(false);
     setState((prev) => ({
       ...prev,
@@ -692,6 +710,7 @@ export default function App() {
   };
 
   const handleSelectWorkspaceMode = (mode: WorkspaceMode) => {
+    if(!allowToolExit())return;
     setMobileNavOpen(false);
     setState((prev) => ({
       ...prev,
@@ -701,7 +720,8 @@ export default function App() {
   };
 
   const handleSelectModule = (mod: OpsModuleId) => {
-    selectNoticeUnit(undefined);
+    if(!allowToolExit())return;
+    selectNoticeUnit(undefined);selectWatch(undefined);
     setMobileNavOpen(false);
     if (mod !== 'command-deck' && mod !== 'roadmap' && activeTask) {
       setFocusReturnContext(
@@ -720,6 +740,7 @@ export default function App() {
 
   const handleReturnToFocusFromTool = () => {
     if (focusReturnContext) {
+      if(!allowToolExit())return;
       const current = effectiveTasks.find((t) => t.id === focusReturnContext.taskId);
       if (current) {
         try {
@@ -2049,13 +2070,11 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-2">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span>
-                <strong>
-                  {isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}
-                </strong>{' '}
-                ({backendState.endpointHost}) · {backendState.session.email} (
-                {backendState.session.staffRole}) · {backendState.recordCounts.tasks} tasks ·{' '}
-                {backendState.recordCounts.properties} properties · {backendState.recordCounts.units} units ·{' '}
-                {backendState.recordCounts.renewals} renewals · SOD: {backendState.sodHeadStatus}
+                <strong>{isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}</strong> (
+                {backendState.endpointHost}) · {backendState.session.email} ({backendState.session.staffRole})
+                · {backendState.recordCounts.tasks} tasks · {backendState.recordCounts.properties} properties
+                · {backendState.recordCounts.units} units · {backendState.recordCounts.renewals} renewals ·
+                SOD: {backendState.sodHeadStatus}
               </span>
               {snapshotIsPartial && (
                 <span className="font-mono-tabular text-[11px] text-amber-300">
@@ -2141,13 +2160,38 @@ export default function App() {
           ) : state.activeModule !== 'command-deck' ? (
             <LinkedModuleShell
               moduleId={state.activeModule as LinkedToolModule}
-              onNotice={id=>{handleSelectModule('notices');selectNoticeUnit(id)}}
-              source={isStagingMode ? {
-                selectedUnit:noticeUnit,version:stagingSnapshot?.fetchedAt,tasks:stagingSnapshot?.tasks,cases:stagingSnapshot?.cases,
-                storageKey: backendState.session?.userId ? 'ops.notices.staging.' + backendState.session.userId : '',
-                directory: stagingSnapshot,
-                partial: snapshotIsPartial,
-              } : { storageKey: 'ops.notices.demo', demo: true,bridge,references:[],journal,tasks:state.tasks,cases:demoCases,directory,update:updateDirectory,selectedUnit:noticeUnit }}
+              onNotice={(id) => {
+                handleSelectModule('notices');
+                selectNoticeUnit(id);
+              }}
+              source={
+                isStagingMode
+                  ? {
+                      watchId,
+                      selectedUnit: noticeUnit,
+                      version: stagingSnapshot?.fetchedAt,
+                      tasks: stagingSnapshot?.tasks,
+                      cases: stagingSnapshot?.cases,
+                      storageKey: backendState.session?.userId
+                        ? 'ops.notices.staging.' + backendState.session.userId
+                        : '',
+                      directory: stagingSnapshot,
+                      partial: snapshotIsPartial,
+                    }
+                  : {
+                      storageKey: 'ops.notices.demo',
+                      demo: true,
+                      bridge,
+                      references: [],
+                      journal,
+                      tasks: state.tasks,
+                      watchId,
+                      cases: demoCases(state.renewals),
+                      directory,
+                      update: updateDirectory,
+                      selectedUnit: noticeUnit,
+                    }
+              }
               boundTask={activeTask}
               onReturnToFocus={handleReturnToFocusFromTool}
               onRecordModuleProgress={(note) => {
@@ -2175,7 +2219,9 @@ export default function App() {
                 handleSwitchToTask(id, 'Focused from Full List');
               }}
               onInspectTask={(id) => handleOpenInspector(id, 'edit')}
-              onRestoreTask={(task) => void handleArchiveOrRestoreTask(task, 'restore', 'Restored from Full List')}
+              onRestoreTask={(task) =>
+                void handleArchiveOrRestoreTask(task, 'restore', 'Restored from Full List')
+              }
               onBulkAddToQueue={(ids) => {
                 if (guardMutationAccess('Bulk Queue Update')) return;
                 setState((prev) => ({
@@ -2204,9 +2250,7 @@ export default function App() {
                 if (guardMutationAccess('Bulk Defer')) return;
                 setState((prev) => ({
                   ...prev,
-                  tasks: prev.tasks.map((t) =>
-                    ids.includes(t.id) ? { ...t, status: 'deferred' } : t,
-                  ),
+                  tasks: prev.tasks.map((t) => (ids.includes(t.id) ? { ...t, status: 'deferred' } : t)),
                 }));
               }}
               onReturnToDeck={() => handleSelectWorkspaceMode('deck')}
@@ -2280,7 +2324,13 @@ export default function App() {
                   ...prev,
                   tasks: prev.tasks.map((t) =>
                     t.id === taskId
-                      ? { ...t, status: 'pending', waitingOn: null, waitingSinceHours: null, blockedReason: null }
+                      ? {
+                          ...t,
+                          status: 'pending',
+                          waitingOn: null,
+                          waitingSinceHours: null,
+                          blockedReason: null,
+                        }
                       : t,
                   ),
                   approvedQueueIds: prev.approvedQueueIds.includes(taskId)
@@ -2288,7 +2338,9 @@ export default function App() {
                     : [taskId, ...prev.approvedQueueIds],
                 }));
               }}
-              onOpenModuleForTask={(mod, taskId) => {
+              onOpenModuleForTask={(mod, taskId, caseId) => {
+                selectWatch(caseId);
+                setFocusReturnContext(null);
                 setState((prev) => ({
                   ...prev,
                   activeTaskId: taskId ?? prev.activeTaskId,

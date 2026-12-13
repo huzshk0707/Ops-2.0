@@ -79,7 +79,7 @@ function chooseLease(){
  resetReview();$('renewal-verified').checked=false;const lease=selectedLease();if(!lease){for(const name of ['tenant','emails','start','end',...Array.from({length:5},(_,i)=>'occupant-'+i)])$('renewal-'+name).value='';return;}
  const rows=(index.parties.get(lease.tenancy_id)||[]).filter(p=>!p.to_date&&p.party_role?.toLowerCase()==='tenant');
  const linked=rows.map(r=>index.people.get(r.person_id));
- const people=linked.every(p=>p?.display_name)&&new Set(linked.map(p=>p.display_name.trim().toLowerCase())).size===linked.length?linked:[];
+ const people=linked.every(p=>p?.display_name?.trim())&&new Set(linked.map(p=>p.display_name.trim().toLowerCase())).size===linked.length?linked:[];
  if(!people.length)$('renewal-status').textContent='Confirm tenant names and contacts manually. Linked parties are missing or ambiguous.';
  $('renewal-tenant').value=people.map(p=>p.display_name).filter(Boolean).join(' and ');
  $('renewal-emails').value=people.map(p=>p.contact_verification==='verified'?p.email:'').filter(Boolean).join('; ');

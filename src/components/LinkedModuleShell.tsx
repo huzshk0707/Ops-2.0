@@ -28,78 +28,18 @@ interface LinkedModuleShellProps {
   onRecordModuleProgress: (note: string) => void;
 }
 
-const MODULE_META: Record<
-  Exclude<LinkedToolModule, 'notices'>,
-  {
-    phaseLabel: string;
-    title: string;
-    subtitle: string;
-    preservedCapabilities: string[];
-    actionLabel: string;
-    isVault?: boolean;
-  }
-> = {
-  renewals: {
-    phaseLabel: 'PHASE 3 EVOLUTION TARGET · EXISTING LOGIC PRESERVED',
-    title: 'Leases & Renewals',
-    subtitle:
-      'Preserves the existing 5-page unsigned renewal PDF generator, journal-backed tracking, and Leslie owner sign-off boundaries without duplicating TurboTenant records.',
-    preservedCapabilities: [
-      '5-page unsigned renewal PDF template preserved verbatim',
-      'Draft / Approved Preparation / Unsigned PDF / Executed states kept distinct',
-      'In-place update of linked renewal task ID (zero duplicates)',
-    ],
-    actionLabel: 'Verify & Log Renewal Checkpoint',
-  },
-  'new-lease': {
-    phaseLabel: 'PHASE 3 EVOLUTION TARGET · STAGED MIGRATION PROTECTED',
-    title: 'Prepare New Lease & Page 8 Editor',
-    subtitle:
-      'Preserves independent 3–5 bedroom Page 8 room placements, unused-room N/A rules, and holding-deposit DOCX preparation. Full 10-page export stays gated pending clean-master & backend activation.',
-    preservedCapabilities: [
-      'Independent Page 8 room-condition placements with blank dependent fields for N/A rooms',
-      'Approved-application holding-deposit DOCX packet (base deposit + $150/pet)',
-      'Staged SQL migration 20261116060547 untouched in Phase 1 preview',
-    ],
-    actionLabel: 'Verify & Log Prep Checkpoint',
-  },
-  leasing: {
-    phaseLabel: 'PHASE 4 EVOLUTION TARGET · GUIDED WORKFLOWS PRESERVED',
-    title: 'Listings, Lead Handling & Applications',
-    subtitle:
-      'Wraps existing Listings, Lead Handling, and Application Processing guides with versioned Oaktown Brain SOPs while keeping TurboTenant as the applicant source of truth.',
-    preservedCapabilities: [
-      'Review-then-copy response templates (never auto-sends tenant messages)',
-      'Anonymous income arithmetic helper without storing restricted PDFs in public code',
-      'Direct external TurboTenant links instead of duplicating screening data',
-    ],
-    actionLabel: 'Verify & Copy Guided Handoff',
-  },
-  portfolio: {
-    phaseLabel: 'EXISTING RELATIONAL PORTFOLIO PRESERVED',
-    title: 'Portfolio Directory & Unit Hygiene',
-    subtitle:
-      'Protected unit-level directory across properties, units, people, tenancies, leases, and renewal cases with composite keys and RLS enforcement.',
-    preservedCapabilities: [
-      'Unit UUID isolation prevents multi-unit tenant contact cross-contamination',
-      'Shared addressee editing gated by active admin/editor staff membership',
-      'Confidential codes and restricted files separated into Secure Vault',
-    ],
-    actionLabel: 'Verify Unit Record Check',
-  },
-  'secure-vault': {
-    phaseLabel: 'SEPARATE AUTHORIZED STORE · ISSUE #95 / DRAFT PR #97',
-    title: 'Ops Secure Records Vault',
-    subtitle:
-      'Strictly separates confidential values (lockbox/gate codes, LG&E last-4, vendor accounts, private PDFs/transcripts) from Oaktown Brain SOPs, public JS bundles, URLs, and ChatGPT responses.',
-    preservedCapabilities: [
-      'Encrypted server-only secret payloads + private Supabase Storage bucket (opaque filenames)',
-      'Masked-by-default reveal with explicit lookup reason and per-record ACL',
-      'ChatGPT receives safe metadata & internal Ops deep link only — never raw secrets',
-    ],
-    actionLabel: 'Log Authorized Vault Check (Preview)',
-    isVault: true,
-  },
+const vault = {
+  phaseLabel: 'SEPARATE AUTHORIZED STORE · ISSUE #95 / DRAFT PR #97',
+  title: 'Ops Secure Records Vault',
+  subtitle:
+    'Strictly separates confidential values (lockbox/gate codes, LG&E last-4, vendor accounts, private PDFs/transcripts) from Oaktown Brain SOPs, public JS bundles, URLs, and ChatGPT responses.',
+  preservedCapabilities: [
+    'Encrypted server-only secret payloads + private Supabase Storage bucket (opaque filenames)',
+    'Masked-by-default reveal with explicit lookup reason and per-record ACL',
+    'ChatGPT receives safe metadata & internal Ops deep link only — never raw secrets',
+  ],
+  actionLabel: 'Log Authorized Vault Check (Preview)',
+  isVault: true,
 };
 
 export function LinkedModuleShell({
@@ -110,7 +50,7 @@ export function LinkedModuleShell({
   onReturnToFocus,
   onRecordModuleProgress,
 }: LinkedModuleShellProps) {
-  const meta = moduleId === 'notices' ? null : MODULE_META[moduleId];
+  const meta = moduleId === 'secure-vault' ? vault : null;
   const sop = getSopByModule(moduleId);
   const [checks, setChecks] = useState<Record<number, boolean>>({});
   const [vaultRevealed, setVaultRevealed] = useState(false);
@@ -163,7 +103,7 @@ export function LinkedModuleShell({
         </button>
       </div>
 
-      {!meta || moduleId !== 'secure-vault' ? (
+      {!meta ? (
         <>
           {moduleId === 'new-lease' || moduleId === 'renewals' ? (
             <LeaseTools

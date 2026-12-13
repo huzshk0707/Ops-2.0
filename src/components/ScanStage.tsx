@@ -45,7 +45,7 @@ interface ScanStageProps {
   onToggleQueueMembership: (taskId: string) => void;
   onJumpToFocusTask: (taskId: string) => void;
   onResolveWaiting: (taskId: string) => void;
-  onOpenModuleForTask: (mod: OpsModuleId, taskId: string | null) => void;
+  onOpenModuleForTask: (mod: OpsModuleId, taskId: string | null, caseId:string) => void;
   onApproveSodAndFocus: () => void;
   onOpenIntakeCapture?: () => void;
   onInspectTask?: (taskId: string) => void;
@@ -578,7 +578,7 @@ export function ScanStage({
               </div>
               <button
                 type="button"
-                onClick={() => onOpenModuleForTask('renewals', ren.linkedTaskId)}
+                onClick={() => onOpenModuleForTask('renewals', ren.linkedTaskId, ren.id)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-3.5 text-xs font-medium text-slate-200 hover:border-[#38BDF8]/40 hover:text-white whitespace-nowrap"
               >
                 <span>Open in Renewals</span>

@@ -46,12 +46,18 @@
       : 'Read only · lease records and activity unavailable. Verify source documents separately. Drafts clear when leaving.';
     if (!data.demo) {
       document.getElementById('ops-renewal-tracker').hidden = true;
+      document.getElementById('newlease-rehearsal-start').parentElement.hidden = true;
+      document.getElementById('deposit-sender').defaultValue = '';
       document.querySelector('[data-tab=renew]').disabled = true;
     }
     document.getElementById('application-deposit-open').hidden = true;
     window.dispatchEvent(new CustomEvent('ops-auth-change', { detail: { user } }));
     window.dispatchEvent(new Event('ops-portfolio-loaded'));
     select(tab);
+    document.addEventListener('input', (event) => {
+      if (event.target.id !== 'ops-renewals-search' && window.frameElement)
+        window.frameElement.dataset.unsaved = 'true';
+    });
     window.addEventListener('ops-open-new-lease', () => select('lease'));
     if (data.caseId)
       Array.from(document.querySelectorAll('[data-case-id]'))

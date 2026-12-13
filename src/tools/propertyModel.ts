@@ -41,7 +41,17 @@ export function normalize(input: Form) {
 export function demoDirectory(): Directory {
   return {
     ...fictionalDirectory,
-    leases: [{unit_id:'demo-u0',tenancy_id:'demo-t',id:'demo-lease',lease_label:'Example lease',term_start:'2026-01-01',term_end:'2026-12-31',verification_status:'unverified'}],
+    leases: [
+      {
+        unit_id: 'demo-u0',
+        tenancy_id: 'demo-t',
+        id: 'demo-lease',
+        lease_label: 'Example lease',
+        term_start: '2026-01-01',
+        term_end: '2026-12-31',
+        verification_status: 'unverified',
+      },
+    ],
     properties: fictionalDirectory.properties.map((p) => ({
       ...p,
       updatedAt: '2026-01-01T00:00:00.000001Z',

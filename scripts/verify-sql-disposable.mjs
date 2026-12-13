@@ -890,90 +890,128 @@ async function main() {
   });
 
   // 9. Post-write rollback safety & non-destructive emergency revocation
-  // Pre-write rollback MUST REFUSE now that receipts & events exist!
   // Phase 3 runs after all Phase 1C behavior checks, before its emergency revocation.
-  const candidate = name => runPsqlFile('../phase3-candidate/' + name + '.sql');
-  const viewer = {role:'authenticated', claims: VIEWER1};
-  const directory = () => JSON.parse(runSql('select public.ops_directory_snapshot()',viewer));
+  const candidate = (name) => runPsqlFile('../phase3-candidate/' + name + '.sql');
+  const viewer = { role: 'authenticated', claims: VIEWER1 };
+  const directory = () => JSON.parse(runSql('select public.ops_directory_snapshot()', viewer));
   candidate('20261213090000_directory');
-  const save = (id='null', version='null',name='Example Resident') =>
+  const save = (id = 'null', version = 'null', name = 'Example Resident') =>
     `public.save_property(${id},${version},'{"street_address":" 101 Example Way ","unit":"","state":"ky","city":"Demo","postal_code":"40001","tenant":"${name}"}')`;
   expectSqlError(`perform ${save()};`, '42501', viewer);
-  expectSqlError('perform public.ops_directory_snapshot();', '42501', {role:'authenticated',claims:INACTIVE});
-  expectSqlError('perform public.ops_directory_snapshot();', '42501', {role:'anon'});
+  expectSqlError('perform public.ops_directory_snapshot();', '42501', {
+    role: 'authenticated',
+    claims: INACTIVE,
+  });
+  expectSqlError('perform public.ops_directory_snapshot();', '42501', { role: 'anon' });
   expectSqlError('perform 1 from ops_directory.people;', '42501', editorSession);
-  const saved = JSON.parse(runSql('select '+save(),editorSession)).property;
-  const edit = save(`'${saved.id}'`,`'${saved.updated_at}'`,'');
-  runSql('select '+edit,editorSession);
-  expectSqlError('perform '+edit+';', '40001',editorSession);
-  expectSqlError('perform '+save()+';', '23505',editorSession);
+  const saved = JSON.parse(runSql('select ' + save(), editorSession)).property;
+  const edit = save(`'${saved.id}'`, `'${saved.updated_at}'`, '');
+  runSql('select ' + edit, editorSession);
+  expectSqlError('perform ' + edit + ';', '40001', editorSession);
+  expectSqlError('perform ' + save() + ';', '23505', editorSession);
   const after = directory();
-  const found = after.properties.find(p=>p.id===saved.id);
-  assert.notEqual(found.updated_at,saved.updated_at);
-  assert.equal(found.street_address,'101 Example Way');
-  assert.equal(found.state,'KY');
-  assert.equal(after.addressees.find(a=>a.property_id===saved.id).notice_addressee_text,'Example Resident');
-  assert.equal(runSql(`select count(*) from public.ops_events where entity_id='${saved.id}' and actor_id='${EDITOR.sub}'`),'2');
+  const found = after.properties.find((p) => p.id === saved.id);
+  assert.notEqual(found.updated_at, saved.updated_at);
+  assert.equal(found.street_address, '101 Example Way');
+  assert.equal(found.state, 'KY');
+  assert.equal(
+    after.addressees.find((a) => a.property_id === saved.id).notice_addressee_text,
+    'Example Resident',
+  );
+  assert.equal(
+    runSql(
+      `select count(*) from public.ops_events where entity_id='${saved.id}' and actor_id='${EDITOR.sub}'`,
+    ),
+    '2',
+  );
   runSql(`insert into ops_directory.unit_aliases(unit_id,alias) select id,'Test alias' from public.units limit 1;
     with t as (insert into ops_directory.tenancies(unit_id,status) select id,'Current' from public.units limit 1 returning *),
     l as (insert into ops_directory.leases(unit_id,tenancy_id) select unit_id,id from t),
     p as (insert into ops_directory.people(display_name) values('Test Resident') returning id)
     insert into ops_directory.tenancy_people(tenancy_id,person_id) select t.id,p.id from t,p`);
   const linked = directory();
-  assert.equal(linked.unitAliases[0].alias,'Test alias');
-  assert.equal(linked.parties[0].tenancy_id,linked.leases[0].tenancy_id);
-  assert.equal(linked.parties[0].person_id,linked.people[0].id);
+  assert.equal(linked.unitAliases[0].alias, 'Test alias');
+  assert.equal(linked.parties[0].tenancy_id, linked.leases[0].tenancy_id);
+  assert.equal(linked.parties[0].person_id, linked.people[0].id);
   candidate('rollback_directory');
-  expectSqlError('perform '+save()+';', '42501',editorSession);
-  expectSqlError('perform public.ops_directory_snapshot();', '42501',viewer);
-  assert.equal(runSql('select count(*) from ops_directory.people'),'1');
+  expectSqlError('perform ' + save() + ';', '42501', editorSession);
+  expectSqlError('perform public.ops_directory_snapshot();', '42501', viewer);
+  assert.equal(runSql('select count(*) from ops_directory.people'), '1');
   console.log('[3A] Native directory, property CAS, journal, role denials, links and revocation passed.');
   candidate('20261213091000_renewals');
   const renewal = `public.ops_record_renewal('70000000-0000-4000-8000-000000000001',
     '{"version":1,"status":"preparing","next_action":"Verify source","note":null,"message":null,"previous_event_id":null}')`;
-  expectSqlError('perform '+renewal+';', '42501',viewer);
-  const eventId=runSql('select '+renewal,editorSession);
-  expectSqlError('perform '+renewal+';', '40001',editorSession);
-  assert.equal(runSql(`select event_metadata->>'next_action' from public.ops_events where id='${eventId}'`,viewer),'Verify source');
+  expectSqlError('perform ' + renewal + ';', '42501', viewer);
+  const eventId = runSql('select ' + renewal, editorSession);
+  expectSqlError('perform ' + renewal + ';', '40001', editorSession);
+  assert.equal(
+    runSql(`select event_metadata->>'next_action' from public.ops_events where id='${eventId}'`, viewer),
+    'Verify source',
+  );
   candidate('rollback_renewals');
-  expectSqlError('perform '+renewal+';', '42501',editorSession);
+  expectSqlError('perform ' + renewal + ';', '42501', editorSession);
   console.log('[3B] Renewal role, atomic append, stale version, readback and revocation passed.');
   candidate('20261213092000_import');
   candidate('20261213092100_bills');
   candidate('20261213092200_references');
-  const importCall="perform public.ops_master_backlog_import('preview','{}');";
-  expectSqlError(importCall, '42501',viewer);
-  expectSqlError(importCall, '42501',{role:'anon'});
+  const importCall = "perform public.ops_master_backlog_import('preview','{}');";
+  expectSqlError(importCall, '42501', viewer);
+  expectSqlError(importCall, '42501', { role: 'anon' });
   candidate('test_import');
   runSql(`insert into public.lease_reference_documents(source_name,drive_file_id,drive_folder_id,drive_url,sha256,size_bytes,page_count)
     values('Test reference','example','test','https://drive.google.com/file/d/example/view',repeat('a',64),10,10);
     insert into ops_bill_private.rules(id,rule_key,label,recipient,day_from,day_through,kind,instructions,start_month,source_ref)
     values('dddddddd-0000-4000-8000-000000000001','demo','Demo','Example',1,3,'payment','Verify','2025-01-01','demo');`);
-  const refs=JSON.parse(runSql('select public.ops_lease_references()',viewer));
-  assert.equal(refs[0].source_name,'Test reference');
-  assert.equal(refs[0].drive_url,undefined);
-  expectSqlError('perform 1 from public.lease_reference_documents;', '42501',viewer);
-  expectSqlError('perform public.ops_lease_references();','42501',{role:'authenticated',claims:INACTIVE});
-  const record=(action,revision)=>`public.ops_bill_reminder_record('dddddddd-0000-4000-8000-000000000001','2025-01-01','${action}',${revision},'Test note')`;
-  const reminder=record('reminded',0);
-  expectSqlError('perform '+reminder+';', '42501',viewer);
-  expectSqlError('perform 1 from ops_bill_private.rules;','42501',editorSession);
-  const race=sql=>new Promise(resolve=>execFile('psql',[...psqlArgs,'-c',`begin;${sessionSetup('authenticated',EDITOR)} select ${sql};select pg_sleep(0.1);commit;`],psqlOptions,(e,out,err)=>resolve(e?err:'ok')));
-  const results=await Promise.all([race(reminder),race(reminder)]);
-  assert.equal(results.filter(x=>x==='ok').length,1);
-  assert.match(results.find(x=>x!=='ok'),/40001/);
-  const receipt=JSON.parse(runSql("select "+record('verified',1),editorSession));
-  const bills=JSON.parse(runSql('select public.ops_bill_reminders()',viewer));
-  assert.equal(bills.can_edit,false);
-  assert.equal(bills.occurrences[0].last_event_id,receipt.last_event_id);
-  assert.equal(JSON.parse(runSql("select "+record('reopened',2),editorSession)).verified_at,null);
+  const refs = JSON.parse(runSql('select public.ops_lease_references()', viewer));
+  assert.equal(refs[0].source_name, 'Test reference');
+  assert.equal(refs[0].drive_url, undefined);
+  expectSqlError('perform 1 from public.lease_reference_documents;', '42501', viewer);
+  expectSqlError('perform public.ops_lease_references();', '42501', {
+    role: 'authenticated',
+    claims: INACTIVE,
+  });
+  const record = (action, revision) =>
+    `public.ops_bill_reminder_record('dddddddd-0000-4000-8000-000000000001','2025-01-01','${action}',${revision},'Test note')`;
+  const reminder = record('reminded', 0);
+  expectSqlError('perform ' + reminder + ';', '42501', viewer);
+  expectSqlError('perform 1 from ops_bill_private.rules;', '42501', editorSession);
+  const race = (sql) =>
+    new Promise((resolve) =>
+      execFile(
+        'psql',
+        [
+          ...psqlArgs,
+          '-c',
+          `begin;${sessionSetup('authenticated', EDITOR)} select ${sql};select pg_sleep(0.1);commit;`,
+        ],
+        psqlOptions,
+        (e, out, err) => resolve(e ? err : 'ok'),
+      ),
+    );
+  const results = await Promise.all([race(reminder), race(reminder)]);
+  assert.equal(results.filter((x) => x === 'ok').length, 1);
+  assert.match(
+    results.find((x) => x !== 'ok'),
+    /40001/,
+  );
+  const receipt = JSON.parse(runSql('select ' + record('verified', 1), editorSession));
+  const bills = JSON.parse(runSql('select public.ops_bill_reminders()', viewer));
+  assert.equal(bills.can_edit, false);
+  assert.equal(bills.occurrences[0].last_event_id, receipt.last_event_id);
+  assert.equal(JSON.parse(runSql('select ' + record('reopened', 2), editorSession)).verified_at, null);
   candidate('rollback_operations');
-  for(const call of [importCall,'perform '+reminder+';','perform public.ops_bill_reminders();','perform public.ops_lease_references();'])
-    expectSqlError(call,'42501',editorSession);
-  assert.equal(runSql('select count(*) from ops_bill_private.events'),'3');
-  assert.equal(runSql('select count(*) from ops_intake_private.master_backlog_imports'),'1');
+  for (const call of [
+    importCall,
+    'perform ' + reminder + ';',
+    'perform public.ops_bill_reminders();',
+    'perform public.ops_lease_references();',
+  ])
+    expectSqlError(call, '42501', editorSession);
+  assert.equal(runSql('select count(*) from ops_bill_private.events'), '3');
+  assert.equal(runSql('select count(*) from ops_intake_private.master_backlog_imports'), '1');
   console.log('[3C] Import, stale/replay, concurrent bills, provenance, denial and revocation passed.');
 
+  // Pre-write rollback MUST REFUSE now that receipts & events exist!
   runPsqlFile('02_rollback_pre_writes_restore_stub.sql', { expectFailureCode: '55000' });
 
   assert.throws(() => runPsqlFile(rollbackFile, { expectFailureCode: '42501' }), /Wrong SQLSTATE/);

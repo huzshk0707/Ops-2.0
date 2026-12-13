@@ -39,7 +39,7 @@
   }
   const address = (prop, unit) => {
     const raw = unit?.unit_label && unit.unit_label !== 'MAIN' ? unit.unit_label : '';
-    const label = /^\\d+[A-Za-z]?$/.test(raw) ? 'Unit ' + raw : raw;
+    const label = /^\d+[A-Za-z]?$/.test(raw) ? 'Unit ' + raw : raw;
     return [prop?.street_address || 'Unknown address', label].filter(Boolean).join(' · ');
   };
   function summary(target, items) {
@@ -87,7 +87,7 @@
         data.tasks.filter((x) => x.workflow_key === 'renewal' && x.status === 'pending').length,
         'Pending tasks',
       ],
-      [all.filter((x) => !x.unit_id).length, 'Whole-property cases'],
+      [all.filter((x) => !x.unit_id && x.property_id).length, 'Whole-property cases'],
     ]);
     const host = $('ops-renewals-list');
     host.replaceChildren();
@@ -100,7 +100,7 @@
     )) {
       const u = index.u.get(r.unit_id),
         p = index.p.get(r.property_id || u?.property_id);
-      const label = address(p, u),
+      const label = r.display || address(p, u),
         tracked = currentFor(r.id),
         hay = [
           r.oak_record_id,
@@ -123,7 +123,7 @@
       b.className = 'property-record';
       b.dataset.caseId = r.id;
       b.append(
-        text('strong', `${r.oak_record_id} · ${label}`),
+        text('strong', `${r.oak_record_id || 'Case'} · ${label}`),
         text(
           'span',
           [r.category, tracked ? window.OpsRenewalTrackingRules.label(tracked.status) : r.action_status]
@@ -142,11 +142,15 @@
         const pane = $('ops-renewals-detail');
         pane.replaceChildren();
         pane.append(
-          text('h3', `${r.oak_record_id} · ${label}`),
+          text('h3', `${r.oak_record_id || 'Case'} · ${label}`),
           detailLine('Category', r.category),
           detailLine(
             'Current Ops tracking',
-            tracked ? window.OpsRenewalTrackingRules.label(tracked.status) : 'No updates in Ops yet',
+            tracked
+              ? window.OpsRenewalTrackingRules.label(tracked.status)
+              : data.demo
+                ? 'No updates in Ops yet'
+                : 'History unavailable',
           ),
           detailLine('Next Ops action', tracked?.nextAction || 'Not set'),
           detailLine('Imported Master action status', r.action_status),

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { directoryItems, type Directory } from '../notices/directory';
-import { contacts, draft, fields, saveDemo, verifyProperty, type Form } from './portfolio';
+import { contacts, draft, fields, saveDemo, verifyProperty, type Form } from './propertyModel';
 import type { NoticeSource } from '../notices/NoticeStudio';
 
 function Editor({

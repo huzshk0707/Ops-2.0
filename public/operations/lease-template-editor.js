@@ -56,7 +56,7 @@
  const approveButton=button('Approve reviewed preparation',approve),retryButton=button('Retry identical request',retry);retryButton.hidden=true;
  actions.append(listButton,loadButton,saveButton,readyButton,approveButton,retryButton);saveHost.append(actions);
  const status=el('p');status.id='lease-template-status';status.setAttribute('role','status');saveHost.append(status);
- saveHost.append(el('p','Save uses the existing authenticated staff session and selected unit/lease. Saving never creates a new property, changes a lease, sends email or signs anything. Approval is for the exact preparation, not evidence of execution or payment. Saved details can be resumed; attach the same original PDF/font again after reloading.'));
+ saveHost.append(el('p','Managed saving, history and approvals are unavailable. Keep this tool open while editing.'));
  D.getHost().append(saveHost);
  const finalButton=document.getElementById('newlease-download');finalButton.textContent='Ten-page export unavailable';finalButton.disabled=true;finalButton.title='Unavailable pending approval of the original and backend.';
  const limits=document.querySelector('.lease-draft-limitations');if(limits){const paragraphs=limits.querySelectorAll('p');paragraphs[0].textContent='Working edits remain temporary until Save as Draft succeeds. Saved details can be resumed from this unit; original PDF bytes stay with you or in the authorized document source.';paragraphs[1].textContent='Ten-page export requires the exact approved blank original, reviewed field positions, a saved Ready preparation and explicit native approval. PDFs remain unsigned; nothing is emailed.';}

@@ -26,6 +26,8 @@ async function main() {
 
   try {
     context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    // Optional offline rehearsal. Only the external font stylesheet is replaced.
+    if(process.env.OAK_OFFLINE==='1')await context.route('https://fonts.googleapis.com/**',route=>route.fulfill({contentType:'text/css',body:''}));
     await context.tracing.start({ screenshots: true, snapshots: true });
     page = await context.newPage();
 

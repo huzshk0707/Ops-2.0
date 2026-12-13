@@ -1,7 +1,7 @@
-import type {Bridge,Reference} from "../tools/operations";
+import type { Bridge, Reference } from '../tools/operations';
 import { memoryDraft, remember } from './drafts';
 import type { RawSupabaseRenewalRow } from '../services/supabaseMappers';
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Files, FolderOpen, Download, Plus, Upload } from 'lucide-react';
 import type { OpsTask } from '../types/ops';
 import { addUnits, directoryItems, fictionalDirectory, type Directory } from './directory';
@@ -23,10 +23,14 @@ import './studio.css';
 
 export interface NoticeSource {
   storageKey: string;
-  bridge?:Bridge;references?:Reference[];
-  journal?:unknown[];tasks?:OpsTask[];version?:string;
+  bridge?: Bridge;
+  references?: Reference[];
+  journal?: unknown[];
+  tasks?: OpsTask[];
+  version?: string;
   update?: (d: Directory) => void;
-  cases?: RawSupabaseRenewalRow[];
+  watchId?: string;
+  cases?: (RawSupabaseRenewalRow & { watchId?: string; linkedTask?: string | null })[];
   selectedUnit?: string;
   demo?: boolean;
   partial?: boolean;
@@ -37,8 +41,8 @@ const steps = ['Select units', 'Edit details', 'Review & export'];
 const warning = 'Local saving unavailable. Export JSON before leaving.';
 function read(key: string) {
   try {
-    const legacy = key && localStorage.getItem(key);
-    const stored = key === 'ops.notices.demo' ? legacy : (memoryDraft(key) ?? legacy);
+    // Quarantine earlier persistent copies. Import remains an explicit reviewed action.
+    const stored = key === 'ops.notices.demo' ? localStorage.getItem(key) : memoryDraft(key);
     return { batch: stored ? decodeBatch(stored, true) : emptyBatch(), stored, warning: '' };
   } catch {
     return { batch: emptyBatch(), stored: null, warning: 'Cannot open saved drafts. ' + warning };
@@ -69,16 +73,21 @@ export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boun
   const file = useRef<HTMLInputElement>(null);
   const n = batch.notices.find((item) => item.id === batch.selected);
   const full = batch.notices.length >= 250;
+  // Move focus at commit. A delayed animation frame can steal it from the first correction.
+  const navigating = useRef(false);
+  useLayoutEffect(() => {
+    if (!navigating.current || busy) return;
+    navigating.current = false;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'start' });
+  });
   if (!storageKey || !directory) return <p>Reconnect to load your notice workspace.</p>;
 
   function go(next: number) {
     setStep(next);
     setFeedback('');
     setError('');
-    requestAnimationFrame(() => {
-      heading.current?.focus({ preventScroll: true });
-      heading.current?.scrollIntoView({ block: 'start' });
-    });
+    navigating.current = true;
   }
   function update(next: Batch) {
     current.current = next;

@@ -1,4 +1,5 @@
-import {testOperations} from './operations-browser.mjs';
+import { verifyBoundaries } from './verify-tool-boundaries.mjs';
+import { testOperations } from './operations-browser.mjs';
 import { compareLeases } from './compare-leases.mjs';
 import { leaseFlow } from './lease-browser.mjs';
 import { chromium } from 'playwright';
@@ -8,10 +9,15 @@ const dir = 'playwright-artifacts/phase3';
 fs.mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH });
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:4173';
+assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/);
 const errors = [];
 try {
+  await verifyBoundaries(browser, base);
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.route('https://fonts.googleapis.com/**', (route) =>
+      route.fulfill({ contentType: 'text/css', body: '' }),
+    );
     page.setDefaultTimeout(6000);
     page.on('pageerror', (e) => (console.error(e.message), errors.push(e.message)));
     page.on('dialog', (d) => d.accept());
@@ -50,9 +56,24 @@ try {
     if (width === 1440) await leaseFlow(page, dir, 'v2');
     await click('Return to Focus');
     assert.equal(await page.locator('#focus-task-title').innerText(), original);
-    await testOperations(page,open,click,shot,width);
+    await testOperations(page, open, click, shot, width);
     await click('Return to Focus');
-    assert.equal(await page.locator('#focus-task-title').innerText(),original);
+    assert.equal(await page.locator('#focus-task-title').innerText(), original);
+    if (width === 1440) {
+      await page.goto(base + '/?stage=scan', { waitUntil: 'networkidle' });
+      await page
+        .getByRole('tab', { name: /Renewal Watch/ })
+        .first()
+        .click();
+      await click('Open in Renewals');
+      await page
+        .frameLocator('iframe[title="Lease tools"]')
+        .locator('#ops-renewals-detail')
+        .filter({ hasText: 'ren-1' })
+        .waitFor();
+      await click('Return to Focus');
+      assert.equal(await page.locator('#focus-task-title').innerText(), original);
+    }
     await page.close();
   }
   await compareLeases(browser, base, dir);

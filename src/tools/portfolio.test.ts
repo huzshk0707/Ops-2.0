@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { demoDirectory, draft, saveDemo, verifyProperty, normalize } from './portfolio';
+import { demoDirectory, draft, saveDemo, verifyProperty, normalize } from './propertyModel';
 import { emailLookup, directoryItems } from '../notices/directory';
 import { remember, purgeDraft, memoryDraft } from '../notices/drafts';
 test('Property version, duplicate, optional addressee, normalization and failed readback', () => {
