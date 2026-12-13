@@ -1,0 +1,525 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  GitMerge,
+  ShieldCheck,
+} from 'lucide-react';
+import {
+  detectMissingFieldFlags,
+  hasRecordedDependency,
+  isTaskActive,
+  sliceDeckWindow,
+  sortFocusQueue,
+} from '../domain/opsEngine';
+import type {
+  IntakeProposal,
+  OpsModuleId,
+  OpsTask,
+  PriorityLevel,
+  RenewalWatchItem,
+  SodApprovalProof,
+  WaitingParty,
+} from '../types/ops';
+
+type ScanTab = 'intake' | 'priority' | 'waiting' | 'renewals';
+
+interface ScanStageProps {
+  easternDay: string;
+  tasks: OpsTask[];
+  approvedQueueIds: string[];
+  intakeProposals: IntakeProposal[];
+  renewals: RenewalWatchItem[];
+  sodApproval: SodApprovalProof | null;
+  onApproveIntake: (proposalId: string, mode: 'merge' | 'create') => void;
+  onParkIntake: (proposalId: string) => void;
+  onDismissIntake: (proposalId: string) => void;
+  onToggleQueueMembership: (taskId: string) => void;
+  onJumpToFocusTask: (taskId: string) => void;
+  onResolveWaiting: (taskId: string) => void;
+  onOpenModuleForTask: (mod: OpsModuleId, taskId: string | null) => void;
+  onApproveSodAndFocus: () => void;
+}
+
+const WAITING_PARTIES: Array<'All' | WaitingParty> = ['All', 'Leslie', 'Garry', 'Tenant', 'Vendor'];
+
+export function ScanStage({
+  easternDay,
+  tasks,
+  approvedQueueIds,
+  intakeProposals,
+  renewals,
+  sodApproval,
+  onApproveIntake,
+  onParkIntake,
+  onDismissIntake,
+  onToggleQueueMembership,
+  onJumpToFocusTask,
+  onResolveWaiting,
+  onOpenModuleForTask,
+  onApproveSodAndFocus,
+}: ScanStageProps) {
+  const [tab, setTab] = useState<ScanTab>('intake');
+  const [page, setPage] = useState(0);
+  const [levelFilter, setLevelFilter] = useState<'all' | PriorityLevel>('all');
+  const [partyFilter, setPartyFilter] = useState<'All' | WaitingParty>('All');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const pendingIntake = useMemo(
+    () => intakeProposals.filter((p) => p.status === 'pending_review'),
+    [intakeProposals],
+  );
+
+  const actionableTasks = useMemo(() => {
+    const sorted = sortFocusQueue(tasks, easternDay);
+    if (levelFilter === 'all') return sorted;
+    return sorted.filter((t) => t.priorityLevel === levelFilter);
+  }, [tasks, easternDay, levelFilter]);
+
+  const waitingTasks = useMemo(() => {
+    const waiting = tasks.filter((t) => isTaskActive(t) && hasRecordedDependency(t));
+    if (partyFilter === 'All') return waiting;
+    return waiting.filter((t) => t.waitingOn === partyFilter);
+  }, [tasks, partyFilter]);
+
+  const switchTab = (next: ScanTab) => {
+    setTab(next);
+    setPage(0);
+  };
+
+  const intakeSlice = sliceDeckWindow(pendingIntake, page, 3);
+  const prioritySlice = sliceDeckWindow(actionableTasks, page, 3);
+  const waitingSlice = sliceDeckWindow(waitingTasks, page, 3);
+  const renewalSlice = sliceDeckWindow(renewals, page, 3);
+
+  const copyFollowUpDraft = async (task: OpsTask) => {
+    const draft = `Hi ${task.waitingOn ?? 'team'}, checking in on ${task.code} (${[task.propertyLabel, task.unitLabel].filter(Boolean).join(' ') || 'property'}): ${task.blockedReason ?? task.nextAction}`;
+    try {
+      await navigator.clipboard.writeText(draft);
+    } catch {
+      // Fallback gracefully in restricted clipboard contexts
+    }
+    setCopiedId(task.id);
+    setTimeout(() => setCopiedId((prev) => (prev === task.id ? null : prev)), 2000);
+  };
+
+  const activeSlice =
+    tab === 'intake'
+      ? intakeSlice
+      : tab === 'priority'
+        ? prioritySlice
+        : tab === 'waiting'
+          ? waitingSlice
+          : renewalSlice;
+
+  const activeTotal =
+    tab === 'intake'
+      ? pendingIntake.length
+      : tab === 'priority'
+        ? actionableTasks.length
+        : tab === 'waiting'
+          ? waitingTasks.length
+          : renewals.length;
+
+  return (
+    <section aria-labelledby="scan-heading" className="mx-auto max-w-5xl px-6 py-8 space-y-6">
+      {/* Header Row with Single Primary CTA */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
+            STAGE 02 · SCAN &amp; SOD REVIEW
+          </p>
+          <h1 id="scan-heading" className="mt-1.5 font-display text-2xl font-semibold text-slate-100">
+            Triage tonight’s queue — 3 items at a time
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Review intake proposals, verify waiting-on dependencies, and lock your Start-of-Day plan.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onApproveSodAndFocus}
+          className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#38BDF8] px-5 text-sm font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] whitespace-nowrap shrink-0"
+        >
+          <span>{sodApproval ? 'Enter Focus' : 'Approve SOD & Enter Focus'}</span>
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Native SOD Proof Status Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800/90 bg-[#0A111D] px-4 py-3 text-xs">
+        <div className="flex items-center gap-2.5 text-slate-300">
+          <ShieldCheck className={`h-4 w-4 shrink-0 ${sodApproval ? 'text-emerald-400' : 'text-[#38BDF8]'}`} />
+          {sodApproval ? (
+            <span>
+              SOD approved natively ({sodApproval.schemaVersion}) · {approvedQueueIds.length} queued · Proof{' '}
+              <span className="font-mono-tabular text-slate-400">{sodApproval.contentHash.slice(0, 12)}</span>
+            </span>
+          ) : (
+            <span>
+              Draft SOD for {easternDay} ({approvedQueueIds.length} tasks queued) · Native staff approval required before lock
+            </span>
+          )}
+        </div>
+        <span className="text-slate-500">Zero auto-sends · Updates existing tasks in place</span>
+      </div>
+
+      {/* Segmented Tabs */}
+      <div
+        role="tablist"
+        aria-label="Scan triage sections"
+        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-[#0A111D] p-1.5"
+      >
+        {(
+          [
+            { id: 'intake', label: `Intake Review (${pendingIntake.length})` },
+            { id: 'priority', label: `Priority L1–L3 (${actionableTasks.length})` },
+            { id: 'waiting', label: `Waiting On (${waitingTasks.length})` },
+            { id: 'renewals', label: `Renewal Watch (${renewals.length})` },
+          ] as Array<{ id: ScanTab; label: string }>
+        ).map((item) => (
+          <button
+            key={item.id}
+            role="tab"
+            type="button"
+            aria-selected={tab === item.id}
+            onClick={() => switchTab(item.id)}
+            className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              tab === item.id
+                ? 'bg-[#38BDF8]/16 text-slate-100 ring-1 ring-[#38BDF8]/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Sub-filters for Priority & Waiting On */}
+      {tab === 'priority' && (
+        <div className="flex items-center gap-2 text-xs">
+          <span className="text-slate-400">Priority filter:</span>
+          {(['all', 1, 2, 3] as const).map((lvl) => (
+            <button
+              key={String(lvl)}
+              type="button"
+              onClick={() => {
+                setLevelFilter(lvl);
+                setPage(0);
+              }}
+              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                levelFilter === lvl
+                  ? 'bg-slate-800 text-slate-100'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {lvl === 'all' ? 'All levels' : `Level ${lvl}`}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === 'waiting' && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-slate-400">Waiting on:</span>
+          {WAITING_PARTIES.map((party) => (
+            <button
+              key={party}
+              type="button"
+              onClick={() => {
+                setPartyFilter(party);
+                setPage(0);
+              }}
+              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                partyFilter === party
+                  ? 'bg-slate-800 text-slate-100'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {party}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Window Cap Header (Max 3 Actionable Items) */}
+      <div className="flex items-center justify-between text-xs text-slate-400">
+        <span>
+          Showing {activeSlice.startNum}–{activeSlice.endNum} of {activeTotal} (3-item calm window)
+        </span>
+        {activeSlice.totalPages > 1 && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={activeSlice.page === 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-800 px-2.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              Prev 3
+            </button>
+            <span className="font-mono-tabular text-slate-400">
+              {activeSlice.page + 1} / {activeSlice.totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={activeSlice.page >= activeSlice.totalPages - 1}
+              onClick={() => setPage((p) => p + 1)}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-800 px-2.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
+            >
+              Next 3
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Tab Content — Max 3 Cards Visible */}
+      <div className="space-y-3" data-testid="scan-window-list">
+        {tab === 'intake' && (
+          <>
+            {intakeSlice.visible.length === 0 ? (
+              <div className="hud-panel rounded-xl p-8 text-center">
+                <CheckCircle2 className="mx-auto h-6 w-6 text-emerald-400" />
+                <p className="mt-2 text-sm font-medium text-slate-200">
+                  Intake review clear
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  All structured proposals from Brain intake have been reviewed.
+                </p>
+              </div>
+            ) : (
+              intakeSlice.visible.map((proposal) => {
+                const matched = proposal.matchedTaskId
+                  ? tasks.find((t) => t.id === proposal.matchedTaskId)
+                  : null;
+                const missingFields: string[] = [];
+                if (!proposal.propertyLabel) missingFields.push('Property blank');
+                if (!proposal.unitLabel) missingFields.push('Unit blank');
+                if (!proposal.category) missingFields.push('Category blank');
+                if (proposal.reportedAmountCents === null && proposal.category === 'Notice') {
+                  missingFields.push('Balance blank — verify REI Hub');
+                }
+                return (
+                  <article key={proposal.id} className="hud-panel rounded-xl p-5 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <p className="text-xs text-slate-400">
+                          <span className="font-mono-tabular text-slate-300">{proposal.code}</span>
+                          {' · '}
+                          {proposal.source}
+                          {' · '}
+                          {proposal.receivedAtLabel}
+                          {' · '}
+                          Level {proposal.priorityLevel}
+                          {' · '}
+                          {[proposal.propertyLabel, proposal.unitLabel].filter(Boolean).join(' ') || 'Unassigned property'}
+                        </p>
+                        <h2 className="font-display text-base font-semibold text-slate-100">
+                          {proposal.title}
+                        </h2>
+                        <p className="text-sm text-slate-300">{proposal.proposedAction}</p>
+                      </div>
+                    </div>
+
+                    {/* Explicit Anti-Guessing & Deposit Flags */}
+                    {(missingFields.length > 0 || proposal.depositUnverified) && (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-amber-300">
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          Flagged before approval:
+                        </span>
+                        {proposal.depositUnverified && (
+                          <span>Deposit report only — funds NOT verified credited</span>
+                        )}
+                        {missingFields.map((flag) => (
+                          <span key={flag}>· {flag}</span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {matched ? (
+                          <button
+                            type="button"
+                            onClick={() => onApproveIntake(proposal.id, 'merge')}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#38BDF8]/40 bg-[#38BDF8]/12 px-3.5 text-xs font-medium text-slate-100 hover:bg-[#38BDF8]/20 whitespace-nowrap"
+                          >
+                            <GitMerge className="h-3.5 w-3.5 text-[#38BDF8]" />
+                            Update existing {matched.code}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onApproveIntake(proposal.id, 'create')}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#38BDF8]/40 bg-[#38BDF8]/12 px-3.5 text-xs font-medium text-slate-100 hover:bg-[#38BDF8]/20 whitespace-nowrap"
+                          >
+                            <Check className="h-3.5 w-3.5 text-[#38BDF8]" />
+                            Approve into Queue
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onParkIntake(proposal.id)}
+                          className="h-9 rounded-lg border border-slate-700/80 px-3 text-xs text-slate-300 hover:border-slate-600 hover:text-white whitespace-nowrap"
+                        >
+                          Park for later
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDismissIntake(proposal.id)}
+                          className="h-9 px-2.5 text-xs text-slate-400 hover:text-slate-200 whitespace-nowrap"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                      {matched && (
+                        <span className="text-[11px] text-slate-400">
+                          Duplicate guard: matched open {matched.code}
+                        </span>
+                      )}
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </>
+        )}
+
+        {tab === 'priority' &&
+          prioritySlice.visible.map((task) => {
+            const inQueue = approvedQueueIds.includes(task.id);
+            const flags = detectMissingFieldFlags(task);
+            return (
+              <article key={task.id} className="hud-panel rounded-xl p-5 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="text-xs text-slate-400">
+                      <span className="font-mono-tabular text-slate-300">{task.code}</span>
+                      {' · '}
+                      Level {task.priorityLevel}
+                      {' · '}
+                      {[task.propertyLabel, task.unitLabel].filter(Boolean).join(' ') || 'Unassigned'}
+                      {task.dueDate ? ` · Due ${task.dueDate}` : ' · Undated actionable'}
+                    </p>
+                    <h2 className="font-display text-base font-semibold text-slate-100">
+                      {task.title}
+                    </h2>
+                    <p className="text-sm text-slate-300">{task.nextAction}</p>
+                  </div>
+                </div>
+                {flags.length > 0 && (
+                  <p className="text-xs text-amber-300">
+                    Flags: {flags.join(' · ')}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onToggleQueueMembership(task.id)}
+                      className={`h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                        inQueue
+                          ? 'border-[#38BDF8]/40 bg-[#38BDF8]/12 text-slate-100'
+                          : 'border-slate-700 text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      {inQueue ? 'In Tonight’s Queue' : 'Add to Tonight’s Queue'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onJumpToFocusTask(task.id)}
+                      className="h-9 rounded-lg border border-slate-700 px-3 text-xs text-slate-300 hover:text-white whitespace-nowrap"
+                    >
+                      Focus Now →
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
+        {tab === 'waiting' &&
+          (waitingSlice.visible.length === 0 ? (
+            <div className="hud-panel rounded-xl p-8 text-center text-sm text-slate-400">
+              No recorded waiting-on dependencies match this filter.
+            </div>
+          ) : (
+            waitingSlice.visible.map((task) => (
+              <article key={task.id} className="hud-panel rounded-xl p-5 space-y-3">
+                <div className="space-y-1">
+                  <p className="text-xs text-slate-400">
+                    <span className="font-mono-tabular text-slate-300">{task.code}</span>
+                    {' · '}
+                    <span className="text-amber-300 font-medium">Waiting on {task.waitingOn}</span>
+                    {task.waitingSinceHours !== null ? ` · ${task.waitingSinceHours}h elapsed` : ''}
+                    {' · '}
+                    {[task.propertyLabel, task.unitLabel].filter(Boolean).join(' ')}
+                  </p>
+                  <h2 className="font-display text-base font-semibold text-slate-100">
+                    {task.title}
+                  </h2>
+                  <p className="text-sm text-slate-300">
+                    {task.blockedReason ?? task.nextAction}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => copyFollowUpDraft(task)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-3 text-xs text-slate-200 hover:border-[#38BDF8]/40 whitespace-nowrap"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    {copiedId === task.id ? 'Draft copied (manual send)' : 'Copy follow-up draft'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onResolveWaiting(task.id)}
+                    className="h-9 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-300 hover:bg-emerald-500/18 whitespace-nowrap"
+                  >
+                    Dependency cleared → Queue
+                  </button>
+                </div>
+              </article>
+            ))
+          ))}
+
+        {tab === 'renewals' &&
+          renewalSlice.visible.map((ren) => (
+            <article key={ren.id} className="hud-panel rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-xs text-slate-400">
+                  Lease ends <span className="font-mono-tabular text-slate-200">{ren.leaseEndDate}</span>
+                  {' · '}
+                  <span className={ren.daysRemaining <= 45 ? 'text-amber-300 font-medium' : 'text-slate-300'}>
+                    {ren.daysRemaining} days left
+                  </span>
+                  {' · '}
+                  {ren.status}
+                </p>
+                <h2 className="font-display text-base font-semibold text-slate-100">
+                  {ren.propertyLabel} {ren.unitLabel}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenModuleForTask('renewals', ren.linkedTaskId)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-3.5 text-xs font-medium text-slate-200 hover:border-[#38BDF8]/40 hover:text-white whitespace-nowrap"
+              >
+                <span>Open in Renewals</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </button>
+            </article>
+          ))}
+      </div>
+    </section>
+  );
+}

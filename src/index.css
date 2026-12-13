@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-canvas: #060a11;
+  --bg-well: #0a101b;
+  --bg-surface: rgba(13, 21, 35, 0.82);
+  --bg-surface-elevated: rgba(17, 27, 45, 0.92);
+  --border-hairline: rgba(148, 163, 184, 0.14);
+  --border-accent: rgba(56, 189, 248, 0.28);
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b9bb4;
+  --accent: #38bdf8;
+  --accent-bright: #5cc3fa;
+  --accent-ink: #041320;
+  --semantic-ok: #34d399;
+  --semantic-warn: #f59e0b;
+  --semantic-danger: #f87171;
+  --hud-glow: 0 0 24px rgba(56, 189, 248, 0.14);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  letter-spacing: 0.01em;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Calm HUD glass panel — single elevation, hairline border, never nested shadows */
+.hud-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  backdrop-filter: blur(12px);
+}
+
+.hud-panel-accent {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-accent);
+  box-shadow: var(--hud-glow);
+  backdrop-filter: blur(14px);
+}
+
+.hud-ambient-grid {
+  background-image:
+    radial-gradient(circle at 50% -10%, rgba(56, 189, 248, 0.08), transparent 52%),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.025) 1px, transparent 1px),
+    linear-gradient(to right, rgba(56, 189, 248, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 56px 56px, 56px 56px;
+}
+
+@keyframes hud-arc-sweep {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.hud-arc-orbit {
+  transform-origin: center;
+  animation: hud-arc-sweep 18s linear infinite;
+}
+
+/* Focus rings */
+:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Low-Stimulation Mode & prefers-reduced-motion */
+html[data-low-stim="true"] {
+  --accent: #52a9d4;
+  --accent-bright: #5eb3dc;
+  --border-accent: rgba(148, 163, 184, 0.24);
+  --hud-glow: none;
+}
+
+html[data-low-stim="true"] *,
+html[data-low-stim="true"] *::before,
+html[data-low-stim="true"] *::after {
+  animation-duration: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-low-stim="true"] .hud-panel,
+html[data-low-stim="true"] .hud-panel-accent {
+  backdrop-filter: none;
+  box-shadow: none;
+  background: #0c1320;
+}
+
+html[data-low-stim="true"] .hud-ambient-grid {
+  background-image: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-arc-orbit {
+    animation: none !important;
+  }
+}
+
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #060a11;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.36);
+}

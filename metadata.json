@@ -1,0 +1,6 @@
+{
+  "name": "Oaktown Ops",
+  "description": "Unified Oaktown property management operations platform combining the V2 Command Deck with verified V1 operational logic and Supabase contracts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
