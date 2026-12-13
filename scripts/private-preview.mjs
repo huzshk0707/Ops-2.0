@@ -34,7 +34,7 @@ if (!config.hostVerified || config.liveEnabled || config.writeTestEnabled !== wr
   throw Error('Private preview configuration refused.');
 const outDir = mkdtempSync(join(tmpdir(), 'ops-private-'));
 const options = {
-  mode: 'private-staging', envFile: false, build: { outDir, emptyOutDir: true },
+  mode: 'private-staging', envDir: false, build: { outDir, emptyOutDir: true },
   preview: { host: '127.0.0.1', port: 4196, strictPort: true, open: false, cors: false,
     headers: { 'Cache-Control': 'no-store', 'X-Frame-Options': 'SAMEORIGIN',
       'Content-Security-Policy': "connect-src 'self' " + ALLOWED_STAGING_ORIGIN + "; frame-ancestors 'self'" } },

@@ -24,6 +24,20 @@ function assertDirEmptyOrMissing(dirPath, label) {
   }
 }
 
+// A release checkout must be reproducible without floating tarball metadata.
+const packages = JSON.parse(fs.readFileSync('package-lock.json', 'utf8')).packages;
+for (const [name, pkg] of Object.entries(packages)) {
+  if (!name) continue;
+  if (!pkg.version || !/^sha512-[A-Za-z0-9+/]{86}==$/.test(pkg.integrity) ||
+      !pkg.resolved?.startsWith('https://registry.npmjs.org/')) {
+    throw Error('Unpinned package in lockfile: ' + name);
+  }
+}
+assertIncludes('src/tools/managed.ts', "MANAGED_TOOLS_AVAILABLE = import.meta.env?.MODE === 'private-staging';",
+  'Tool availability requires the private staging build');
+assertIncludes('src/services/brainRead.ts', 'MANAGED_KNOWLEDGE_AVAILABLE = false;',
+  'Managed knowledge must remain inactive');
+
 // 1. Live Operations hard-disabled
 assertIncludes(
   'src/domain/v1Parity.ts',
