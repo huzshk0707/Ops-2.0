@@ -1,7 +1,8 @@
 # Oaktown Ops — Integration Status Audit (Supabase, ChatGPT & Oaktown Brain)
 
-**Audit Date:** 2026-12-12 (Phase 1C-A.1 Review Corrections & Executable Database Acceptance)  
-**Permanent Development Repo:** `huzshk0707/Ops-2.0` (`main` baseline `d38d2662ca610ce2b36615c6157247f1fbf5dbfc`, PR #3 head `48adad503e2b5dea30adfe557e33ff2646d18eab`; `main` hosted CI run `49059072308` green)  
+**Audit Date:** 2026-12-13 (Phase 1C-A.2 disposable database acceptance)
+
+**Permanent Development Repo:** `huzshk0707/Ops-2.0` (`main` baseline `d38d2662ca610ce2b36615c6157247f1fbf5dbfc`, PR #3 implementation `e2195b2e3997228bcdc82e1ded9c1b4ace5dc2d8`; `main` hosted CI run `49059072308` green)
 **Historical Reference Commits:** V1 `Oaktown-ops` @ `d1c01a334e3c0a2b2c272cedc602569ef5002522` · Original V2 `OAK-OPS-` @ `2adb686eda978e48fb5800ed626662a75cef4678`
 
 > **Evidence Discipline:** Several backend telemetry figures recorded in V1 repository documentation (OAuth client/consent counts, Page 8 migration deployment state, `oaktown-task-api` Edge Function v3 status, and ChatGPT Go plan eligibility) are **dated historical Nov 22, 2026 V1 audit findings**. Current live state on Supabase/OpenAI dashboards was **not** queried by this builder and remains unverified until directly inspected by the owner.
@@ -15,6 +16,8 @@
 | --- | --- | --- | --- |
 | **Production (V1 Live)** | `wjdzaexhhjsjtdgxivyw` (`https://wjdzaexhhjsjtdgxivyw.supabase.co`) | `ACTIVE_HEALTHY` *(dated historical V1 record; not queried here)* | **STRICTLY UNTOUCHED & HARD-BLOCKED IN STAGING CLIENT.** Continues powering V1 (`https://huzshk0707.github.io/Oaktown-ops/`). Zero requests, zero migrations, zero Auth edits, zero writes from `Ops-2.0`. |
 | **Dedicated Staging (`Ops-2.0` Read-Only + Opt-In Write-Test)** | `plfzlbuoqqxfckslfrev` (`https://plfzlbuoqqxfckslfrev.supabase.co`) | **Phase 1B Viewer Read-Only Verified** (Huzy loaded 4 tasks, 2 properties, 2 units, 1 renewal, 4 events, empty SOD stub); **Phase 1C-B Writes Gated on Schema Manifest Preflight** | Sole allowlisted host in `supabaseClient.ts` (HTTP redirects blocked fail-closed). Staging Write-Test stays **OFF by default** (`VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="false"`). Complete executable SQL candidates & two-mode rollback/revocation plans live outside auto-deploy paths under `docs/sql/phase1c-candidate/` and are tested against disposable PostgreSQL 16+ in CI (`scripts/verify-sql-disposable.mjs`). Owner must run `00_preflight_readonly_checks.sql` before approving Phase 1C-B. |
+
+The December 13 read-only catalog comparison confirmed the six-table staging foundation. Lease and tenancy relations are absent and their task and renewal links are constrained to null. The [staging compatibility review](STAGING-PHASE1C-MIGRATION-PROPOSAL.md) distinguishes that scope from the V1 inventory below. Disposable acceptance does not authorize or verify remote writes.
 
 ### Verified V1 Schema, Migrations & RPC Contracts (Source Inspection of 14 Migrations + 5 Core Schemas)
 - **Auth & Staff RBAC:** `public.staff_memberships` (`is_active`, `role in ('admin','editor','viewer')`) with table-level RLS (`ops_staff_read_*`). `Ops-2.0` upgrades client session handling from `localStorage` (`cloud.js`) to memory-only JWT storage (`supabaseClient.ts`) with monotonic `sessionEpoch` race protection and strict non-promotion between `staging_readonly` and `staging_write_test`.
