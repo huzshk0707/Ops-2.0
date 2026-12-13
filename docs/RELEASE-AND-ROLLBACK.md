@@ -1,5 +1,13 @@
 # Oaktown Ops — Release Safety, Staging Verification & Rollback Plan
 
+## Phase 3 review checklist
+
+- [ ] Independently compare [development evidence](PHASE3-PARITY.md) to V1 and verify private source ownership, confidentiality and approved blank versions. Keep all new writes gated.
+- [ ] Before separate managed acceptance review the [candidate preconditions and revocation paths](sql/phase3-candidate/README.md), account isolation, permission loss, competing saves, audit readback, duplicate codes and recovery. Preserve null-only task/renewal links. The previous backup waiver does not prove recoverability.
+- [ ] Verify migrated drafts and legacy download/removal on a private device. Managed working drafts are transient. A crash, expiry or reload can lose in-memory work. Downloaded JSON, statement exports and documents can contain sensitive information. Confirm retention, deletion and shared-device policy before use.
+- [ ] Verify current leases and parties, attribution, private Drive permissions and print output in consolidated acceptance. Keep full lease export and migration 20261116060547 disabled.
+- [ ] To back out this unmerged application change, return to PR #4 at 813ea5f. No remote database rollback is needed. If later approved separately, revoke only the installed candidate entry points and preserve all history. Avoid reopening older persistent draft behavior on a shared machine.
+
 ## December 13 staging checkpoint and remaining release gates
 
 The [registry installation receipt](https://github.com/huzshk0707/Ops-2.0/blob/0773f425b2fd67e4d022ed20b09fba6762825a55/builder-prompts/phase-1c-b-installation-checkpoint.md) records `20261213055130_phase1c_reviewed_execution_staging` after foundation `20261207193908`. It identifies blob `d635ef45823beaa3c597356c47227f8c4619b5a7` at PR #3 head `7e0bac0`. Catalog verification preserved the six table fingerprints, two Viewers and all records. Do not reinstall. No remote checks ran as part of Phase 2.

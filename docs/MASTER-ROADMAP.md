@@ -24,16 +24,19 @@
   - **Phase 1C-B** — Migration `20261213055130` installed on Staging. Owner waived backup. Managed testing remains open.
 - **Release gate** — Preserve Viewer access. Dedicated Editor provisioning and real managed write/readback acceptance move to consolidated testing. Keep all writes off during module development.
 
-### Phase 2 — Notices & Working Document Generators ([in review](NOTICES-PARITY.md))
+### Phase 2 — Notices & Working Document Generators ([development accepted](NOTICES-PARITY.md))
 - **Goal:** Migrate the complete working V1 notice system into V2's design system without removing or simplifying any working capability.
 - **Scope:** Property/unit selection, individual & bulk notices (`notice-bulk-model.js`), exact recipient/address handling, recorded balance input & local CSV statement import (`notice-statement.js`), draft editor & persistence, JSON import/export, 7-day Notice PDF, batch ZIP, copy-message, and USPS PS Form 3877 Firm Book PDF including **PR #98** field-specific sender/recipient review and verbatim mailing lines.
 - **Exit Gate:** Side-by-side fictional fixture comparison proves V1 and V2 PDFs/ZIPs/Firm Books match in rendered text, dimensions, pagination, address formatting, and download behavior. Zero automated sends.
 
 ### Phase 3 — Portfolio, Leases, Renewals & Additional Operational Tools
+
+[Draft PR #5](https://github.com/huzshk0707/Ops-2.0/pull/5) on #4 is ready for independent development review. See [checkpoint evidence and managed dependencies](PHASE3-PARITY.md). The next assignment after that review is Phase 4. Do not enable integrations or write access as part of Phase 3.
+
 - **Goal:** Migrate all remaining working V1 modules into V2 with accurate capability labeling and preserved safety gates.
 - **Scope:**
   - **Properties & Portfolio:** Property/unit directory, search/filter, multi-unit relationships, protected `save_property` editing, addressee workflows, staff role guards.
-  - **Leases & Renewals:** Renewal Watch, renewal case management, verified 5-page unsigned Renewal Lease PDF, New Lease Preparation, Page 8 / Room Condition editor, and Holding-Deposit DOCX/PDF packet. Preserve all V1 restrictions (full 10-page export disabled; Page 8 DB migration `20261116060547` untouched until separately authorized).
+  - **Leases & Renewals:** Renewal Watch, renewal case management, verified 5-page unsigned Renewal Lease PDF, New Lease Preparation, Page 8 / Room Condition editor, and holding-deposit DOCX with vendor PDF and email in the packet ZIP. Preserve all V1 restrictions (full 10-page export disabled; Page 8 DB migration `20261116060547` untouched until separately authorized).
   - **Additional Tools:** Listings Guide, Lead Handling Guide, Application Processing Guide, Guided Workflows, Monthly Bill Reminders (`ops_bill_reminders`), Master Backlog Controlled Import (`ops_master_backlog_import`), and Lease Reference Document Library (`lease_reference_documents`).
 - **Exit Gate:** Every V1 capability classified as Working or Implemented has a verified V2 home or documented retirement decision; guided workflows are explicitly labeled as guided (not live external integrations).
 

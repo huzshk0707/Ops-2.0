@@ -1,5 +1,9 @@
 # Oaktown Ops — Integration Status Audit (Supabase, ChatGPT & Oaktown Brain)
 
+## Phase 3 development update
+
+[PR #5](PHASE3-PARITY.md) reads the existing foundation and retains the selected renewal case. The [five candidate scripts](sql/phase3-candidate/README.md) were exercised only in isolated PostgreSQL. No new remote endpoints are enabled. Directory enrichment, managed property and journal edits, recurring rules, import and reference catalog require reviewed integration. V1 Page 8 remains independently gated. The Phase 1C-B waiver and deferred Editor/Viewer checks remain unchanged. No OAuth, MCP, Brain, storage or production changes.
+
 **Audit Date:** 2026-12-13 (Phase 1C-A.2 disposable database acceptance)
 
 **Permanent Development Repo:** `huzshk0707/Ops-2.0` (`main` baseline `d38d2662ca610ce2b36615c6157247f1fbf5dbfc`, PR #3 implementation `e2195b2e3997228bcdc82e1ded9c1b4ace5dc2d8`; `main` hosted CI run `49059072308` green)

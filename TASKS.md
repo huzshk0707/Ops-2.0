@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Review [Phase 2 Notices and Firm Book](docs/NOTICES-PARITY.md) on [draft PR #4](https://github.com/huzshk0707/Ops-2.0/pull/4), stacked on #3. Hold integrated live testing until the complete app is ready.
+- **NEXT STEP** — Independent review of [Phase 3 evidence](docs/PHASE3-PARITY.md) and [draft PR #5](https://github.com/huzshk0707/Ops-2.0/pull/5) against PR #4. Hold Phase 4 and managed testing for separate authorization.
 
 ---
 
@@ -41,10 +41,14 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Phase 3 — Portfolio, Leases, Renewals & Additional Operational Tools
 
-- [ ] **P3-PORTFOLIO:** Migrate V1 `portfolio.js` (property/unit directory, search/filtering, multi-unit links, protected `save_property` editing, addressee workflows, staff role enforcement).
-- [ ] **P3-RENEWALS:** Migrate Renewal Watch, case management, activity history, and verified 5-page unsigned Renewal Lease PDF (`renewal-rules.js`, `renewal-pdf.js`, `renewal-tracking-rules.js`).
-- [ ] **P3-LEASE-PREP:** Migrate New Lease Preparation, Page 8 / Room Condition editor, and Holding-Deposit DOCX/PDF packet while **preserving all V1 gates** (full 10-page export disabled; Page 8 DB migration `20261116060547` remains unexecuted until separate operator authorization).
-- [ ] **P3-GUIDED-TOOLS:** Migrate Listings Guide, Lead Handling Guide, Application Processing Guide, Guided Workflows, Monthly Bill Reminders (`ops_bill_reminders`), Master Backlog Controlled Import (`ops_master_backlog_import`), and Lease Reference Document Library (`lease_reference_documents`), accurately labeling guided vs live-backed capabilities.
+Development scope only. [UI, disposable SQL and document verification](docs/PHASE3-PARITY.md) with fictional data. Managed workflows remain gated.
+
+- [x] **P3-PORTFOLIO:** Migrate V1 `portfolio.js` (property/unit directory, search/filtering, multi-unit links, protected `save_property` editing, addressee workflows, staff role enforcement).
+- [x] **P3-RENEWALS:** Migrate Renewal Watch, case management, activity history, and verified 5-page unsigned Renewal Lease PDF (`renewal-rules.js`, `renewal-pdf.js`, `renewal-tracking-rules.js`).
+- [x] **P3-LEASE-PREP:** Migrate New Lease Preparation, Page 8 / Room Condition editor, and holding-deposit DOCX, vendor PDF and ZIP while **preserving all V1 gates** (full 10-page export disabled; Page 8 DB migration `20261116060547` remains unexecuted until separate operator authorization).
+- [x] **P3-GUIDED-TOOLS:** Migrate Listings Guide, Lead Handling Guide, Application Processing Guide, Guided Workflows, Monthly Bill Reminders (`ops_bill_reminders`), Master Backlog Controlled Import (`ops_master_backlog_import`), and Lease Reference Document Library (`lease_reference_documents`), accurately labeling guided vs live-backed capabilities.
+
+- [ ] **P3-MANAGED** — Review the five [candidate migrations and revocations](docs/sql/phase3-candidate/README.md), private sources and transports before enabling anything. Verify managed roles, document sources, backups, print and cross-tool acceptance during consolidated review.
 
 ## Phase 4 — Supabase, ChatGPT MCP & Oaktown Brain Integration
 

@@ -1,31 +1,33 @@
-**Phase 3 claimed by Codex** · phase3/portfolio-leases-tools · base and latest verified 813ea5f755c272dd9c8e1b76e817ffec5f552316. Next step 3A, then 3B and 3C per PR #2.
+# Phase 3 · Portfolio, leases and remaining V1 tools
 
-# Oaktown Ops · Phase 2 handoff
+**2026-12-13 · Codex · claim released for independent review.** [Draft PR #5](https://github.com/huzshk0707/Ops-2.0/pull/5) on `phase3/portfolio-leases-tools` targets `phase2/notices-firm-book`. Verified implementation `90015bdda6ec4738d28ddf57f2148ae09c6196e1`. The PR description identifies the final handoff head and checks.
 
-**2026-12-13 · Codex · claim released for review.** [Draft PR #4](https://github.com/huzshk0707/Ops-2.0/pull/4) on `phase2/notices-firm-book` is stacked on [PR #3](https://github.com/huzshk0707/Ops-2.0/pull/3) at `7e0bac09f73fe32b04392820f5533d9a4054a938`. Verified implementation commit `55b7abf8eff83ab2f0333a7969ce5c968ed3d440`. The PR description records CI on the final documentation head.
+**NEXT STEP** — Independently review [Phase 3 evidence and fictional screenshots](docs/PHASE3-PARITY.md), [the SQL candidates](docs/sql/phase3-candidate/README.md) and [the release checklist](docs/RELEASE-AND-ROLLBACK.md). Phase 4 follows independent review and separate authorization. No intermediate operator tests requested. No merge or deployment.
 
-**NEXT STEP** — Review the [Phase 2 parity matrix, fictional screenshots and document checks](docs/NOTICES-PARITY.md). Stop at review. No merge, deployment, production traffic, live testing, account changes or additional migrations. Maintain Live disabled, Staging write-test off and Brain sync inactive.
+## Stack and source
 
-## Verified inputs
+- [PR #2 prompt](https://github.com/huzshk0707/Ops-2.0/blob/b37d2e50cd5914db31578bf68e8c4b0a9833c2b3/builder-prompts/phase-3-portfolio-leases-tools.md) is the assignment only. PRs #2, #3 and #4 remain open.
+- [PR #4 baseline and prior handoff](https://github.com/huzshk0707/Ops-2.0/blob/813ea5f755c272dd9c8e1b76e817ffec5f552316/HANDOFF.md) at `813ea5f755c272dd9c8e1b76e817ffec5f552316`, stacked on #3 at `7e0bac09f73fe32b04392820f5533d9a4054a938`. Phase 2 passed development acceptance. Actual printing and managed data acceptance remain deferred.
+- V1 reference `huzshk0707/Oaktown-ops@d1c01a334e3c0a2b2c272cedc602569ef5002522`. V1 unchanged. [Full change list](https://github.com/huzshk0707/Ops-2.0/pull/5/files).
 
-- [Phase 2 assignment](https://github.com/huzshk0707/Ops-2.0/blob/0773f425b2fd67e4d022ed20b09fba6762825a55/builder-prompts/phase-2-notices-firm-book.md) from PR #2, read only. The code baseline is PR #3. See the [previous handoff](https://github.com/huzshk0707/Ops-2.0/blob/7e0bac09f73fe32b04392820f5533d9a4054a938/HANDOFF.md) for Phase 1 evidence.
-- V1 `huzshk0707/Oaktown-ops` at `d1c01a334e3c0a2b2c272cedc602569ef5002522`, v0.5.6 including PR #98. No V1 changes.
-- The [Phase 1C-B receipt](https://github.com/huzshk0707/Ops-2.0/blob/0773f425b2fd67e4d022ed20b09fba6762825a55/builder-prompts/phase-1c-b-installation-checkpoint.md) records installation of `20261213055130_phase1c_reviewed_execution_staging`. The owner waived the staging backup. No backup or restore rehearsal was performed. Phase 2 made no remote database requests. Editor provisioning and managed Editor/Viewer testing remain deferred.
+## Checkpoints
 
-## Automated development verification
+| Development checkpoint | Result | Hosted CI |
+|---|---|---|
+| 3A · `d44d58ca9f7e91c2690cea1efbd3c651586506c3` | 76 tests passed. Directory, optional addressee, reviewed property update, Notices handoff, memory boundary and SQL checks. | [Push](https://github.com/huzshk0707/Ops-2.0/actions/runs/49077318924) · [PR](https://github.com/huzshk0707/Ops-2.0/actions/runs/49077323408) |
+| 3B · `2f6b6fe85d51f333d0c6d40cebc9ca0ad22589ee` | 126 tests passed. Case history, lease forms, renewal, Page 8 and deposit comparisons, journal candidate. | [Push](https://github.com/huzshk0707/Ops-2.0/actions/runs/49077789055) · [PR](https://github.com/huzshk0707/Ops-2.0/actions/runs/49077794241) |
+| 3C · `94270ad8415e6fb7c3849a3b2dac0b812fbb1d4e` | 154 tests passed. Guides, reminders, controlled backlog, catalog and SQL checks. One PR browser run caught deferred heading focus stealing focus from a recipient correction. | [Push passed](https://github.com/huzshk0707/Ops-2.0/actions/runs/49078366877) · [Earlier PR failure](https://github.com/huzshk0707/Ops-2.0/actions/runs/49078370803) |
+| Combined · `90015bd` | 157 passed, 0 failed, 0 skipped. Corrected focus timing with a layout effect. Added Watch handoff, partial snapshot, legacy drafts and logout tests. Both CI jobs passed on both runs. | [Push](https://github.com/huzshk0707/Ops-2.0/actions/runs/49078952342) · [PR](https://github.com/huzshk0707/Ops-2.0/actions/runs/49078955964) |
 
-| Command | Result |
-|---|---|
-| `npm ci` in CI, `npm run verify:guards` and `npm run lint` | Passed |
-| `npm test` | 73 passed, 0 failed, 0 skipped. Includes 18 adapted V1 tests and 7 new boundary tests, plus existing Phase 1 tests including mocked transports. |
-| `npm run build` | Passed. Existing Vite configuration and chunk size warnings are non-blocking. |
-| `python3 -m http.server 4183 --bind 127.0.0.1 --directory dist` then `BASE_URL=http://127.0.0.1:4183 PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium node scripts/verify-browser.mjs` | Phase 1 desktop and mobile workflows passed with 0 browser errors. |
-| `BASE_URL=http://127.0.0.1:4183 NOTICE_V1_DIR=/tmp/oak-v1 PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium node scripts/verify-notices.mjs` | Both viewports passed. Single PDF 3/3 pages, Firm Book 2/2 pages and ZIP 9/9 filenames with 11/11 pages matched. The local directory held the pinned V1 reference. |
-| Hosted `npm run preview -- --port 4173 --host 127.0.0.1` then `BASE_URL=http://127.0.0.1:4173 node scripts/verify-browser.mjs` and `BASE_URL=http://127.0.0.1:4173 node scripts/verify-notices.mjs` | Both passed on the built Vite preview. Chromium, Poppler, Tesseract and unzip are installed in CI. |
-| Hosted `node scripts/verify-sql-disposable.mjs` | 9/9 security, migration, concurrency, receipt and rollback stages passed on disposable PostgreSQL 16. |
+## Reproduction
 
-Implementation CI passed on [push](https://github.com/huzshk0707/Ops-2.0/actions/runs/49075423248) and [pull request](https://github.com/huzshk0707/Ops-2.0/actions/runs/49075436208). Only synthetic data was exercised.
+1. `npm ci`, `npm run verify:guards`, `npm run lint`, `npm test` and `npm run build` passed. Existing Vite configuration and bundle size warnings remain.
+2. Serve the built preview using `npm run preview -- --port 4173 --host 127.0.0.1`. CI installs Chromium, Poppler, Tesseract, unzip and LibreOffice Writer and checks out the pinned public V1 files into `v1-reference`. Locally `PLAYWRIGHT_EXECUTABLE_PATH` pointed at Chromium and `NOTICE_V1_DIR=/tmp/v1` held the pinned archive.
+3. `OAK_OFFLINE=1 node scripts/verify-browser.mjs` passed both desktop and phone workflows with zero errors. The local browser rejected the remote font certificate, so this flag substitutes only the Google Fonts CSS in the test. Hosted `node scripts/verify-browser.mjs` passed without that flag.
+4. `node scripts/verify-notices.mjs` passed. All three notice pages, both Firm Book sheets and all 11 pages across nine ZIP filenames matched. The correction focus assertion remains in place.
+5. `node scripts/verify-tools.mjs` passed. All five renewal pages, both one-page condition previews, all 19 DOCX members and all three packet members matched. Hosted Writer also matched the one-page DOCX render. Local Writer was unavailable. Browser checks include 1440 and 390 widths, guided reviews, application handoff, reminder updates, ICS, controlled import replay/conflict, directory → Notices → Focus and Scan → Renewal Watch → Focus. Only fictional records were used.
+6. `node scripts/verify-sql-disposable.mjs` with `DISPOSABLE_PG_URL` restricted to loopback and a fresh `oaktown_disposable_ci` passed all nine existing stages and 3A/3B/3C. PostgreSQL 17 locally and 16 in CI. Local and hosted tests cover permission boundaries, competing edits, journal readback, import replay and revocation.
 
-## Outstanding acceptance
+## Remaining boundaries
 
-The current snapshot lacks the contact, lease, addressee and alias sources. Synthetic tests cover those rules. Staging requires manual entry for missing recipients and does not supply verified email copy. Keep local drafts and downloaded files private. Managed permissions, readback, source-dependent behavior, print review and cross-module operation remain mandatory during [consolidated acceptance](docs/RELEASE-AND-ROLLBACK.md) once the whole app is ready. No intermediate user testing is required.
+The owner waived backup for the previously installed staging migration `20261213055130`. No backup or restore rehearsal occurred. Dedicated Editor provisioning and managed Editor/Viewer testing remain deferred. The new review candidates are disconnected. No managed writes, remote migrations, account changes, production access, Page 8 activation, OAuth/MCP or Brain sync, merge or release occurred. See [data dependencies](docs/INTEGRATION-STATUS.md). Protect downloads and earlier unencrypted batches. Fictional deck records remain device-local. Staging drafts are transient and can be lost on reload.

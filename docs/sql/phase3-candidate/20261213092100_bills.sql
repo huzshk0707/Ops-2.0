@@ -121,7 +121,7 @@ grant execute on function ops_bill_private.record(uuid,date,text,integer,text) t
 create function public.ops_bill_reminders() returns jsonb
 language sql security invoker set search_path='' return ops_bill_private.snapshot();
 create function public.ops_bill_reminder_record(p_rule uuid,p_period date,p_action text,p_expected_revision integer,p_note text default null)
-returns jsonb language sql security invoker set search_path='' 
+returns jsonb language sql security invoker set search_path=''
  return ops_bill_private.record(p_rule,p_period,p_action,p_expected_revision,p_note);
 revoke all on function public.ops_bill_reminders() from public,anon;
 revoke all on function public.ops_bill_reminder_record(uuid,date,text,integer,text) from public,anon;

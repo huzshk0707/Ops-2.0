@@ -234,7 +234,7 @@ grant execute on function ops_intake_private.master_backlog_import(text,jsonb,te
 -- implementation checks the verified actor before using its owner's rights.
 create function public.ops_master_backlog_import(
  p_mode text,p_manifest jsonb,p_preview_token text default null,p_reviewed boolean default false
-) returns jsonb language sql security invoker set search_path='' 
+) returns jsonb language sql security invoker set search_path=''
  return ops_intake_private.master_backlog_import(p_mode,p_manifest,p_preview_token,p_reviewed);
 
 revoke all on function public.ops_master_backlog_import(text,jsonb,text,boolean) from public,anon;
