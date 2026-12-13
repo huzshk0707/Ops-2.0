@@ -722,7 +722,7 @@ test('8. ops_morning_plan native prepare -> review -> approve -> head readback +
       event_metadata: {
         approval_contract: 'oaktown.sod-review.v1',
         review_request_id: PROPOSAL_ID,
-        plan: { planId: PLAN_ID },
+        plan: draft,
       },
     },
   };

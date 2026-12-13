@@ -1,3 +1,4 @@
+import {ProposalReview} from './ProposalReview';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FilePlus2, ShieldCheck, X } from 'lucide-react';
 import { validateTaskIntakeProposal } from '../domain/v1Contracts';
@@ -22,6 +23,7 @@ export interface IntakeCaptureSubmission {
 }
 
 interface IntakeReviewModalProps {
+  saveProposal:(row:import('../tools/proposals').Proposal)=>Promise<string>;
   reminder?:string;
   open: boolean;
   easternDay: string;
@@ -34,7 +36,7 @@ interface IntakeReviewModalProps {
 }
 
 export function IntakeReviewModal({
-  reminder="",open,
+  saveProposal, reminder="",open,
   easternDay,
   existingTasks,
   isStagingWriteTest,
@@ -43,6 +45,7 @@ export function IntakeReviewModal({
   onClose,
   onSubmitReviewedIntake,
 }: IntakeReviewModalProps) {
+  const [batch, toggleBatch]=useState(false);
   const [requestRef, setRequestRef] = useState(() => generateSafeBatchRef('intake'));
   const [sourceKind, setSourceKind] = useState<'text' | 'email' | 'voice' | 'image'>('text');
   const [sourceLabel, setSourceLabel] = useState(reminder?'Monthly reminder':'Manual staff intake note');
@@ -143,6 +146,8 @@ export function IntakeReviewModal({
       unitLabel: unitLabel.trim() || null,
     });
 
+    // A successful save closes the dialog. Preserve the exact draft/ref on rejection.
+    if(isStagingWriteTest){setReviewedConfirm(false);return;}
     // Reset for next capture
     setRequestRef(generateSafeBatchRef('intake'));
     setTitle('');
@@ -192,6 +197,9 @@ export function IntakeReviewModal({
           </button>
         </div>
 
+        <button type="button" className="text-sm text-sky-300" disabled={busy} onClick={()=>toggleBatch(!batch)}>{batch?'Back to single task':'Review ChatGPT proposals'}</button>
+        <div hidden={!batch}><ProposalReview tasks={existingTasks} day={easternDay} save={saveProposal}/></div>
+        <div hidden={batch}>
         {(localError || errorMessage || validationPreview.error) && (
           <div
             role="alert"
@@ -202,7 +210,7 @@ export function IntakeReviewModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onChangeCapture={()=>setReviewedConfirm(false)} onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label htmlFor="intake-source-kind" className="block text-[11px] font-medium text-slate-400 mb-1">
@@ -454,7 +462,7 @@ export function IntakeReviewModal({
               <span>{busy ? 'Saving & Verifying Readback…' : 'Confirm & Save Reviewed Task'}</span>
             </button>
           </div>
-        </form>
+        </form></div>
       </div>
     </div>
   );

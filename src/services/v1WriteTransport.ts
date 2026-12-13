@@ -1621,7 +1621,10 @@ export class OaktownReviewedWriteTransport {
         body: { action: 'review', payload: { proposal_id: submission.proposal_id } },
       });
 
-      if (!validatePlanReviewV1(review)) {
+      if (!validatePlanReviewV1(review) || review.proposal_id!==submission.proposal_id ||
+          submission.content_hash!==review.content_hash || submission.expected_approval_id!==params.expectedApprovalId ||
+          submission.work_date!==params.draft.workDate || submission.text!==params.draft.text ||
+          canonicalJson(review.event.event_metadata.plan)!==canonicalJson(params.draft)) {
         return {
           status: 'readback_mismatch',
           readbackVerified: false,

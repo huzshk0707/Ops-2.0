@@ -55,11 +55,13 @@ export function SodReviewModal({
   const [nativeReviewedCheck, setNativeReviewedCheck] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const [picked,choose]=useState<string[]|null>(null);
   const selectedTasks = useMemo(() => {
     const candidates = getSelectableSodCandidates(tasks);
+    if(picked)return candidates.filter(t=>picked.includes(t.id));
     const queued = candidates.filter((t) => approvedQueueIds.includes(t.id));
     return queued.length > 0 ? queued.slice(0, 8) : candidates.slice(0, 5);
-  }, [tasks, approvedQueueIds]);
+  }, [tasks, approvedQueueIds,picked]);
 
   const draft = useMemo(() => {
     const selectedLines = selectedTasks
@@ -161,7 +163,7 @@ export function SodReviewModal({
             <select
               id="sod-greeting"
               value={greeting}
-              onChange={(e) => setGreeting(e.target.value as 'normal' | 'weekend')}
+              disabled={busy||!!pendingServerReview} onChange={(e) => {setNativeReviewedCheck(false);setGreeting(e.target.value as 'normal' | 'weekend')}}
               className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100"
             >
               <option value="normal">Standard weekday (&quot;Hope you&apos;re doing well!&quot;)</option>
@@ -184,7 +186,7 @@ export function SodReviewModal({
             id="sod-extras"
             rows={2}
             value={extras}
-            onChange={(e) => setExtras(e.target.value)}
+            disabled={busy||!!pendingServerReview} onChange={(e) => {setNativeReviewedCheck(false);setExtras(e.target.value)}}
             placeholder="e.g., Vendor Follow-Up: Confirm plumbing ETA for Unit 2B"
             className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
           />
@@ -205,6 +207,12 @@ export function SodReviewModal({
               <span>{copied ? 'Copied' : 'Copy plain text'}</span>
             </button>
           </div>
+          <details className="my-2 text-sm"><summary>Choose tasks for today</summary>
+          {getSelectableSodCandidates(tasks).map(t=>{
+            const ids=selectedTasks.map(x=>x.id), selected=ids.includes(t.id);
+            return <label key={t.id} className="block py-1"><input type="checkbox" disabled={busy||!!pendingServerReview||(!selected&&ids.length>=50)} checked={selected}
+              onChange={()=>{choose(selected?ids.filter(id=>id!==t.id):[...ids,t.id]);setNativeReviewedCheck(false)}}/> {t.title} · {t.status}</label>
+          })}</details>
           <pre
             data-testid="sod-draft-preview"
             className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-800 bg-[#050911] p-3.5 font-mono-tabular text-xs leading-relaxed text-slate-200"

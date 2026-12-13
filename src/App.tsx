@@ -1,3 +1,4 @@
+import {assess,proposalPayload,type Proposal} from './tools/proposals';
 import {toolSession, MANAGED_TOOLS_AVAILABLE,complete,type Managed} from './tools/managed';
 import type {NoticeSource} from './notices/NoticeStudio';
 import { createBridge, demoOperations } from './tools/operations';
@@ -1041,6 +1042,42 @@ export default function App() {
     setInspectedTaskId(taskId);
   };
 
+  const reviewedRefs=useRef(new Set<string>());
+  const saveProposal=async (row:Proposal)=>{
+    if(guardMutationAccess('Review proposal')) throw Error('Refresh your authorized session.');
+    const result=assess(row,[...effectiveTasks,...effectiveArchivedTasks]);
+    if(result.blocked)throw Error(result.blocked);
+    const ref='rentals_'+easternDay.replaceAll('-','')+'_'+row.ref;
+    const scoped=[operatingMode,backendState.session?.userId,ref].join('/');
+    if(reviewedRefs.current.has(scoped))throw Error('Already submitted. Check task history before retrying.');
+    reviewedRefs.current.add(scoped);
+    if(isStagingWriteTest){
+      setIntakeBusy(true);
+      try{
+        const res=await stagingWriteTransport.executeTaskIntakeSave(
+          (session,batch)=>proposalPayload(row,easternDay,session,batch),buildWriteOptions(ref));
+        if(res.status!=='verified'||!res.readbackVerified)throw Error(res.message);
+        await loadStagingSnapshot('staging_write_test');
+        return 'Saved and verified · '+ref;
+      }finally{setIntakeBusy(false)}
+    }
+    const id=row.operation==='update'?row.taskId:crypto.randomUUID();
+    const evidence=row.source+' · '+row.excerpt;
+    const updatedAt=microIsoNow(Date.now());
+    if(row.operation==='update'){
+      setState(prev=>({...prev,tasks:prev.tasks.map(t=>t.id!==id?t:{...t,nextAction:row.nextAction,updatedAt,sourceNote:evidence})}));
+    }else{
+      const task:OpsTask={id,code:'CAP-'+id.slice(0,8),title:row.title,nextAction:row.nextAction,
+        priorityLevel:row.priority,status:row.waiting?'waiting':'pending',workflowModule:'portfolio',propertyLabel:null,unitLabel:null,
+        recipientLabel:null,recordedAmountCents:null,dueDate:row.due??null,followUpDate:row.followUp??null,assignedLabel:null,
+        waitingOn:row.waiting??null,waitingSinceHours:null,blockedReason:row.reason??null,updatedAt,elapsedSeconds:0,
+        externalLinks:[],sourceNote:evidence,sopId:'sop-portfolio-ops'};
+      setState(prev=>({...prev,tasks:[task,...prev.tasks]}));
+    }
+    appendLocalAudit(id,'task_intake_reviewed','Fictional review · '+ref+' · '+row.kind+' · '+row.source);
+    return 'Saved in Synthetic Demo · '+ref;
+  };
+
   const handleSubmitReviewedIntake = async (submission: IntakeCaptureSubmission) => {
     if (guardMutationAccess('Reviewed Intake Capture')) return;
     setIntakeError(null);
@@ -1942,7 +1979,7 @@ export default function App() {
       const proof = {
         ...buildSodApprovalProof({
           workDate: easternDay,
-          approvedQueueIds: prev.approvedQueueIds,
+          approvedQueueIds: params.selectedTasks.map(t=>t.id),
           intakeReviewedCount: reviewedCount,
         }),
         planText: params.draftText,
@@ -1956,6 +1993,7 @@ export default function App() {
 
       return {
         ...prev,
+        approvedQueueIds: params.selectedTasks.map(t=>t.id),
         sodApproval: proof,
         activeTaskId: firstActive,
         activeModule: 'command-deck',
@@ -2497,10 +2535,10 @@ export default function App() {
       />
 
       {/* Phase 1C-A Reviewed Execution Overlays */}
-      <IntakeReviewModal key={[operatingMode,backendState.session?.userId,billDraft,intakeModalOpen].join("-")} reminder={billDraft}
+      <IntakeReviewModal saveProposal={saveProposal} key={[operatingMode,backendState.session?.userId,billDraft,intakeModalOpen].join("-")} reminder={billDraft}
         open={intakeModalOpen}
         easternDay={easternDay}
-        existingTasks={effectiveTasks}
+        existingTasks={[...effectiveTasks,...effectiveArchivedTasks]}
         isStagingWriteTest={isStagingWriteTest}
         busy={intakeBusy}
         errorMessage={intakeError}
@@ -2508,7 +2546,7 @@ export default function App() {
         onSubmitReviewedIntake={handleSubmitReviewedIntake}
       />
 
-      <SodReviewModal
+      <SodReviewModal key={[operatingMode,backendState.session?.userId,sodModalOpen,easternDay].join('-')}
         open={sodModalOpen}
         easternDay={easternDay}
         tasks={effectiveTasks}

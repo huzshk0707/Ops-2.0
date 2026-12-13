@@ -69,7 +69,7 @@ jobs:
       - name: Install PDF comparison tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng unzip libreoffice-writer
+          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng unzip libreoffice-writer postgresql
 
       - name: Read pinned V1 document engines and blank masters for offline comparison
         uses: actions/checkout@v4
@@ -83,6 +83,14 @@ jobs:
             renewal-assets
             lease-assets
             vendor
+            supabase
+            tests
+
+      - name: Exercise pinned V1 MCP HTTP and signed JWT contracts with fictional identities
+        run: |
+          npm ci --prefix v1-reference/supabase/functions/oaktown-task-api --ignore-scripts --no-audit --no-fund
+          node --test v1-reference/tests/task-agent-api.test.cjs v1-reference/tests/plan-agent-api.test.cjs
+          bash scripts/verify-scoped.sh
 
       - name: Run browser regression checks against built preview (fictional data only)
         run: |
@@ -96,6 +104,7 @@ jobs:
             sleep 1
           done
           BASE_URL="http://127.0.0.1:4173" node scripts/verify-browser.mjs
+          node scripts/verify-workday.mjs
           BASE_URL="http://127.0.0.1:4173" node scripts/verify-notices.mjs
           BASE_URL="http://127.0.0.1:4173" node scripts/verify-tools.mjs
 
