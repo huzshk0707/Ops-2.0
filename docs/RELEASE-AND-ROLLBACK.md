@@ -1,5 +1,9 @@
 # Oaktown Ops — Release Safety, Staging Verification & Rollback Plan
 
+## Phase 4/5 review gate
+
+Use [the consolidated rollout proposal](PHASE5-ROLLOUT.md). No production or managed activation is authorized. Actual recovery, cross-version compatibility, live role and source acceptance must be verified; the previous backup waiver was limited to one installation.
+
 ## Phase 3 review checklist
 
 - [ ] Independently compare [development evidence](PHASE3-PARITY.md) to V1 and verify private source ownership, confidentiality and approved blank versions. Keep all new writes gated.

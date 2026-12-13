@@ -1,5 +1,12 @@
 # Oaktown Ops — Integration Status Audit (Supabase, ChatGPT & Oaktown Brain)
 
+## Phase 4 development update (draft PR #6; acceptance in progress)
+
+- [Backend candidate manifest](sql/phase4-candidate/README.md) and managed-tool transport are implemented, default off pending reviewed installation and managed acceptance. 4A hosted checkpoint passed. The next review must verify the exact final head.
+- [ChatGPT workday and manual/scoped boundary](CHATGPT-WORKDAY.md) implemented; the earlier legacy ESM/CJS test failure was corrected in the disposable V1 checkout. See CI for current verification. Actual account entitlement and OAuth configuration remain unverified. Current official [custom MCP help](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) and [plugin authentication documentation](https://developers.openai.com/plugins/build/auth) were rechecked 2026-12-13; full custom MCP write availability is documented for Business and Enterprise/Edu web, with workspace permissions. Manual path remains available without activation.
+- [Private Brain review and candidates](PHASE4-BRAIN-REVIEW.md): authorized read-only Brain governance/catalog inspection at 7bda9f9e; no private contents committed, no approved publication manifest yet. Read and publication candidates inactive. No remote changes.
+- [Consolidated rollout proposal](PHASE5-ROLLOUT.md) is plan only. Owner approval, actual source/permissions and live tests remain outstanding.
+
 ## Phase 3 development update
 
 [PR #5](PHASE3-PARITY.md) reads the existing foundation and retains the selected renewal case. The [five candidate scripts](sql/phase3-candidate/README.md) were exercised only in isolated PostgreSQL. No new remote endpoints are enabled. Directory enrichment, managed property and journal edits, recurring rules, import and reference catalog require reviewed integration. V1 Page 8 remains independently gated. The Phase 1C-B waiver and deferred Editor/Viewer checks remain unchanged. No OAuth, MCP, Brain, storage or production changes.

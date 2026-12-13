@@ -2,7 +2,7 @@
 
 Resumed the existing draft PR #6 from Codex head 675a6cd8c162d436effe9aebd57066b19654cc10 after the user reported its limit. Base #5 ff96c585. 4A earlier hosted checkpoint 3db2a9b passed. 4B latest prior CI 49082378247 failed due to the V1 root inheriting V2's ESM package scope; the throwaway V1 test checkout now has a CommonJS boundary. 4C adds a separately gated private knowledge read candidate, server-side reviewed-projection preparation and tests; see [Brain review](docs/PHASE4-BRAIN-REVIEW.md). No private Brain contents copied. No remote activation.
 
-**NEXT STEP** — Inspect hosted CI on this new head; resolve any remaining scoped MCP, browser, or SQL regressions. Complete private manifest publication/version-history design and consolidated Phase 5 rollout checklist. No claim of final integration acceptance yet. No remote writes, role changes, sync, deployment or merge. The current ChatGPT environment has no direct GitHub network access or PostgreSQL toolchain, so hosted CI is the executable acceptance environment.
+**NEXT STEP** — Inspect hosted CI on this new head; resolve any remaining scoped MCP, browser, or SQL regressions. The private publication/version-history candidate and [consolidated Phase 5 rollout checklist](docs/PHASE5-ROLLOUT.md) are now prepared; real classified manifest, managed activation and independent acceptance remain pending. No claim of final integration acceptance yet. No remote writes, role changes, sync, deployment or merge. The current ChatGPT environment has no direct GitHub network access or PostgreSQL toolchain, so hosted CI is the executable acceptance environment.
 
 
 

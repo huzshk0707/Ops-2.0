@@ -154,5 +154,7 @@ jobs:
       - name: Verify psql client is available
         run: psql --version
 
+      - name: Verify existing pinned candidate bytes
+        run: sha256sum -c docs/sql/phase4-candidate/SHA256SUMS
       - name: Run disposable PostgreSQL 16+ Phase 1C SQL, security, parity & rollback harness
         run: node scripts/verify-sql-disposable.mjs

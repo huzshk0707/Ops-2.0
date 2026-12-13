@@ -41,6 +41,8 @@
 - **Exit Gate:** Every V1 capability classified as Working or Implemented has a verified V2 home or documented retirement decision; guided workflows are explicitly labeled as guided (not live external integrations).
 
 ### Phase 4 — Supabase, ChatGPT MCP & Oaktown Brain Integration
+
+Draft PR #6 continues #5. 4A tool transports/candidates and 4B proposal workday are implemented. 4C private Brain read/publication candidates and 4D [consolidated rollout proposal](PHASE5-ROLLOUT.md) are prepared. Final hosted verification and independent review remain required. No managed activation or publication.
 - **Goal:** Establish production-ready backend, AI-assisted intake, and versioned knowledge boundaries without weakening RLS or leaking secrets.
 - **Scope:**
   - Reconcile Staging vs Production Supabase contracts (`wjdzaexhhjsjtdgxivyw` vs `plfzlbuoqqxfckslfrev`) without unapproved production migrations.

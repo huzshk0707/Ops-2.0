@@ -23,29 +23,24 @@ alter table ops_knowledge_private.ops_knowledge_cache enable row level security;
 revoke all on ops_knowledge_private.ops_knowledge_cache from public,anon,authenticated;
 create function ops_knowledge_private.read_approved(p_module text)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare r ops_knowledge_private.ops_knowledge_cache%rowtype; n integer; result jsonb;
+declare records jsonb; stale boolean; result jsonb;
 begin
   perform ops_plan_private.plan_context();
   if p_module is null or p_module not in ('notices','renewals','new-lease','leasing','portfolio','maintenance','inspections','accounting') then
     raise exception 'Unsupported knowledge module' using errcode='22023';
   end if;
-  select count(*) into n from ops_knowledge_private.ops_knowledge_cache k
-  where k.module=p_module and k.review_status='approved' and k.synced_at<=statement_timestamp() and k.expires_at>statement_timestamp();
-  if n>1 then result:=jsonb_build_object('status','ambiguous');
-  elsif n=0 then
-    result:=jsonb_build_object('status',case when exists(select 1 from ops_knowledge_private.ops_knowledge_cache k where k.module=p_module and k.review_status='approved' and k.expires_at<=statement_timestamp()) then 'stale' else 'unavailable' end);
-  else
-    select * into r from ops_knowledge_private.ops_knowledge_cache k
-    where k.module=p_module and k.review_status='approved' and k.synced_at<=statement_timestamp() and k.expires_at>statement_timestamp();
-    if not found then result:=jsonb_build_object('status','unavailable');
-    else
-      result:=jsonb_build_object('status','approved','record',jsonb_build_object(
-        'sopId',r.sop_id,'module',r.module,'title',r.projection->'title','summary',r.projection->'summary',
-        'steps',r.projection->'steps','exceptions',r.projection->'exceptions','unknowns',r.projection->'unknowns','checkpointItems',r.projection->'checkpointItems',
-        'repoPath',r.source_path,'approvedCommitSha',r.source_commit,'sourceHash',r.source_hash,'version',r.version,'approvedBy',r.reviewed_by,
-        'approvedAt',r.reviewed_at,'syncedAt',r.synced_at,'expiresAt',r.expires_at,'classification',r.classification,
-        'reviewStatus',r.review_status,'sourceStatus','approved_brain'));
-    end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'sopId',k.sop_id,'module',k.module,'title',k.projection->'title','summary',k.projection->'summary',
+    'steps',k.projection->'steps','exceptions',k.projection->'exceptions','unknowns',k.projection->'unknowns','checkpointItems',k.projection->'checkpointItems',
+    'repoPath',k.source_path,'approvedCommitSha',k.source_commit,'sourceHash',k.source_hash,'version',k.version,'approvedBy',k.reviewed_by,
+    'approvedAt',k.reviewed_at,'syncedAt',k.synced_at,'expiresAt',k.expires_at,'classification',k.classification,
+    'reviewStatus',k.review_status,'sourceStatus','approved_brain')) filter(where k.synced_at<=statement_timestamp() and k.expires_at>statement_timestamp()),'[]'::jsonb),
+    coalesce(bool_or(k.expires_at<=statement_timestamp()),false)
+    into records,stale
+    from ops_knowledge_private.ops_knowledge_cache k where k.module=p_module and k.review_status='approved';
+  if jsonb_array_length(records)>1 then result:=jsonb_build_object('status','ambiguous');
+  elsif jsonb_array_length(records)=0 then result:=jsonb_build_object('status',case when stale then 'stale' else 'unavailable' end);
+  else result:=jsonb_build_object('status','approved','record',records->0);
   end if;
   return jsonb_build_object('schema_version','oaktown.knowledge-read.v1','module',p_module)||result;
 end;

@@ -1051,10 +1051,35 @@ async function main() {
   assert.equal(knowledge(viewer).status,'approved');
   runSql("update ops_knowledge_private.ops_knowledge_cache set expires_at=now()-interval '1 hour' where sop_id='fictional-1';");
   assert.equal(knowledge(viewer).status,'stale');
+  phase4('20261213101100_knowledge_publication');
+  const time=JSON.parse(runSql("select jsonb_build_object('reviewedAt',now()-interval '1 hour','syncedAt',now()-interval '1 minute','expiresAt',now()+interval '1 day')"));
+  const manifest=[{sopId:'fictional-publication',module:'notices',sourcePath:'workflows/notices/reviewed.md',
+    sourceCommit:'c'.repeat(40),sourceHash:'d'.repeat(64),version:'1',reviewedBy:'Fictional reviewer',
+    reviewStatus:'approved',classification:'staff_workflow',...time,projection:{title:'Reviewed example',summary:'Fictional approved text',steps:['Check example'],exceptions:[],unknowns:[],checkpointItems:[]}}];
+  const publish=(g,ref,m,reviewed=true)=>`ops_knowledge_private.publish_reviewed(${g},'${ref}','${JSON.stringify(m)}',${reviewed})`;
+  const publication=publish(0,PROP1,manifest);
+  expectSqlError('perform '+publication+';','42501',editorSession);
+  expectSqlError('perform '+publication+';','42501',viewer);
+  expectSqlError('perform '+publish(0,PROP1,manifest,false)+';','22023');
+  const published=JSON.parse(runSql('select '+publication));
+  assert.equal(published.generation,1);
+  assert.equal(JSON.parse(runSql('select '+publication)).replayed,true);
+  assert.equal(knowledge(viewer).record.sopId,'fictional-publication');
+  expectSqlError('perform '+publish(0,PROP1,[])+';','40001');
+  expectSqlError('perform '+publish(0,PROP2,[])+';','40001');
+  expectSqlError('perform '+publish(1,PROP2,[...manifest,{...manifest[0],sopId:'bad',projection:{...manifest[0].projection,privateRaw:'not allowed'}}])+';','22023');
+  assert.equal(runSql('select generation from ops_knowledge_private.publication_state'),'1');
+  assert.equal(knowledge(viewer).record.sopId,'fictional-publication');
+  assert.equal(JSON.parse(runSql('select '+publish(1,PROP2,[]))).generation,2);
+  assert.equal(knowledge(viewer).status,'unavailable');
+  expectSqlError('perform '+publish(2,TASK1,manifest)+';','40001');
+  assert.equal(runSql('select count(*) from ops_knowledge_private.publication_history'),'2');
+  expectSqlError('perform 1 from ops_knowledge_private.publication_history;','42501',editorSession);
   phase4('revoke_knowledge');
   expectSqlError("perform public.ops_knowledge_read('notices');",'42501',viewer);
-  assert.equal(runSql('select count(*) from ops_knowledge_private.ops_knowledge_cache'),'2');
-  console.log('[4C] Native read, provenance projection, ambiguity, expiry, revocation and private table denial passed.');
+  assert.equal(runSql('select count(*) from ops_knowledge_private.ops_knowledge_cache'),'3');
+  assert.equal(runSql('select count(*) from ops_knowledge_private.publication_history'),'2');
+  console.log('[4C] Native read, private grants, provenance, expiry, atomic publication, replay, stale generation, withdrawal, immutable history and revocation passed.');
   phase4('revoke_tools');
   expectSqlError('perform '+write+';', '42501',editorSession);
   assert.equal(runSql('select count(*) from ops_directory.tool_receipts'),'4');
