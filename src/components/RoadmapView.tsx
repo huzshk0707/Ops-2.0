@@ -40,17 +40,17 @@ const ROADMAP_PHASES = [
     gate: 'Oaktownbrain returned HTTP 404 (private repo) — honestly flagged as blocker; zero Brain content fabricated.',
   },
   {
-    phase: 'Phase 1C-A (Foundation Ready · Phase 1C-B Rollout Review Next)',
+    phase: 'Phase 1C-B (Staging installed · testing deferred)',
     title: 'Unified Command Deck, Phase 1B Acceptance & Reviewed Task Execution Foundation',
     detail:
       'Preserved 100% of V2 Command Deck UX; passed hosted CI (run 49059072308) and Huzy’s Phase 1B Staging Viewer sign-in on plfzlbuoqqxfckslfrev (4 tasks, 2 properties, 2 units, 1 renewal, 4 events); built default-off Staging Write-Test mode, exact V1 RPC transport + independent readback verification, reviewed Capture/Edit/Work/Archive/Restore/Defer/SOD UI, and conditional Staging SQL & Editor plans.',
-    gate: 'Zero remote migrations or Staging writes executed in Phase 1C-A; Live Operations hard-locked; next step is P1C-B staging rollout review.',
+    gate: 'Migration 20261213055130 installed. Backup waived. Editor and Viewer acceptance deferred to consolidated testing. Live Operations locked.',
   },
   {
     phase: 'Phase 2',
     title: 'Notices & Working Document Generators (incl. PR #98 Firm Book)',
     detail:
-      'Migrate individual & bulk 7-day notices, CSV statement import (zero calculated late fees), draft persistence, JSON backup/restore, copy-message, PDF/ZIP download, and USPS PS Form 3877 Firm Book with PR #98 inline sender/recipient correction and verbatim recipient lines.',
+      'Local individual & bulk 7-day notices, CSV statement import (zero calculated late fees), draft persistence, JSON backup/restore, copy-message, PDF/ZIP download, and USPS PS Form 3877 Firm Book with PR #98 inline sender/recipient correction and verbatim recipient lines.',
     gate: 'Side-by-side fictional fixture output comparison (V1 vs V2 text, dimensions, pagination, downloads). Zero automated sends.',
   },
   {

@@ -1,8 +1,10 @@
 # Oaktown Ops · Phase 1C-A.2 handoff
 
+**Phase 2 claim** — Codex active on `phase2/notices-firm-book` from verified `7e0bac09f73fe32b04392820f5533d9a4054a938`. Next step is V1 notice parity using local fictional tests only.
+
 **2026-12-13 · Codex · claim released for review.** Continued [Draft PR #3](https://github.com/huzshk0707/Ops-2.0/pull/3) on `phase1c/reviewed-execution-foundation` from the verified implementation head below. The latest verified implementation commit is `e2195b2e3997228bcdc82e1ded9c1b4ace5dc2d8`. The PR description records checks on the final documentation head. No merge or deployment.
 
-**NEXT STEP** — Review the Phase 1C-A.2 evidence on Draft PR #3. Phase 1C-B requires separate owner approval, refreshed sanitized preflight, a restorable backup, reviewed migration and dedicated Editor provisioning. Preserve both existing Viewers and require Editor and Viewer acceptance before further work. Staging writes remain disabled. No production access, remote DDL, account changes, Brain sync, Phase 2 or PR #2 changes.
+**Prior handoff** — Review the Phase 1C-A.2 evidence on Draft PR #3. Phase 1C-B requires separate owner approval, refreshed sanitized preflight, a restorable backup, reviewed migration and dedicated Editor provisioning. Preserve both existing Viewers and require Editor and Viewer acceptance before further work. Staging writes remain disabled. No production access, remote DDL, account changes, Brain sync, Phase 2 or PR #2 changes.
 
 ## 1. Exact Source Commits Reviewed
 

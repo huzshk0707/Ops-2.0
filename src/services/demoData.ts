@@ -87,7 +87,7 @@ export function createInitialSyntheticDemoState(now: Date = new Date()): Command
       {
         id: 'task-1045',
         code: 'OPS-1045',
-        title: 'Verify 3-Day Notice & USPS Firm Book batch',
+        title: 'Verify 7-Day Notice & USPS Firm Book batch',
         nextAction: 'Import local rent CSV statement, confirm zero blank recipient fields, and export untouched Notice PDF + PS Form 3877.',
         priorityLevel: 1,
         status: 'pending',

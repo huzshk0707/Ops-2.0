@@ -2120,6 +2120,11 @@ export default function App() {
           ) : state.activeModule !== 'command-deck' ? (
             <LinkedModuleShell
               moduleId={state.activeModule as LinkedToolModule}
+              source={isStagingMode ? {
+                storageKey: backendState.session?.userId ? 'ops.notices.staging.' + backendState.session.userId : '',
+                directory: stagingSnapshot,
+                partial: snapshotIsPartial,
+              } : { storageKey: 'ops.notices.demo', demo: true }}
               boundTask={activeTask}
               onReturnToFocus={handleReturnToFocusFromTool}
               onRecordModuleProgress={(note) => {

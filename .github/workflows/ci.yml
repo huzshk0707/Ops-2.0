@@ -7,9 +7,11 @@ on:
       - 'phase1/**'
       - 'phase1b/**'
       - 'phase1c/**'
+      - 'phase2/**'
   pull_request:
     branches:
       - main
+      - phase1c/reviewed-execution-foundation
   workflow_dispatch:
 
 permissions:
@@ -60,6 +62,11 @@ jobs:
       - name: Install Playwright Chromium for fictional-data UI regression
         run: npx --no-install playwright install --with-deps chromium
 
+      - name: Install PDF comparison tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng unzip
+
       - name: Run browser regression checks against built preview (fictional data only)
         run: |
           npm run preview -- --port 4173 --host 127.0.0.1 &
@@ -72,6 +79,7 @@ jobs:
             sleep 1
           done
           BASE_URL="http://127.0.0.1:4173" node scripts/verify-browser.mjs
+          BASE_URL="http://127.0.0.1:4173" node scripts/verify-notices.mjs
 
       - name: Upload sanitized browser failure screenshot & trace (on failure only)
         if: failure()

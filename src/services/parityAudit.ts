@@ -69,7 +69,7 @@ export const V1_BACKEND_AUDIT_ITEMS: V1BackendAuditItem[] = [
     summary:
       'Phase 1C-A wired v1WriteTransport.ts + Capture/Edit/Work/Archive/Restore UI for ops_task_update_v1 (exact 12 keys), ops_task_set_archived (status-preserving), and ops_task_intake (oaktown.task-receipt.v1) with mandatory independent readback.',
     safeguard:
-      'Gated behind default-off staging_write_test + active Editor/Admin role; live Staging SQL rollout & testing gated on Phase 1C-B.',
+      'Gated behind default-off staging_write_test + active Editor/Admin role; Staging SQL installed. Managed verification deferred until consolidated testing.',
   },
   {
     surface: 'Morning Priority Snapshot & SOD Review Proof (PR #93, #96)',
@@ -78,7 +78,7 @@ export const V1_BACKEND_AUDIT_ITEMS: V1BackendAuditItem[] = [
     summary:
       'Phase 1B verified read-only ops_morning_plan(head) stub on Staging; Phase 1C-A wired SodReviewModal & native staff prepare -> review (APPROVE <proposal_id>) -> approve -> head readback while blocking OAuth/MCP agent actions.',
     safeguard:
-      'Staging write RPCs are proposed conditionally in docs/STAGING-PHASE1C-MIGRATION-PROPOSAL.md and remain unexecuted until Phase 1C-B review.',
+      'Staging migration 20261213055130 installed. Live functional testing remains deferred.',
   },
   {
     surface: 'Performer Attribution & Personal EOD',
@@ -170,10 +170,10 @@ export const FEATURE_PARITY_MATRIX: ParityMatrixRow[] = [
   {
     module: '7-Day Notices, CSV Statement Import, PDF/ZIP & PR #98 Firm Book',
     v1Foundation: 'generator.html (PR #98), notice-picker.js, notice-bulk-model.js, notice-statement.js',
-    v2Status: 'Placeholder Shell',
+    v2Status: 'Working (Ported)',
     details:
-      'Linked Focus shell active; real Notice PDF, batch ZIP, and PR #98 USPS PS Form 3877 Firm Book (inline sender/recipient correction, verbatim recipient lines) remain live in V1.',
-    integrationRequirement: 'Phase 2: wrap validated V1 PDF/ZIP/Firm Book generators and verify fictional fixture output parity.',
+      'Individual and bulk drafts, reviewed statements, local PDF and ZIP, copy-only messages and PS Form 3877 with sender corrections. Fictional document comparisons only.',
+    integrationRequirement: 'Staging supplies properties and units. Enter recipients manually until verified addressee and lease contact sources are available.',
   },
   {
     module: 'Portfolio Directory & Protected Property Editing',

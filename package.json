@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/domain/opsEngine.test.ts src/domain/v1Parity.test.ts src/domain/v1Contracts.test.ts src/services/supabaseMappers.test.ts src/services/supabaseClient.test.ts src/services/v1WriteTransport.test.ts",
+    "test": "tsx --test src/domain/opsEngine.test.ts src/domain/v1Parity.test.ts src/domain/v1Contracts.test.ts src/services/supabaseMappers.test.ts src/services/supabaseClient.test.ts src/services/v1WriteTransport.test.ts src/notices/batch.test.ts scripts/notice-tests/*.test.cjs",
     "verify:guards": "node scripts/verify-guards.mjs"
   },
   "dependencies": {

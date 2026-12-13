@@ -1,0 +1,342 @@
+/* Scoped screen controls. The fixed-size print documents have their own stylesheet. */
+.ns {
+  container-type: inline-size;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #cbd5e1;
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+}
+.ns :is(h1, h2, strong) {
+  color: #f1f5f9;
+  font-weight: 600;
+}
+.ns h1 {
+  font-size: clamp(21px, 3cqi, 28px);
+  letter-spacing: -0.03em;
+  scroll-margin-top: 100px;
+  outline: none;
+}
+.ns h2 {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.ns p {
+  color: #a7b6c9;
+}
+.ns small {
+  display: block;
+  font-size: 12px;
+  color: #9babbe;
+}
+.ns .ns-eyebrow,
+.ns em {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  color: #38bdf8;
+  font-style: normal;
+}
+.ns svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.ns-row,
+.ns-actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+.ns-row {
+  justify-content: space-between;
+}
+.ns-layout,
+.ns-grid,
+.ns-box,
+.ns-stack {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ns-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(268px, 30%);
+  gap: 20px;
+  align-items: start;
+}
+.ns-layout > .ns-box:last-child {
+  position: sticky;
+  top: 12px;
+}
+.ns-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ns-box {
+  padding: 20px;
+  border-radius: 14px;
+  align-content: start;
+}
+.ns-wide {
+  grid-column: 1/-1;
+}
+.ns button,
+.ns summary {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 550;
+  color: #e2e8f0;
+  border: 1px solid #263852;
+  background: #0e192b;
+  cursor: pointer;
+}
+.ns button:enabled:hover,
+.ns summary:hover {
+  border-color: #38bdf8;
+}
+.ns button:disabled {
+  opacity: 0.47;
+  cursor: not-allowed;
+}
+.ns button.ns-primary {
+  background: #38bdf8;
+  color: #031725;
+  min-height: 43px;
+  border-color: transparent;
+  font-weight: 650;
+}
+.ns button.ns-primary:enabled:hover {
+  background: #7dd3fc;
+}
+.ns button.ns-link {
+  border: 0;
+  background: transparent;
+  color: #7dd3fc;
+  padding: 2px;
+  text-align: left;
+  min-height: 30px;
+}
+.ns button.ns-link:hover {
+  text-decoration: underline;
+}
+.ns button.ns-issue,
+.ns [role='alert'] {
+  color: #fcd38b;
+  font-size: 13px;
+}
+.ns [role='alert'] {
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #f59e0b0e;
+  border: 1px solid #f59e0b38;
+}
+.ns nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #080f1c;
+  border: 1px solid #1e2d42;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+.ns nav button {
+  border-color: transparent;
+  background: none;
+  min-height: 43px;
+}
+.ns nav button span {
+  font:
+    12px ui-monospace,
+    monospace;
+  color: #7dd3fc;
+}
+.ns button:is([aria-current], [aria-pressed='true']) {
+  background: #38bdf815;
+  border-color: #38bdf85c;
+  color: #7dd3fc;
+}
+.ns :is(input:not([type='checkbox']), textarea, select) {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #2a3b55;
+  background: #070e1a;
+  color: #ecf4ff;
+  font-size: 14px;
+  padding: 9px 11px;
+  min-height: 40px;
+}
+.ns :is(label, input, textarea, button, summary, select) {
+  scroll-margin: 110px;
+}
+.ns .ns-actions select {
+  width: auto;
+  max-width: min(65cqi, 410px);
+}
+.ns :is(button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+.ns input:not([type='checkbox'])[aria-invalid='true'] {
+  border-color: #9f723e;
+}
+.ns input[type='checkbox'] {
+  accent-color: #38bdf8;
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.ns label {
+  min-width: 0;
+  font-size: 13px;
+  display: grid;
+  gap: 6px;
+  color: #c2d1e5;
+}
+.ns label.ns-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ns-search {
+  position: relative;
+}
+.ns-search svg {
+  position: absolute;
+  top: 13px;
+  left: 13px;
+  color: #7dd3fc;
+}
+.ns .ns-search input {
+  padding-left: 40px;
+}
+.ns-list {
+  max-height: 385px;
+  overflow: auto;
+}
+.ns-list li,
+.ns label.ns-unit {
+  padding: 12px 5px;
+  border-bottom: 1px solid #1e2a40;
+}
+.ns label.ns-unit {
+  grid-template-columns: auto 1fr 40%;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+}
+.ns .ns-unit:has(:checked) {
+  background: #38bdf810;
+}
+.ns-match {
+  font-size: 12px;
+}
+.ns .ns-list button {
+  display: block;
+}
+.ns-charge {
+  border-top: 1px solid #27384e;
+  padding-top: 12px;
+  min-width: 0;
+}
+.ns-charge legend {
+  font-weight: 600;
+  padding-right: 9px;
+}
+.ns-charge .ns-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ns summary::-webkit-details-marker {
+  display: none;
+}
+.ns-files[open] {
+  width: 100%;
+}
+.ns-files[open] .ns-stack {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+}
+.ns-import .ns-stack {
+  margin-top: 12px;
+}
+.ns input::file-selector-button {
+  color: #7dd3fc;
+  cursor: pointer;
+  margin-right: 14px;
+}
+.ns-table,
+.ns-pages {
+  min-width: 0;
+  overflow: auto;
+}
+.ns-pages {
+  max-height: 76vh;
+}
+.ns-pages > div {
+  margin: auto;
+}
+.ns-pages iframe {
+  max-width: none;
+  border: 0;
+  background: white;
+}
+.ns table {
+  width: 100%;
+  font-size: 12px;
+  text-align: left;
+}
+.ns td,
+.ns th {
+  padding: 7px;
+  border-bottom: 1px solid #1e293b;
+  white-space: nowrap;
+}
+@container (max-width:800px) {
+  .ns-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ns-layout > .ns-box:last-child {
+    position: static;
+  }
+  .ns-box {
+    padding: 15px;
+  }
+}
+@container (max-width:540px) {
+  .ns nav button {
+    flex-direction: column;
+    padding: 6px 3px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .ns .ns-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ns label.ns-unit {
+    grid-template-columns: auto 1fr;
+  }
+  .ns-match {
+    grid-column: 2;
+  }
+  .ns .ns-actions select {
+    max-width: 100%;
+  }
+  .ns :is(input:not([type='checkbox']), textarea, select) {
+    font-size: 16px;
+  }
+}

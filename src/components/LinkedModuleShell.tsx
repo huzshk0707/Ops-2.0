@@ -1,3 +1,4 @@
+import { NoticeStudio, type NoticeSource } from '../notices/NoticeStudio';
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
@@ -18,13 +19,14 @@ import { SopRail } from './SopRail';
 
 interface LinkedModuleShellProps {
   moduleId: LinkedToolModule;
+  source: NoticeSource;
   boundTask: OpsTask | null;
   onReturnToFocus: () => void;
   onRecordModuleProgress: (note: string) => void;
 }
 
 const MODULE_META: Record<
-  LinkedToolModule,
+  Exclude<LinkedToolModule, 'notices'>,
   {
     phaseLabel: string;
     title: string;
@@ -34,18 +36,6 @@ const MODULE_META: Record<
     isVault?: boolean;
   }
 > = {
-  notices: {
-    phaseLabel: 'PHASE 2 EVOLUTION TARGET · EXISTING LOGIC PRESERVED',
-    title: 'Notices & USPS Firm Book',
-    subtitle:
-      'Opens directly bound to your active Focus task. Preserves unit-UUID selection, local CSV statement import (never computes new late fees), untouched Notice PDF/ZIP, and PS Form 3877 Firm Book PDF.',
-    preservedCapabilities: [
-      'Unit-UUID addressee & unambiguous read-only tenant email verification',
-      'Local-only rent statement CSV grouping (zero new late-fee calculation)',
-      'Untouched Notice PDF/ZIP & landscape USPS PS Form 3877 Firm Book export',
-    ],
-    actionLabel: 'Verify & Enable Export Preview',
-  },
   renewals: {
     phaseLabel: 'PHASE 3 EVOLUTION TARGET · EXISTING LOGIC PRESERVED',
     title: 'Leases & Renewals',
@@ -111,11 +101,12 @@ const MODULE_META: Record<
 
 export function LinkedModuleShell({
   moduleId,
+  source,
   boundTask,
   onReturnToFocus,
   onRecordModuleProgress,
 }: LinkedModuleShellProps) {
-  const meta = MODULE_META[moduleId];
+  const meta = moduleId === 'notices' ? null : MODULE_META[moduleId];
   const sop = getSopByModule(moduleId);
   const [checks, setChecks] = useState<Record<number, boolean>>({});
   const [vaultRevealed, setVaultRevealed] = useState(false);
@@ -171,6 +162,15 @@ export function LinkedModuleShell({
         </button>
       </div>
 
+      {!meta ? (
+        <>
+          <NoticeStudio key={source.storageKey} source={source} boundTask={boundTask} />
+          <details className="text-sm text-slate-300">
+            <summary className="mb-3 cursor-pointer">Oaktown Brain SOP · {sop.title}</summary>
+            <SopRail sop={sop} />
+          </details>
+        </>
+      ) : (
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_312px] items-start">
         <div className="min-w-0 space-y-5">
           {/* Module Overview Panel */}
@@ -307,6 +307,7 @@ export function LinkedModuleShell({
         {/* Pinned Versioned Oaktown Brain SOP Rail */}
         <SopRail sop={sop} />
       </div>
+      )}
     </section>
   );
 }
