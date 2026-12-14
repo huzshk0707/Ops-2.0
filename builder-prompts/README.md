@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 6A — Development verified; managed activation decisions pending.** [Read review checkpoint](phase-6a-review.md). PR #10 exact head 1b271cc, 204 tests passed, both CI jobs green. Real source evidence, managed vault key custody/native MFA and one private acceptance cycle remain pending. No new builder assignment, no merges or remote changes.
+**Phase 6B — Core live-data compatibility; Secure Records activation deferred.** [Read current assignment](phase-6b-live-data-compatibility.md). Read-only catalog inventory confirms existing V1 data should be reused in place. Prepare minimal compatibility on reviewed #10, not a new database or full import. Vault remains locked and optional. No merges, production changes, remote migrations or real-record access in development.
 
 ## Prompt history
 
@@ -25,7 +25,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 5 connected workday | [phase-5-connected-workday.md](phase-5-connected-workday.md) | Development verified on PR #9; managed acceptance pending |
 | Phase 5 connected review | [phase-5-connected-review.md](phase-5-connected-review.md) | Reviewed; managed acceptance pending, merge hold |
 | Phase 6A | [phase-6a-reconciliation-secure-records.md](phase-6a-reconciliation-secure-records.md) | Development verified on PR #10 |
-| Phase 6A review | [phase-6a-review.md](phase-6a-review.md) | Current: managed activation decisions and acceptance |
+| Phase 6A review | [phase-6a-review.md](phase-6a-review.md) | Development verified; vault activation deferred |
+| Phase 6B | [phase-6b-live-data-compatibility.md](phase-6b-live-data-compatibility.md) | Current: core compatibility preparation |
 
 ## Builder workflow
 
