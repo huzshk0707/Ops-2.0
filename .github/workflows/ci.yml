@@ -13,6 +13,7 @@ on:
       - 'phase5/**'
       - 'phase6a/**'
       - 'phase6b/**'
+      - 'phase6c/**'
   pull_request:
     branches:
       - main
@@ -21,6 +22,7 @@ on:
       - phase3/portfolio-leases-tools
       - phase4/integration-readiness
       - phase6a/reconciliation-secure-records
+      - phase6b/live-data-compatibility
   workflow_dispatch:
 
 permissions:
@@ -71,6 +73,7 @@ jobs:
       - name: Production bundle build check (no deploy)
         run: |
           npm run build
+          node scripts/phase6c/bundle.mjs
           if grep -rEq '/private/records|ops_secure_gateway|FICT-' dist/assets --include='*.js'; then
             echo 'Disposable vault code in standard bundle'
             exit 1
@@ -123,6 +126,7 @@ jobs:
           node scripts/verify-workday.mjs
           BASE_URL="http://127.0.0.1:4173" node scripts/verify-notices.mjs
           BASE_URL="http://127.0.0.1:4173" node scripts/verify-tools.mjs
+          node scripts/phase6c/browser.mjs
 
       - name: Upload sanitized browser failure screenshot & trace (on failure only)
         if: failure()

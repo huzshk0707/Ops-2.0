@@ -184,6 +184,7 @@ export default function App() {
     },
   );
   const [journal] = useState<unknown[]>([]);
+  const [finance] = useState(() => ({} as import('./finance/Schedule').Session));
   const [directory, updateDirectory] = useState(demoDirectory);
   const [watchId, selectWatch] = useState<string>();
   const [noticeUnit, selectNoticeUnit] = useState<string>();
@@ -770,7 +771,7 @@ export default function App() {
     );
   };
 
-  const allowToolExit=()=>!document.querySelector('iframe[data-unsaved=true]')||
+  const allowToolExit=()=>!document.querySelector('iframe[data-unsaved=true], .finance[data-unsaved=true]')||
     confirm('Leaving clears the open tool’s unsaved fields. Cancel to finish or download first. Continue?');
   const handleSelectStage = (stage: ShiftStage) => {
     if(!allowToolExit())return;
@@ -2272,6 +2273,8 @@ export default function App() {
           ) : state.activeModule !== 'command-deck' ? (
             <LinkedModuleShell
               moduleId={state.activeModule as LinkedToolModule}
+              finance={finance}
+              onFinance={(id) => { finance.selected = id; handleSelectModule('finance'); }}
               onNotice={(id) => {
                 handleSelectModule('notices');
                 selectNoticeUnit(id);

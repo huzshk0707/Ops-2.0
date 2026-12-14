@@ -8,6 +8,7 @@ export type OpsModuleId =
   | 'renewals'
   | 'new-lease'
   | 'leasing'
+  | 'finance'
   | 'portfolio'
   | 'secure-vault'
   | 'roadmap';
@@ -18,7 +19,7 @@ export type TaskStatus = 'pending' | 'in_progress' | 'waiting' | 'blocked' | 'co
 
 export type WaitingParty = 'Leslie' | 'Garry' | 'Tenant' | 'Vendor';
 
-export type LinkedToolModule = 'notices' | 'renewals' | 'new-lease' | 'leasing' | 'portfolio' | 'secure-vault';
+export type LinkedToolModule = 'notices' | 'renewals' | 'new-lease' | 'leasing' | 'portfolio' | 'finance' | 'secure-vault';
 
 export type OperatingMode =
   | 'synthetic_demo'

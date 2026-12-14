@@ -44,6 +44,7 @@ if [[ $1 == compatibility ]]; then
     -f supabase/migrations/20261122070313_*.sql -f "$root/scripts/phase6b/fixtures.sql"
   cd "$root"
   node --import tsx scripts/phase6b/check.ts
+  node --import tsx scripts/phase6c/database.mjs
   exit
 fi
 psql -X -q -v ON_ERROR_STOP=1 \

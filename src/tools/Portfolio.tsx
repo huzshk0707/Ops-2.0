@@ -80,11 +80,13 @@ function Editor({
 }
 export function Portfolio({
   source,
+  onFinance,
   open,
   focus,
   openVault,
 }: {
   source: NoticeSource;
+  onFinance: (id:string) => void;
   open: (id: string) => void;
   focus?: string | null;
   openVault: (locator: import('../secure/SecureRecords').Locator) => void;
@@ -273,6 +275,7 @@ export function Portfolio({
                     Review in Notices
                   </button>
                 )}
+                {source.demo && <button onClick={() => onFinance(row.p.id)}>Property profile</button>}
                 <button onClick={() => openVault(row.u ? { field: 'unit', lookup: row.u.id }
                   : { field: 'property', lookup: row.p.id })}>Secure records</button>
                 {writable && <button onClick={() => show(row.id, 'edit')}>Edit property</button>}

@@ -9,11 +9,13 @@ import { driveUrl } from './operations';
 
 export function Workspace({
   source,
+  onFinance,
   task,
   guides,
   open,
 }: {
   source: NoticeSource;
+  onFinance: (id:string) => void;
   task: OpsTask | null;
   guides: boolean;
   open: (id: string) => void;
@@ -51,7 +53,7 @@ export function Workspace({
       ) : page === 'review' ? (
         <Reconciliation />
       ) : page === 'directory' ? (
-        <Portfolio source={source} open={open} focus={task?.unitId}
+        <Portfolio onFinance={onFinance} source={source} open={open} focus={task?.unitId}
           openVault={locator => { locate(locator); set('vault'); }} />
       ) : page === 'library' ? (
         <section className="hud-panel ns-box">

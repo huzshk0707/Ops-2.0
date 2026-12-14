@@ -1,5 +1,6 @@
 import {
   Building2,
+  Landmark,
   Compass,
   Database,
   FileCheck2,
@@ -47,6 +48,7 @@ const MODULES: Array<{ id: OpsModuleId; label: string; icon: typeof FileText }> 
   { id: 'new-lease', label: 'Prepare New Lease', icon: FileSpreadsheet },
   { id: 'leasing', label: 'Listings & Leads', icon: Users },
   { id: 'portfolio', label: 'Portfolio', icon: Building2 },
+  { id: 'finance', label: 'Financial Schedule', icon: Landmark },
   { id: 'secure-vault', label: 'Secure Vault', icon: KeyRound },
 ];
 

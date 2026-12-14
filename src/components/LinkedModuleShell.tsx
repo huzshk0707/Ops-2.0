@@ -1,3 +1,5 @@
+import {lazy, Suspense} from 'react';
+const Schedule = lazy(() => import('../finance/Schedule'));
 import { LeaseTools } from '../tools/LeaseTools';
 import { Workspace } from '../tools/Workspace';
 import { NoticeStudio, type NoticeSource } from '../notices/NoticeStudio';
@@ -8,6 +10,8 @@ import type { LinkedToolModule, OpsTask } from '../types/ops';
 import { SopRail } from './SopRail';
 
 interface LinkedModuleShellProps {
+  finance: import('../finance/Schedule').Session;
+  onFinance: (id:string) => void;
   moduleId: LinkedToolModule;
   source: NoticeSource;
   onNotice: (id: string) => void;
@@ -18,6 +22,8 @@ interface LinkedModuleShellProps {
 
 export function LinkedModuleShell({
   moduleId,
+  finance,
+  onFinance,
   onNotice,
   source,
   boundTask,
@@ -60,7 +66,13 @@ export function LinkedModuleShell({
         </button>
       </div>
 
-      {moduleId === 'secure-vault' ? (
+      {moduleId === 'finance' ? (
+        source.demo && !source.partial && source.directory ?
+          <Suspense fallback={<p role="status">Opening schedule…</p>}>
+            <Schedule session={finance} source={source} directory={source.directory} />
+          </Suspense> :
+          <h1 id="linked-module-heading">Financial Schedule · Restricted until managed access is verified</h1>
+      ) : moduleId === 'secure-vault' ? (
         <SecureRecords key={source.storageKey + boundTask?.id} demo={!!source.demo} initial={linked} />
       ) : (
         <>
@@ -75,6 +87,7 @@ export function LinkedModuleShell({
             <Workspace
               key={moduleId + source.storageKey}
               source={source}
+              onFinance={onFinance}
               guides={moduleId === 'leasing'}
               open={onNotice}
               task={boundTask}
