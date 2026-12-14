@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 5 — Connected staging preview and ChatGPT workday.** [Read current assignment](phase-5-connected-workday.md). Required backend, fictional Editor/test records, and six approved private Brain projections are ready. Correction PR #8 hosted CI passed. Use native reviewed proposal intake; custom MCP activation deferred pending eligibility. Prepare one private connected preview and consolidated acceptance. No production access, migration replay or public managed preview.
+**Phase 5 — Connected build reviewed; final acceptance pending.** [Read review checkpoint](phase-5-connected-review.md). Draft PR #9 exact head 5611edb, 188 automated tests passed and both CI jobs successful. Private staff browser access is the remaining managed acceptance blocker. No merges until owner-approved planned work is complete. No new development or migration replay.
 
 ## Prompt history
 
@@ -22,7 +22,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 4 | [phase-4-integrations.md](phase-4-integrations.md) | Development accepted; managed activation deferred |
 | Phase 5 | [phase-5-consolidated-acceptance.md](phase-5-consolidated-acceptance.md) | Development accepted; managed installation complete |
 | Phase 5 installation | [phase-5-staging-installation.md](phase-5-staging-installation.md) | Installed; subsequent fixture and Brain preparation completed |
-| Phase 5 connected workday | [phase-5-connected-workday.md](phase-5-connected-workday.md) | Current: connected preview and consolidated acceptance preparation |
+| Phase 5 connected workday | [phase-5-connected-workday.md](phase-5-connected-workday.md) | Development verified on PR #9; managed acceptance pending |
+| Phase 5 connected review | [phase-5-connected-review.md](phase-5-connected-review.md) | Current: final acceptance gate, merge hold |
 
 ## Builder workflow
 
