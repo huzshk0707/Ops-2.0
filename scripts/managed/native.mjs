@@ -1,5 +1,9 @@
 import { readV1 } from '../phase6b/read.ts';
-import { mapSupabaseRenewal, mapSupabaseEvents, mapSupabaseMorningPlanHead } from '../../src/services/supabaseMappers.ts';
+import {
+  mapSupabaseRenewal,
+  mapSupabaseEvents,
+  mapSupabaseMorningPlanHead,
+} from '../../src/services/supabaseMappers.ts';
 import { today } from '../../src/finance/register.ts';
 import { validateBrainRead, BRAIN_MODULES } from '../../src/services/brainRead.ts';
 
@@ -88,12 +92,15 @@ export function native(key, send = fetch, workday = false) {
       same(await rpc('ops_managed_status'));
       current();
     }
-    const work = workday && staff.role !== 'viewer' ? async (action, p = {}) => {
-      current();
-      const result = await rpc('ops_workday', { action, p });
-      await verify();
-      return result;
-    } : undefined;
+    const work =
+      workday && staff.role !== 'viewer'
+        ? async (action, p = {}) => {
+            current();
+            const result = await rpc('ops_workday', { action, p });
+            await verify();
+            return result;
+          }
+        : undefined;
     async function snapshot() {
       const permissions = await work?.('state');
       const raw = await rpc('ops_managed_snapshot');
@@ -111,7 +118,9 @@ export function native(key, send = fetch, workday = false) {
       const events = index(raw.events);
       requireOk(raw.history.every((e) => events.get(e.id)?.entity_id === e.entity_id));
       tasks.forEach((t) => {
-        t.sourceNote = permissions?.links?.[t.id] ? 'Native V1 record · Reviewed lease '+permissions.links[t.id] : 'Native V1 record';
+        t.sourceNote = permissions?.links?.[t.id]
+          ? 'Native V1 record · Reviewed lease ' + permissions.links[t.id]
+          : 'Native V1 record';
       });
       const renewals = cases
         .map((r) =>
@@ -148,7 +157,9 @@ export function native(key, send = fetch, workday = false) {
         archivedTasks: tasks.filter((t) => t.archived),
         renewals,
         cases,
-        activities: permissions?.performer ? mapSupabaseEvents(permissions.activities, index(tasks)).activities : [],
+        activities: permissions?.performer
+          ? mapSupabaseEvents(permissions.activities, index(tasks)).activities
+          : [],
         auditEvents,
         sodApproval: mapSupabaseMorningPlanHead(permissions?.head),
         sodHeadStatus: permissions?.tasks ? (permissions.head ? 'approved' : 'empty') : 'unverified',
@@ -160,7 +171,7 @@ export function native(key, send = fetch, workday = false) {
       requireOk(!permissions?.performer || permissions.activities.length === snapshot.activities.length);
       requireOk(/^[0-9a-f]{64}$/.test(raw.stamp));
       return {
-        work: permissions ? {...permissions, head:undefined,activities:undefined} : undefined,
+        work: permissions ? { ...permissions, head: undefined, activities: undefined } : undefined,
         stamp: raw.stamp,
         snapshot,
         directory,

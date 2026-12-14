@@ -1,5 +1,5 @@
 -- Additive, after 01. No users or permissions seeded. Only the configured
--- reviewer can issue/confirm a v_ticket. Native V1 contracts remain unchanged.
+-- reviewer can issue/confirm a ticket. Native V1 contracts remain unchanged.
 begin;
 set local lock_timeout='3s';
 create table ops_managed.reviewers (
@@ -143,7 +143,8 @@ begin
       and applied>(select applied from ops_managed.tickets where id=l.ticket)) then head:=null;end if;
   end if;
   return jsonb_build_object('opening',g.opening and who->>'role'='admin','opened',opened,'tasks',opened and g.tasks,'sources',g.sources,
-   'operations',g.operations,'context',g.context_read,'head',head,'day',d,'previous',case when opened and g.tasks then ops_agent_private.plan_latest(d) end,'performer',case when ready then g.performer end,
+   'operations',g.operations,'context',g.context_read,
+   'permissions',encode(sha256(convert_to(to_jsonb(g)::text,'UTF8')),'hex'),'head',head,'day',d,'previous',case when opened and g.tasks then ops_agent_private.plan_latest(d) end,'performer',case when ready then g.performer end,
    'cutoff',l.ticket,'links',(select coalesce(jsonb_object_agg(t.id,x.lease_id),'{}')
       from ops_managed.task_lease x join public.ops_tasks t on t.id=x.task_id and t.tenancy_id=x.tenancy_id and t.lease_id is null),
    'activities',case when opened and ready and g.tasks then (select coalesce(jsonb_agg(jsonb_build_object(

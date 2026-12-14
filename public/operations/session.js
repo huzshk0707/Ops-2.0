@@ -47,6 +47,7 @@
     document.body.hidden = false;
     document.getElementById('mode').textContent = data.demo
       ? 'Fictional session · unsigned files only. Keep this tool open to retain draft fields.'
+      : data.native && adapter?.writable ? 'Private · Reviewed renewal updates. Verify source documents. Drafts clear when leaving.'
       : data.native ? 'Private · Read only. Verify source documents. Drafts clear when leaving.'
       : bridge ? 'Staging · Verify source documents. Drafts clear when leaving.' : 'Read only · lease records and activity unavailable. Verify source documents separately. Drafts clear when leaving.';
     if (!data.demo) {
