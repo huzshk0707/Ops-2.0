@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 5 — Connected build reviewed; final acceptance pending.** [Read review checkpoint](phase-5-connected-review.md). Draft PR #9 exact head 5611edb, 188 automated tests passed and both CI jobs successful. Private staff browser access is the remaining managed acceptance blocker. No merges until owner-approved planned work is complete. No new development or migration replay.
+**Phase 6A — Real-source reconciliation and Secure Records development plan.** [Read current assignment](phase-6a-reconciliation-secure-records.md). Build from reviewed PR #9 in a separate stacked draft; prepare reconciliation review and a safe vault with fictional data. Preserve all merges, production and managed installation gates. One consolidated acceptance cycle remains pending.
 
 ## Prompt history
 
@@ -23,7 +23,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 5 | [phase-5-consolidated-acceptance.md](phase-5-consolidated-acceptance.md) | Development accepted; managed installation complete |
 | Phase 5 installation | [phase-5-staging-installation.md](phase-5-staging-installation.md) | Installed; subsequent fixture and Brain preparation completed |
 | Phase 5 connected workday | [phase-5-connected-workday.md](phase-5-connected-workday.md) | Development verified on PR #9; managed acceptance pending |
-| Phase 5 connected review | [phase-5-connected-review.md](phase-5-connected-review.md) | Current: final acceptance gate, merge hold |
+| Phase 5 connected review | [phase-5-connected-review.md](phase-5-connected-review.md) | Reviewed; managed acceptance pending, merge hold |
+| Phase 6A | [phase-6a-reconciliation-secure-records.md](phase-6a-reconciliation-secure-records.md) | Current: development plan, no real-data access or deployment |
 
 ## Builder workflow
 
