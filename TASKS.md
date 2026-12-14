@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Review [Phase 6A development](HANDOFF.md) and retain the [one private acceptance shift](docs/PHASE5-ACCEPTANCE.md) pending access verification. The latest registry supersedes the historical setup items below.
+- **NEXT STEP** — Review and accept [Phase 6B](https://github.com/huzshk0707/Ops-2.0/pull/11) before starting Phase 6C. Keep the separate [private staff acceptance shift](docs/PHASE5-ACCEPTANCE.md) pending access verification. See the [compatibility matrix and release gates](docs/PHASE6B.md).
 
 ---
 

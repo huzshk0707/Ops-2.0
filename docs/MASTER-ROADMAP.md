@@ -1,5 +1,7 @@
 # Oaktown Ops — Master Consolidation Roadmap
 
+[Phase 6B review](PHASE6B.md) supersedes earlier launch assumptions. Reuse V1 identities and history in place. Live V2 remains disabled. Managed Secure Records remains locked and optional. Phase 6C waits for Phase 6B acceptance.
+
 **Product Name:** Oaktown Ops  
 **Permanent Unified Development Repository:** `https://github.com/huzshk0707/Ops-2.0` (built on V2 Command Deck; `main` baseline `d38d266`, CI run `49059072308` green)  
 **Historical Reference Repositories:** V1 Operations Workspace (`huzshk0707/Oaktown-ops` @ `d1c01a3`, kept operational and unchanged) · Original V2 Prototype (`huzshk0707/OAK-OPS-` @ `2adb686`, historical reference only)  

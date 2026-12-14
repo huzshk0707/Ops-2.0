@@ -1,5 +1,7 @@
 # Oaktown Ops — Integration Status Audit (Supabase, ChatGPT & Oaktown Brain)
 
+[Phase 6B review](PHASE6B.md) supersedes earlier launch assumptions. Reuse V1 identities and history in place. Live V2 remains disabled. Managed Secure Records remains locked and optional. Phase 6C waits for Phase 6B acceptance.
+
 ## Phase 5 preparation · December 13
 
 Phase 4 development acceptance passed. The [current staging metadata and atomic package](sql/phase5/README.md) supersede older installation proposals. Only migration and public table metadata were refreshed. Row estimates need private reconciliation. No contact, tenancy or reference sources were imported. Managed tools require a [private build](PHASE5-ACCEPTANCE.md) after authorization. Public builds have no credentials and Live remains hard disabled.
