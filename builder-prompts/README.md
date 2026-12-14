@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 6C — Financial Schedule and Property Profile.** [Read current assignment](phase-6c-financial-schedule.md). Phase 6B development accepted at pinned PR #11; [independent review](phase-6b-review.md). Start a separate stacked draft on the reviewed head. Private financial source and reconciliation files are prepared; real import and REI Hub reconciliation remain separate gates. No merges or live activation.
+**Phase 6C — Targeted review corrections.** [Read current assignment](phase-6c-review-corrections.md). PR #12 synthetic CI verified, but actual workbook shape and scoped Brain response require narrow corrections. Update the same draft PR; no new phase, real import, production changes or merge. [Original Phase 6C specification](phase-6c-financial-schedule.md).
 
 ## Prompt history
 
@@ -28,7 +28,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 6A review | [phase-6a-review.md](phase-6a-review.md) | Development verified; vault activation deferred |
 | Phase 6B | [phase-6b-live-data-compatibility.md](phase-6b-live-data-compatibility.md) | Development accepted on PR #11; live parity pending |
 | Phase 6B review | [phase-6b-review.md](phase-6b-review.md) | Reviewed; release gates remain |
-| Phase 6C | [phase-6c-financial-schedule.md](phase-6c-financial-schedule.md) | Current: property financial register, Excel export, Brain lookup contract |
+| Phase 6C | [phase-6c-financial-schedule.md](phase-6c-financial-schedule.md) | Implemented on PR #12; targeted corrections pending |
+| Phase 6C review | [phase-6c-review-corrections.md](phase-6c-review-corrections.md) | Current: workbook and Brain contract corrections, baseline rehearsal |
 
 ## Builder workflow
 
