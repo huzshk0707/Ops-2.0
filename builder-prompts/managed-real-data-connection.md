@@ -14,3 +14,7 @@ The planner ran the exact reviewed Phase 6B catalog statement read-only against 
 
 ## Safety and acceptance
 This assignment authorizes development and synthetic/disposable tests only; the planner/operator separately reviews exact SQL/deployment bytes, recovery evidence, import manifests and real connection activation. Do not use a broadly privileged connector as an app backend. No production writes, remote migrations, secret handling in Git or chat, account/role changes, external messages, actual data imports, merges, deployments or live enablement by builder. Preserve V1 rollback and the public preview. Use CI to cover every supported role, unauthorized and expired sessions, scoped OAuth isolation, property/loan group boundaries, wrong-host, read completeness, exact versions, replay, rollback, baseline integrity, document and browser regressions. Public build checks must prove no private data, credentials, or usable managed finance transport exposure. Return exact commit, single PR, changed files, tests, deployment candidates, explicit minimal operator steps and unsupported cases. The next milestone is a working private connection, not more interface design.
+
+## Owner clarification — task opening
+
+See [fresh task board and reviewed ChatGPT intake](managed-task-opening.md). At authorized launch start with zero active tasks, preserving history and all source obligations, and accept new tasks only after native reviewed ChatGPT intake. This extends the current PR #13 and does not authorize production task changes now.
