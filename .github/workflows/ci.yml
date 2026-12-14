@@ -67,7 +67,12 @@ jobs:
         run: node --import tsx scripts/private-preview.mjs --offline-check
 
       - name: Production bundle build check (no deploy)
-        run: npm run build
+        run: |
+          npm run build
+          if grep -rEq '/private/records|ops_secure_gateway|FICT-' dist/assets --include='*.js'; then
+            echo 'Disposable vault code in standard bundle'
+            exit 1
+          fi
 
       - name: Install Playwright Chromium for fictional-data UI regression
         run: npx --no-install playwright install --with-deps chromium

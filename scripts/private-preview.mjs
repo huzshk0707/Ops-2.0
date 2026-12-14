@@ -81,6 +81,8 @@ try {
     if (file.isFile() && readFileSync(join(file.parentPath, file.name)).includes(key))
       throw Error('Private preview refused a key in the static output.');
   }
+  if (code.includes('/private/records') || code.includes('ops_secure_gateway') || code.includes('FICT-'))
+    throw Error('Disposable vault code in private preview.');
   if (!code.includes('oaktown-staging-key') ||
       !code.includes('ops_directory_snapshot') || !code.includes('ops_knowledge_read') ||
       !code.includes(ALLOWED_STAGING_ORIGIN))
