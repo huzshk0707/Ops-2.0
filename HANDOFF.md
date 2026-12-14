@@ -1,20 +1,18 @@
-# Phase 5 · private connected workday
+# Phase 6A · reconciliation and Secure Records
 
-Codex · 2026-12-14 · claim released. Branch `phase5/connected-workday` on [PR #8](https://github.com/huzshk0707/Ops-2.0/pull/8) at `df3f3b70bb04ed5db67b7566d0ce735ce61b8d92`. Verified implementation `297fafd516b18b8125f91a2f6b0e243fa9a9f074`. [Assignment](https://github.com/huzshk0707/Ops-2.0/blob/e5af3c41cba5a4279dc96cb53efe13ed06272767/builder-prompts/phase-5-connected-workday.md) · [Previous checkpoint](https://github.com/huzshk0707/Ops-2.0/blob/df3f3b70bb04ed5db67b7566d0ce735ce61b8d92/HANDOFF.md)
+Codex · 2026-12-14 · claim released · `phase6a/reconciliation-secure-records` stacked on [PR #9](https://github.com/huzshk0707/Ops-2.0/pull/9) at `5611edb7d6d738436df466b1ab2616217c4b47b1`. Implementation `a922d4d8ac24ae39bb760c04d1e158baf1973cfc`. [Assignment](https://github.com/huzshk0707/Ops-2.0/blob/9c9337cd24947730d8ea948dd5fc1df1cda5d7db/builder-prompts/phase-6a-reconciliation-secure-records.md) · [Previous handoff](https://github.com/huzshk0707/Ops-2.0/blob/5611edb7d6d738436df466b1ab2616217c4b47b1/HANDOFF.md)
 
-**NEXT STEP** — Review the private build, verify operator-only browser access and conduct [one consolidated acceptance shift](docs/PHASE5-ACCEPTANCE.md). The registry confirms the installed migrations, Editor, existing Viewers, fictional fixtures and six approved generation 1 projections. Skip all installers and seeds. Managed acceptance is blocked pending a verified private browser and native staff sessions.
+**NEXT STEP** — Review [Phase 6A development](docs/PHASE6A.md) and retain the [one private acceptance shift](docs/PHASE5-ACCEPTANCE.md) pending access verification.
 
-The loopback launcher starts at the read-only gate and delivers the staging publishable key in the uncached page response. Only the private build can load approved staff guidance. In Portfolio, expand the SOP Rail and choose the guidance scope. Use the [single ChatGPT handoff](docs/CHATGPT-WORKDAY.md) from Capture. Staff review and approve in Ops. Park It notes in the private build last for the current session only. Keep reviewed work in task history.
+Portfolio includes two built-in dry runs. Secure Records replaces the synthetic reveal placeholder. Only the loopback fictional lab activates the protected endpoint. The managed and standard builds stay locked. No real exports, production reads, managed changes, OAuth, Brain synchronization, deployment or merge. Skip existing installers and seeds.
 
-## Targeted evidence
+## Local evidence
 
-| Check | Result |
+| Command | Result |
 |---|---|
-| `npm run verify:guards`, `npm run lint`, `git diff --check` | Passed |
-| `node --import tsx --test src/tools/proposals.test.ts src/services/brainRead.test.ts` | 10 passed, 0 failed, 0 skipped |
-| `node --import tsx scripts/private-preview.mjs --offline-check` | Fictional build passed. The launcher checks all static files for the runtime key. |
-| `node_modules/.bin/vite build --outDir /tmp/oak-public-connected-check --emptyOutDir` | Public build passed. Chromium showed synthetic guidance, with zero Supabase requests. |
-| `node --import tsx scripts/private-preview.mjs` and the same command with `--approved-editor-test` using a fictional key | Loopback HTTP returned 200 with no-store. Wrong host, forwarded and cross-site requests returned 403. The inspected Editor output contained no key in 92 static files. |
-| Temporary Playwright harness `node /tmp/test-ops-private.cjs viewer` and `node /tmp/test-ops-private.cjs editor` | Both passed using intercepted fictional Auth and data responses. Verified the read-only default, Editor opt-in, scoped SOP reads, stale suppression, prompt copy, parser and review gate, session-only notes and logout. |
+| `node --import tsx --test src/tools/{reconciliation,proposals}.test.ts` | 5 reconciliation and 5 proposal tests passed |
+| `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium bash scripts/phase6a/run.sh` | 11 passed, zero skipped. PostgreSQL 16, role and scope denials, grants, sessions, audit, encryption, restore, rotation race, two browser contexts, reveal and remask |
+| `npm run lint` and `npm run verify:guards` | Passed |
+| `git diff --cached --check` | Passed |
 
-Real staff retrieval, reviewed mutations, independent receipt verification, printing and end-to-end EOD evidence belong to the operator cycle. Backend changes, OAuth, Brain publication or synchronization, deployment, merges and production access were outside this work.
+See [hosted runs for this branch](https://github.com/huzshk0707/Ops-2.0/actions/workflows/ci.yml?query=branch%3Aphase6a%2Freconciliation-secure-records) for final-head regression results. Browser automation used simulated staff and a temporary wrapping service. Graphical operator acceptance, real native step-up, actual managed grants, keys and recovery, real-source evidence and production compatibility, attachments, physical print/current masters and owner approval are outstanding. Keep the source register, Brain and vault separate.

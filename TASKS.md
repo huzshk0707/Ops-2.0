@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Review the [connected workday build](HANDOFF.md) and use the [one private acceptance shift](docs/PHASE5-ACCEPTANCE.md) once access controls are verified. The latest registry supersedes the historical setup items below.
+- **NEXT STEP** — Review [Phase 6A development](HANDOFF.md) and retain the [one private acceptance shift](docs/PHASE5-ACCEPTANCE.md) pending access verification. The latest registry supersedes the historical setup items below.
 
 ---
 
@@ -64,7 +64,10 @@ Development scope only. [UI, disposable SQL and document verification](docs/PHAS
 - [ ] **P5-REHEARSALS:** Execute full fictional workday rehearsals (morning intake, SOD approval, notice generation, renewal prep, interruption, waiting for Leslie, maintenance follow-up, completion, return to interrupted work, EOD prep, next-shift resume).
 - [ ] **P5-SIGNOFF:** Complete security, responsive, accessibility, rollback, and operator sign-off before enabling Live Operations or retiring V1.
 
-## Phase 6 — Future Roadmap (Preserved, Not Prematurely Implemented)
+## Phase 6 — Development and future approvals
+
+- [x] **P6A-DEVELOPMENT** — [Fictional reconciliation review and disposable Secure Records](docs/PHASE6A.md). Managed access, deployment and import remain off.
+- [ ] **P6A-RELEASE** — Independently approve source evidence, mapping, recovery, managed staff authentication, key custody and per-record provisioning before operational use.
 
 - [ ] **P6-MAINTENANCE-INSPECTIONS:** Maintenance management, work orders, technician coordination (Garry), move-in/move-out/renewal inspections, damage documentation, move-out statements.
 - [ ] **P6-ACCOUNTING-COLLECTIONS:** Issue #83 Accounting evidence (Gmail invoices → REI Hub Import Feed → loan splits), payment received/deposited tracking, collections workflow (REI Hub remains posting authority).
