@@ -367,6 +367,24 @@ try {
   await login();
   assert.equal(await page.getByText('Test Interruption').count(), 0);
   assert.equal(await page.getByText('Switch mode').count(), 0);
+  await page.locator('aside button:visible', { hasText: 'Leases & Renewals' }).first().click();
+  const frame = page.frameLocator('iframe[title="Lease tools"]');
+  await frame.locator('#mode').filter({ hasText: 'Private · Read only' }).waitFor();
+  await frame.locator('#ops-renewals-list button').first().waitFor();
+  for (const name of [
+    'lease-assets/page8-original-blank.pdf',
+    'assets/deposit/holding-template.docx',
+    'assets/deposit/move-in-vendors.pdf',
+    'vendor/lease-pdf/pdfjs/pdf.worker.mjs',
+    'vendor/lease-pdf/pdfjs/wasm/openjpeg.wasm',
+  ]) {
+    const response = await fetch(origin + '/operations/' + name);
+    assert.equal(response.status, 200);
+    assert.equal(
+      hash(Buffer.from(await response.arrayBuffer())),
+      hash(readFileSync('public/operations/' + name)),
+    );
+  }
   await page.locator('aside button:visible', { hasText: 'Financial Schedule' }).first().click();
   const ui = page.locator('.finance');
   await ui.waitFor();

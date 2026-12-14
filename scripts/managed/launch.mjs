@@ -19,6 +19,12 @@ const types = {
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.pfb': 'application/octet-stream',
+  '.mjs': 'text/javascript',
+  '.wasm': 'application/wasm',
+  '.pdf': 'application/pdf',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
 export async function serve(signIn, connect, writes = false, exports = true, lookup = true) {
   for (const key of Object.keys(process.env)) if (key.startsWith('VITE_')) delete process.env[key];
@@ -61,9 +67,13 @@ export async function serve(signIn, connect, writes = false, exports = true, loo
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    const pdfRenderer =
+      path === '/operations/leases.html' || path.startsWith('/operations/vendor/lease-pdf/');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-src 'self' blob:; frame-ancestors 'self'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'" +
+        (pdfRenderer ? " 'wasm-unsafe-eval'; worker-src 'self'" : "; worker-src 'none'") +
+        "; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
     );
     requireOk(
       req.socket.remoteAddress === '127.0.0.1' &&
