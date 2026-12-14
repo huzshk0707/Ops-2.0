@@ -1,7 +1,7 @@
 import pg from 'pg';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { commit } from './transaction.ts';
+import { approvedExport, commit } from './transaction.ts';
 import { exampleBook, exampleAccess } from '../../src/finance/example.ts';
 import { demoDirectory } from '../../src/tools/propertyModel.ts';
 import { exportLatest, preview } from '../../src/finance/workbook.ts';
@@ -175,6 +175,14 @@ try {
   assert.equal((await lookup()).loans[0].asOf, '2026-12-08');
   assert.equal((await q('select digest from ops_finance.receipts where revision=2'))[0].digest, scan.digest);
   await assert.rejects(q('delete from ops_finance.snapshot'), /append-only/);
+  await assert.rejects(approvedExport(db, identity, 2), /disabled/);
+  await q('update ops_finance.permissions set can_export=true');
+  await assert.rejects(approvedExport(db, identity, 1), /Stale preview/);
+  const approved = new ExcelJS.Workbook();
+  await approved.xlsx.load((await approvedExport(db, identity, 2)).bytes);
+  assert.equal(approved.worksheets[0].lastRow.getCell('G').result, 155800.15);
+  await assert.rejects(approvedExport(db, { ...identity, expires: 1 }, 2), /Native session/);
+  console.log('[6C] Explicit portfolio export permission and approved revision readback passed');
   await q(file('contain.sql'));
   await assert.rejects(lookup(), { code: '42501' });
   await assert.rejects(commit(db, identity, review), /disabled/);

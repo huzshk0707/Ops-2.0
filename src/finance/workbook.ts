@@ -2,6 +2,8 @@ import ExcelJS from 'exceljs';
 import type { Directory } from '../notices/directory';
 import {
   authorize,
+  cents,
+  dollars,
   check,
   difference,
   fields,
@@ -170,7 +172,14 @@ export async function exportLatest(b: Book, d: Directory, a: Access) {
     c.width = i === 0 ? 32 : i === 16 ? 50 : i < 9 ? 17 : 24;
   });
   let section = '';
-  const terms: { D: string[]; G: string[] } = { D: [], G: [] };
+  const terms = new Map<string, { refs: string[]; amount: bigint }>();
+  function include(col: string, number: number, amount?: string, multiplier = 1) {
+    if (!amount) return;
+    const group = terms.get(col) ?? { refs: [] as string[], amount: 0n };
+    group.refs.push(col + number + (multiplier === 1 ? '' : '*' + multiplier));
+    group.amount += cents(amount) * BigInt(multiplier);
+    terms.set(col, group);
+  }
   for (const r of data) {
     if (section !== r.section) {
       section = r.section;
@@ -188,19 +197,49 @@ export async function exportLatest(b: Book, d: Directory, a: Access) {
       }),
     );
     if (r.firstLoan && r.loan?.values.status !== 'Paid off') {
-      if (r.values.BALANCE) terms.G.push('G' + line.number);
-      if (r.values.PAYMENT && r.values.FREQUENCY === 'Monthly') terms.D.push('D' + line.number);
+      include('G', line.number, r.values.BALANCE);
+      if (r.values.FREQUENCY === 'Monthly') include('D', line.number, r.values.PAYMENT);
+    }
+    if (r.firstProperty && ['Active', 'Held'].includes(r.values.LIFECYCLE)) {
+      if (r.values.LIFECYCLE === 'Active') include('C', line.number, r.values.RENT);
+      if (r.values['VALUATION BASIS'] === 'Gross') {
+        include('E', line.number, r.values.VALUE);
+        include('F', line.number, r.values.ZILLOW);
+      }
+      for (const [col, field, basis] of [
+        ['H', 'INSURANCE', 'INSURANCE BASIS'],
+        ['I', 'TAXES', 'TAX BASIS'],
+      ]) {
+        const period = r.values[basis];
+        if (period === 'Annual direct' || period === 'Monthly direct')
+          include(col, line.number, r.values[field], period === 'Monthly direct' ? 12 : 1);
+      }
     }
   }
-  const total = sheet.addRow(['Known totals', 'Monthly pay / debt']);
-  for (const col of ['D', 'G'] as const) {
-    const value = col === 'D' ? sums.payment : sums.balance;
-    const formula = 'ROUND(SUM(' + terms[col].join('+') + '),2)';
-    check(
-      formula.length <= 8000 && (!value || Number(value) < 1e13),
-      'Schedule too large for exact Excel totals.',
-    );
-    total.getCell(col).value = value === undefined ? 'Unknown' : { formula, result: Number(value) };
+  const total = sheet.addRow(['Known totals', 'See cell notes']);
+  const basis = {
+    C: 'Active monthly schedule estimates',
+    D: 'Monthly payments per open facility',
+    E: 'Gross values on active or held assets',
+    F: 'Gross Zillow estimates on active or held assets',
+    G: 'Outstanding per facility, including unallocated obligations',
+    H: 'Annual direct insurance on active or held assets, excluding escrow',
+    I: 'Annual direct tax on active or held assets, excluding escrow',
+  };
+  for (const [col, description] of Object.entries(basis)) {
+    const group = terms.get(col);
+    const cell = total.getCell(col);
+    cell.note = description + '. Unknown amounts omitted.';
+    if (!group) {
+      cell.value = 'Unknown';
+      continue;
+    }
+    const formula = 'ROUND(SUM(' + group.refs.join('+') + '),2)';
+    const value = dollars(group.amount);
+    check(formula.length <= 8000 && Number(value) < 1e13, 'Schedule too large for exact Excel totals.');
+    if (col === 'D' || col === 'G')
+      check(value === (col === 'D' ? sums.payment : sums.balance), 'Inconsistent facility totals.');
+    cell.value = { formula, result: Number(value) };
   }
   for (const i of [1, 2, total.number])
     sheet.getRow(i).eachCell((c) => {

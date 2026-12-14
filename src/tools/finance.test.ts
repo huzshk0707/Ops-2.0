@@ -250,3 +250,18 @@ test('Nine-column workbook requires explicit reviewed crosswalks for ambiguous l
   const conflict = await preview(bytes, book(), dir, a, day, { 3: { property: 'demo-p1', loan: 'line-b' } });
   assert.ok(conflict.rows[1].issue);
 });
+
+test('Excel keeps direct annual costs, gross valuation and active schedule rent on their own bases', async () => {
+  const b = book();
+  b.property[0].values.insurance = '900.00';
+  b.property[1].values.taxBasis = 'Monthly direct';
+  b.property[1].values.taxes = '20.00';
+  b.property[1].values.valuationBasis = 'Ownership adjusted';
+  b.property[3].values.rent = '999.00';
+  const { s } = await roundtrip(b);
+  const total = s.lastRow!;
+  assert.equal(total.getCell('H').result, 750);
+  assert.equal(total.getCell('I').result, 560);
+  assert.equal(total.getCell('E').result, 260000);
+  assert.equal(total.getCell('C').result, 3550);
+});
