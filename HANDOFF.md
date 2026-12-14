@@ -1,11 +1,11 @@
 # Managed connection · implementation review
 
-Codex · 2026-12-14 · claim released · branch `managed/native-connection` from main `7c377437825070f82a5ad91eacd575818c0cda3a`. Verified implementation `9b696685afffa4b0f92552b11990160fdd40f962`. Registry PR #2 at `e3644154bd0d313fc2bc83727d986064676ffa6f`.
+Codex · 2026-12-14 · claim released · branch `managed/native-connection` from main `7c377437825070f82a5ad91eacd575818c0cda3a`. Verified implementation `9b696685afffa4b0f92552b11990160fdd40f962` with document-serving follow-up `da85800ca23c8e226dabcee3f5260fd2c3ea83aa` on [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13). Registry PR #2 at `e3644154bd0d313fc2bc83727d986064676ffa6f`.
 
 **NEXT STEP** — Planner review of the [managed connection packet](docs/MANAGED-CONNECTION.md), private catalog and recovery evidence before any installation or activation.
 
 - `npm test` passed 197/197. `npm run lint`, `npm run verify:guards`, `npm run build`, `node scripts/phase6c/bundle.mjs` and `node --import tsx scripts/private-preview.mjs --offline-check` passed.
-- `sha256sum -c docs/sql/managed/SHA256SUMS` passed 6/6. `node --import tsx scripts/managed/test.mjs` passed four groups on the socket-only V1 compatibility fixture with PostgreSQL 16 and Chromium. Hosted reproduction is in `bash scripts/verify-scoped.sh`. It exercises real candidate SQL, restricted database logins, a generated workbook and the private app with fictional Auth and REST transport. Includes receipt recovery after dropped HTTP response, replay, rollback, role denial, stale data, revocation and containment.
+- `sha256sum -c docs/sql/managed/SHA256SUMS` passed 6/6. `node --import tsx scripts/managed/test.mjs` passed four groups on the socket-only V1 compatibility fixture with PostgreSQL 16 and Chromium. Hosted reproduction is in `bash scripts/verify-scoped.sh`. It exercises real candidate SQL, restricted database logins, a generated workbook and the private app with fictional Auth and REST transport. Includes private Renewals and byte checks for original document assets, receipt recovery after dropped HTTP response, replay, rollback, role denial, stale data, revocation and containment.
 - Review hosted checks on the draft head. No remote data access, credential changes, migrations, real data imports, activation, deployment or merge. Managed Auth, role grants, real source reconciliation, recovery and operator acceptance are outstanding.
 
 # Phase 6C · Financial Schedule and Property Profile
