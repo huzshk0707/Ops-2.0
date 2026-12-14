@@ -6,6 +6,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 **Phase 6B — Core live-data compatibility; Secure Records activation deferred.** [Read current assignment](phase-6b-live-data-compatibility.md). Read-only catalog inventory confirms existing V1 data should be reused in place. Prepare minimal compatibility on reviewed #10, not a new database or full import. Vault remains locked and optional. No merges, production changes, remote migrations or real-record access in development.
 
+**Queued next — Phase 6C: Financial Schedule and Property Profile.** [Read queued assignment](phase-6c-financial-schedule.md). Owner approved the scope; finish and review Phase 6B first. Real workbook import and REI Hub reconciliation are separate gates.
+
 ## Prompt history
 
 | Assignment | File | Status |
@@ -27,6 +29,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 6A | [phase-6a-reconciliation-secure-records.md](phase-6a-reconciliation-secure-records.md) | Development verified on PR #10 |
 | Phase 6A review | [phase-6a-review.md](phase-6a-review.md) | Development verified; vault activation deferred |
 | Phase 6B | [phase-6b-live-data-compatibility.md](phase-6b-live-data-compatibility.md) | Current: core compatibility preparation |
+| Phase 6C | [phase-6c-financial-schedule.md](phase-6c-financial-schedule.md) | Queued: property financial register, Excel export, Brain lookup contract |
 
 ## Builder workflow
 
