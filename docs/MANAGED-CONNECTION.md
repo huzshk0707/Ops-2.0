@@ -1,6 +1,8 @@
 # Managed connection · private operator runbook
 
-Development candidate for the [approved assignment](https://github.com/huzshk0707/Ops-2.0/blob/e3644154bd0d313fc2bc83727d986064676ffa6f/builder-prompts/managed-real-data-connection.md). This supersedes the missing-runtime notes in Phase 6B and 6C. Only the planner and authorized operator can approve the exact installation, grants, reconciliation and activation. One acceptance session follows preparation. Keep all evidence, SQL results, manifests, workbooks, secrets, backups and exports in restricted encrypted storage outside GitHub, CI, public previews, logs and chat.
+Start with the [consolidated launch checklist](MANAGED-LAUNCH.md). This reference covers the initial read-only connection, finance and SOP prerequisites.
+
+Development candidate for the [approved assignment](https://github.com/huzshk0707/Ops-2.0/blob/be2281f85838a23fcd4729e923cf7bfbe581a879/builder-prompts/managed-real-data-connection.md). This supersedes the missing-runtime notes in Phase 6B and 6C. Only the planner and authorized operator can approve the exact installation, grants, reconciliation and activation. One acceptance session follows preparation. Keep all evidence, SQL results, manifests, workbooks, secrets, backups and exports in restricted encrypted storage outside GitHub, CI, public previews, logs and chat.
 
 ## 1. Freeze and compare
 
@@ -68,7 +70,7 @@ Initialization archives the original bytes, stamps actor and time, consumes the 
 - After reconciliation approval set only `gate.enabled` true for the reviewed acceptance window. Restrict access by short-lived permissions for the approved actors. Portfolio permits the full register. Export additionally requires can_export. Single-property lookup independently requires current brain_until, the exact property_ids entry and every linked loan_groups entry. Check dated lender, payment, frequency, balance, pending states and denied neighboring IDs. No portfolio access is implied by lookup.
 - Restart the launcher with approved read credentials. Check native sign-in, identities, focus, linked tools, manual notice review, document output, renewal history, approved SOP, restricted schedule and separately approved export. Compare the downloaded workbook against source totals and current revision. Check viewer denials and sign-out. Keep exports private.
 - Only after separate write approval enable `gate.reviews`, grant can_review to the authorized portfolio editor/admin, provide the reviewer credential and set `OAKTOWN_REVIEW_WRITES=approved`. Review the exact change, affected group, evidence date and request before confirming once. Recover uncertain outcomes using **Check receipt** with the original request. Reconcile stale reviews against a fresh snapshot. Never resubmit an uncertain write blindly. Use fictional fixtures for destructive or race tests.
-- Operational writes, live EOD, bulk workbook replacement, real-time sync, task OAuth expansion, REI Hub posting, Secure Records activation and full lease export remain outside this connection.
+- Operational writes and performer-gated EOD require [separate reviewed permissions](MANAGED-LAUNCH.md). Bulk workbook replacement, real-time sync, task OAuth expansion, REI Hub posting, Secure Records activation and full lease export remain outside this connection.
 
 ## Containment
 
