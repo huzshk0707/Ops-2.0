@@ -1,12 +1,31 @@
-# Phase 6C · Codex · active claim · phase6c/financial-schedule
+# Phase 6C · Financial Schedule and Property Profile
 
-**NEXT STEP** — Build synthetic-only Financial Schedule and Property Profile on accepted #11 at 8294581445568b50b51c48f88d68482849632c10. No activation.
+Codex · 2026-12-14 · claim released · `phase6c/financial-schedule` stacked on accepted [PR #11](https://github.com/huzshk0707/Ops-2.0/pull/11) at `8294581445568b50b51c48f88d68482849632c10`. Verified implementation `157e618813e9dee82d179e1b8dde1fbe5a3ef6db` includes initial work `66f6f1d184e60ecb2fac4eb01cd9013e25c3c6db`. [Assignment](https://github.com/huzshk0707/Ops-2.0/blob/9cf02fe2f1ec85cf0613024a91be38d0d7149304/builder-prompts/phase-6c-financial-schedule.md) · [Previous handoff](https://github.com/huzshk0707/Ops-2.0/blob/8294581445568b50b51c48f88d68482849632c10/HANDOFF.md)
+
+**NEXT STEP** — Independently review [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) for synthetic development acceptance. Keep [consolidated private acceptance](docs/PHASE6C.md) and release separate.
+
+[Operator workflow and release gates](docs/PHASE6C.md) · [Brain lookup candidate](docs/PHASE6C-BRAIN.md) · [Containment](scripts/phase6c/contain.sql) · [Changed files](https://github.com/huzshk0707/Ops-2.0/pull/12/files).
+
+The schedule and profiles reuse the existing demo directory. Select Demo reviewer for synthetic approval and Excel actions. In-memory examples reset on reload. Managed finance stays locked. Schema, transaction and Brain lookup candidates ran only on a fresh disposable V1-shaped cluster. No access to private sources, actual financial import, real workbook parity claim, remote SQL, production change, deployment, merge, OAuth, Brain sync or REI Hub activation.
+
+### Verification
+
+| Command | Evidence |
+|---|---|
+| `npm run lint`, `npm run verify:guards`, `npm test` | Passed. 193 tests including 10 finance tests, zero failures or skips. |
+| `npm run build`, `node scripts/phase6c/bundle.mjs`, `node --import tsx scripts/private-preview.mjs --offline-check` | Passed. Large bundle advisory. Workbook library loads separately on demand. |
+| `BASE_URL=http://127.0.0.1:4187 node scripts/phase6c/browser.mjs` | Built preview passed at 1440 and 390 px. Viewer denial, filters, linked changes, actual XLSX download and reopen, selective import and return to Focus. Independent openpyxl check of the first synthetic export confirmed both facility formulas and cached totals. |
+| `NOTICE_V1_DIR=/tmp/v1 bash scripts/verify-scoped.sh` | Local PostgreSQL 17 passed all prior checks plus 3 finance groups covering scoped Brain access, versioned export, atomic failure, receipt readback, replay, preservation and containment. |
+| `git diff --cached --check` | Passed |
+| [Hosted CI](https://github.com/huzshk0707/Ops-2.0/actions/workflows/ci.yml?query=branch%3Aphase6c%2Ffinancial-schedule) | Initial [implementation run](https://github.com/huzshk0707/Ops-2.0/actions/runs/49224071775) passed both jobs. See PR checks for final revision and counts. |
+
+## Historical handoff
 
 # Phase 6B · In-place V1 compatibility
 
 Codex · 2026-12-14 · claim released · [draft #11](https://github.com/huzshk0707/Ops-2.0/pull/11) · `phase6b/live-data-compatibility` on [#10](https://github.com/huzshk0707/Ops-2.0/pull/10) at `1b271cc9443ea4bca23270070462ced1b4b97fb3`. Verified implementation `b90512670ac38f20e3529e0f557397b715d76537`. [Registry](https://github.com/huzshk0707/Ops-2.0/blob/d142f2479a28733d14709123248b21c389f20ff6/builder-prompts/phase-6b-live-data-compatibility.md) · [Previous handoff](https://github.com/huzshk0707/Ops-2.0/blob/1b271cc9443ea4bca23270070462ced1b4b97fb3/HANDOFF.md)
 
-**NEXT STEP** — Review and accept [Phase 6B](https://github.com/huzshk0707/Ops-2.0/pull/11) before starting Phase 6C. Keep the separate [private staff acceptance shift](docs/PHASE5-ACCEPTANCE.md) pending access verification.
+**Previous step** — Review and accept [Phase 6B](https://github.com/huzshk0707/Ops-2.0/pull/11) before starting Phase 6C. Keep the separate [private staff acceptance shift](docs/PHASE5-ACCEPTANCE.md) pending access verification.
 
 [Compatibility matrix, unresolved evidence and release order](docs/PHASE6B.md) · [Planner metadata statement](scripts/phase6b/catalog.sql). No remote SQL. Missing live ACL and receipt evidence keeps writes disabled. The adapter is test-only. Staff reads, task edits and archive readbacks retain tenancy IDs. No real records, managed changes, new endpoints, migration, OAuth, Brain sync, deployment or merge. Vault activation is optional and remains deferred. Full lease export remains held.
 

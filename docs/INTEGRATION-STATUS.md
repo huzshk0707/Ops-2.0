@@ -1,6 +1,6 @@
 # Oaktown Ops — Integration Status Audit (Supabase, ChatGPT & Oaktown Brain)
 
-[Phase 6B review](PHASE6B.md) supersedes earlier launch assumptions. Reuse V1 identities and history in place. Live V2 remains disabled. Managed Secure Records remains locked and optional. Phase 6C waits for Phase 6B acceptance.
+[Phase 6B review](PHASE6B.md) supersedes earlier launch assumptions. Reuse V1 identities and history in place. Live V2 remains disabled. Managed Secure Records remains locked and optional. Phase 6B development passed independent review. [Phase 6C](PHASE6C.md) prepares a synthetic Financial Schedule, property profiles and private lookup candidates. Real workbook reconciliation, mapped baseline, access grants and cutover remain gated. REI Hub reconciliation is a later, separately authorized project.
 
 ## Phase 5 preparation · December 13
 
