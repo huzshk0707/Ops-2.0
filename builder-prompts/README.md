@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 6C — Targeted review corrections.** [Read current assignment](phase-6c-review-corrections.md). PR #12 synthetic CI verified, but actual workbook shape and scoped Brain response require narrow corrections. Update the same draft PR; no new phase, real import, production changes or merge. [Original Phase 6C specification](phase-6c-financial-schedule.md).
+**Phase 6C — Development accepted; release and managed gates pending.** [Read acceptance checkpoint](phase-6c-acceptance.md). PR #12 exact head 4cebddb; both hosted runs passed, 220 tests. No additional builder assignment authorized. Main remains Phase 1; stacked PRs #3–#12 unmerged. Private workbook, managed finance gateway/initializer, access, recovery and Brain publication remain pending. No migration, merge or deployment.
 
 ## Prompt history
 
@@ -28,8 +28,9 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 6A review | [phase-6a-review.md](phase-6a-review.md) | Development verified; vault activation deferred |
 | Phase 6B | [phase-6b-live-data-compatibility.md](phase-6b-live-data-compatibility.md) | Development accepted on PR #11; live parity pending |
 | Phase 6B review | [phase-6b-review.md](phase-6b-review.md) | Reviewed; release gates remain |
-| Phase 6C | [phase-6c-financial-schedule.md](phase-6c-financial-schedule.md) | Implemented on PR #12; targeted corrections pending |
-| Phase 6C review | [phase-6c-review-corrections.md](phase-6c-review-corrections.md) | Current: workbook and Brain contract corrections, baseline rehearsal |
+| Phase 6C | [phase-6c-financial-schedule.md](phase-6c-financial-schedule.md) | Development accepted after corrections |
+| Phase 6C review | [phase-6c-review-corrections.md](phase-6c-review-corrections.md) | Completed; hosted CI and correction review passed |
+| Phase 6C acceptance | [phase-6c-acceptance.md](phase-6c-acceptance.md) | Current checkpoint; managed gates and release approval pending |
 
 ## Builder workflow
 
