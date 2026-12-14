@@ -1,5 +1,5 @@
 import { readV1 } from '../phase6b/read.ts';
-import { mapSupabaseRenewal, mapSupabaseEvents } from '../../src/services/supabaseMappers.ts';
+import { mapSupabaseRenewal, mapSupabaseEvents, mapSupabaseMorningPlanHead } from '../../src/services/supabaseMappers.ts';
 import { today } from '../../src/finance/register.ts';
 import { validateBrainRead, BRAIN_MODULES } from '../../src/services/brainRead.ts';
 
@@ -10,7 +10,7 @@ export function requireOk(condition) {
   if (!condition) throw Error('Private connection unavailable.');
 }
 
-export function native(key, send = fetch) {
+export function native(key, send = fetch, workday = false) {
   requireOk(/^sb_publishable_[a-zA-Z0-9_-]{20,}$/.test(key));
   async function call(path, token, body) {
     const response = await send(base + path, {
@@ -88,7 +88,14 @@ export function native(key, send = fetch) {
       same(await rpc('ops_managed_status'));
       current();
     }
+    const work = workday && staff.role !== 'viewer' ? async (action, p = {}) => {
+      current();
+      const result = await rpc('ops_workday', { action, p });
+      await verify();
+      return result;
+    } : undefined;
     async function snapshot() {
+      const permissions = await work?.('state');
       const raw = await rpc('ops_managed_snapshot');
       same(raw.staff);
       const { tasks, cases, directory, references, bills } = await readV1(current, async () => raw);
@@ -104,7 +111,7 @@ export function native(key, send = fetch) {
       const events = index(raw.events);
       requireOk(raw.history.every((e) => events.get(e.id)?.entity_id === e.entity_id));
       tasks.forEach((t) => {
-        t.sourceNote = 'Native V1 record';
+        t.sourceNote = permissions?.links?.[t.id] ? 'Native V1 record · Reviewed lease '+permissions.links[t.id] : 'Native V1 record';
       });
       const renewals = cases
         .map((r) =>
@@ -141,16 +148,19 @@ export function native(key, send = fetch) {
         archivedTasks: tasks.filter((t) => t.archived),
         renewals,
         cases,
-        activities: [],
+        activities: permissions?.performer ? mapSupabaseEvents(permissions.activities, index(tasks)).activities : [],
         auditEvents,
-        sodApproval: null,
-        sodHeadStatus: 'unverified',
-        sodReadNote: 'Unavailable in read-only mode',
+        sodApproval: mapSupabaseMorningPlanHead(permissions?.head),
+        sodHeadStatus: permissions?.tasks ? (permissions.head ? 'approved' : 'empty') : 'unverified',
+        sodReadNote: permissions?.tasks ? null : 'Unavailable in read-only mode',
         fetchedAt: new Date().toISOString(),
       };
       await verify();
+      requireOk(!permissions?.head || snapshot.sodApproval?.eventId === permissions.head.approval_id);
+      requireOk(!permissions?.performer || permissions.activities.length === snapshot.activities.length);
       requireOk(/^[0-9a-f]{64}$/.test(raw.stamp));
       return {
+        work: permissions ? {...permissions, head:undefined,activities:undefined} : undefined,
         stamp: raw.stamp,
         snapshot,
         directory,
@@ -181,6 +191,7 @@ export function native(key, send = fetch) {
       snapshot,
       verify,
       guidance,
+      work,
       fresh: async (stamp) => {
         current();
         return stamp === (await rpc('ops_managed_stamp'));

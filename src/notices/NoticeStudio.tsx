@@ -23,6 +23,8 @@ import './studio.css';
 
 export interface NoticeSource {
   native?: boolean;
+  records?:(property?:string,guides?:boolean)=>import('react').ReactNode;
+  saveNativeProperty?:import('../tools/managed').Managed['saveProperty'];
   profileIds?: string[];
   lookup?: (id:string)=>Promise<{until:number;result:{property:string;pending:boolean;mortgage:string;loans:{facility:string;group:string;lender:string|null;scheduledPayment:string|null;outstanding:string|null;frequency:string|null;evidence:Record<string,{asOf:string|null;state:string;sourceRef:string|null}>}[]}}>;
   storageKey: string;

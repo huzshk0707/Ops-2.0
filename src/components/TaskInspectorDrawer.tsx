@@ -42,7 +42,7 @@ interface TaskInspectorDrawerProps {
   activities: WorkActivityEvent[];
   auditEvents: AuditEventRecord[];
   isReadOnly: boolean;
-  native?: boolean;
+  native?: boolean;verifiedPerformer?:string|null;
   isStagingWriteTest: boolean;
   busy?: boolean;
   statusBanner?: { kind: 'success' | 'error' | 'warning'; text: string } | null;
@@ -60,7 +60,7 @@ export function TaskInspectorDrawer({
   activities,
   auditEvents,
   isReadOnly,
-  native,
+  native,verifiedPerformer,
   isStagingWriteTest,
   busy = false,
   statusBanner = null,
@@ -85,7 +85,7 @@ export function TaskInspectorDrawer({
   const [editConfirm, setEditConfirm] = useState(false);
 
   // Record work state
-  const [performer, setPerformer] = useState('Huzy');
+  const [performer, setPerformer] = useState(native?verifiedPerformer??'':'Huzy');
   const [workDate, setWorkDate] = useState(easternDay);
   const [durationBasis, setDurationBasis] = useState<WorkActivityEvent['durationBasis']>('reported');
   const [minutesInput, setMinutesInput] = useState('15');
@@ -265,10 +265,11 @@ export function TaskInspectorDrawer({
             </p>
             <h2 className="mt-0.5 truncate font-display text-base font-semibold text-slate-100">
               {task.title}
+              {native&&<small className="block break-all">{task.sourceNote}</small>}
             </h2>
             <p className="text-[11px] text-slate-400">
               {[task.propertyLabel, task.unitLabel].filter(Boolean).join(' ') || 'Property unlinked'} ·{' '}
-              {isStagingWriteTest ? 'Staging Write-Test (Readback Verified)' : isReadOnly ? (native ? 'Private · Read-only' : 'Staging Read-Only') : 'Synthetic Demo'}
+              {isStagingWriteTest ? 'Staging Write-Test (Readback Verified)' : isReadOnly ? (native ? 'Private · Read-only' : 'Staging Read-Only') : native?'Private · Reviewed edits':'Synthetic Demo'}
             </p>
           </div>
           <button
@@ -554,7 +555,7 @@ export function TaskInspectorDrawer({
           {tab === 'work' && (
             <form onSubmit={handleWorkSubmit} className="space-y-4">
               <div className="rounded-lg border border-slate-800 bg-[#0A111D] p-3 text-xs text-slate-300">
-                Recorded work requires explicit performer attribution and Eastern business date. Personal EOD reports include only <strong>Huzy</strong>&apos;s attributed work (excluding Leslie and Garry).
+                Recorded work requires explicit performer attribution and Eastern business date. Personal EOD includes only verified work for the selected performer.
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -564,14 +565,14 @@ export function TaskInspectorDrawer({
                   </label>
                   <select
                     id="work-performer"
-                    disabled={Boolean(task.archived) || isReadOnly}
+                    disabled={!!native||Boolean(task.archived) || isReadOnly}
                     value={performer}
                     onChange={(e) => setPerformer(e.target.value)}
                     className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100"
                   >
-                    <option value="Huzy">Huzy (included in personal EOD)</option>
+                    {native?<option value={verifiedPerformer??""}>{verifiedPerformer??"Performer verification required"}</option>:<><option value="Huzy">Huzy (included in personal EOD)</option>
                     <option value="Leslie">Leslie (excluded from Huzy EOD)</option>
-                    <option value="Garry">Garry (excluded from Huzy EOD)</option>
+                    <option value="Garry">Garry (excluded from Huzy EOD)</option></>}
                   </select>
                 </div>
                 <div>

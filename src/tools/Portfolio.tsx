@@ -30,13 +30,13 @@ function Editor({
   id,
   save,
   cancel,
-  managed,
+  managed,nativeSave,
 }: {
   data: Directory;
   id?: string;
   save: (result: { id: string; next: Directory; expected: Form }) => void;
   cancel: () => void;
-  managed?: NoticeSource['managed'];
+  managed?: NoticeSource['managed'];nativeSave?:NoticeSource['saveNativeProperty'];
 }) {
   const [initial] = useState(() => ({
     form: draft(data, id),
@@ -56,12 +56,12 @@ function Editor({
           const result = saveDemo(data, id, initial.version, values);
           if (
             confirm(
-              managed
+              nativeSave ? 'Review this change to the private property record?' : managed
                 ? 'Save this reviewed property to Staging? Blank addressee keeps the current entry.'
                 : 'Save this reviewed property in the fictional session? Blank addressee preserves any current entry.',
             )
           )
-            save(managed ? await managed.saveProperty(id, initial.version, values, result.expected) : result);
+            save(nativeSave?await nativeSave(id,initial.version,values,result.expected):managed ? await managed.saveProperty(id, initial.version, values, result.expected) : result);
         } catch (e) {
           report((e as Error).message);
         } finally {
@@ -71,7 +71,7 @@ function Editor({
     >
       <h2>{id ? 'Edit property' : 'Add property'}</h2>
       <div className="ns-grid">
-        {(Object.keys(fields) as (keyof Form)[]).map((k) => (
+        {(Object.keys(fields).filter(k=>!nativeSave||k!=='tenant') as (keyof Form)[]).map((k) => (
           <label key={k}>
             {fields[k]}
             <input
@@ -125,7 +125,7 @@ export function Portfolio({
     if (!pending || !d) return;
     try {
       verifyProperty(d, pending.id, pending.expected);
-      say(source.demo ? 'Saved and verified · fictional session only' : 'Saved and verified in Staging');
+      say(source.demo ? 'Saved and verified · fictional session only' : source.native?'Saved and verified':'Saved and verified in Staging');
     } catch (e) {
       say((e as Error).message);
     }
@@ -187,7 +187,7 @@ export function Portfolio({
       detail.current?.scrollIntoView({ block: 'nearest' });
     });
   }
-  const writable = source.demo ? source.update : source.managed?.bridge.writable;
+  const writable = source.demo ? source.update : source.managed?.bridge.writable||!!source.saveNativeProperty;
   return (
     <div className="ns">
       <div className="ns-row">
@@ -197,14 +197,14 @@ export function Portfolio({
             {d.properties.length} properties · {d.units.length} units / lots ·{' '}
             {source.demo
               ? 'Fictional session'
-              : source.native ? 'Private · read only' : source.managed
+              : source.native ? writable?'Private · Reviewed edits':'Private · read only' : source.managed
                 ? writable
                   ? 'Staging · reviewed edits'
                   : 'Staging · read only'
                 : 'Read only · linked contacts unavailable'}
           </p>
         </div>
-        {writable && (
+        {writable && !source.native && (
           <button disabled={mode !== 'view'} onClick={() => show('', 'add')}>
             Add property
           </button>
@@ -250,7 +250,7 @@ export function Portfolio({
           {message && <p role="status">{message}</p>}
           {mode !== 'view' && writable ? (
             <Editor
-              managed={source.managed}
+              managed={source.managed} nativeSave={source.saveNativeProperty}
               data={d}
               id={mode === 'edit' ? row?.p.id : undefined}
               cancel={() => edit('view')}
@@ -289,7 +289,7 @@ export function Portfolio({
               <div>
                 Legal landlord · {row.p.landlordEntity || 'Not recorded'}
                 <br />
-                Property addressee · {draft(d, row.p.id).tenant || 'Not recorded'}
+                Property addressee · {source.native?'Verify manually':draft(d, row.p.id).tenant || 'Not recorded'}
               </div>
               <div className="ns-actions">
                 {row.u && (
@@ -308,6 +308,7 @@ export function Portfolio({
                   {row.item.source} · {row.item.tenant || 'Verify manually'}
                 </p>
               )}
+              {source.records?.(row.p.id)}
               <h2>Linked records</h2>
               {!row.leases.length && !row.bookings.length && (
                 <p>No linked lease or booking supplied. Verify occupancy separately.</p>

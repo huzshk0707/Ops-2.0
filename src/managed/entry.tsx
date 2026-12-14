@@ -4,10 +4,15 @@ import App from '../App';
 import { NativeGuidance } from '../components/SopRail';
 import type { KnowledgeResult } from '../services/brainRead';
 import type { Book, Access } from '../finance/register';
+import {Records} from './Records';
+import { Workday, type Work, type Commands, type Ticket } from './Workday';
+import {propertyRequest} from '../tools/directoryContract';
+import {verifyProperty} from '../tools/propertyModel';
 import '../index.css';
 
 type Deck = NonNullable<ComponentProps<typeof App>['native']>;
 type Data = {
+  work?:Work;
   snapshot: Deck['snapshot'];
   session: Deck['session'];
   deadline: number;
@@ -21,12 +26,15 @@ type Data = {
 
 function Private() {
   const key = useRef('');
+  const [status,report]=useState('');
+  const current=useRef<Data|undefined>(undefined);
+  const saving=useRef(false);
   const [data, show] = useState<Data>();
   const [stale, mark] = useState(false);
   const [busy, wait] = useState(false);
   const [message, say] = useState('');
   function clear() {
-    key.current = '';
+    key.current = '';current.current=undefined;report('');
     show(undefined);
     say('Session ended. Sign in for a fresh snapshot.');
   }
@@ -63,7 +71,7 @@ function Private() {
       const next = await call<Data>('snapshot');
       if (next.deadline <= Date.now()) throw Error();
       mark(false);
-      show(next);
+      current.current=next;show(next);report('');
     } catch {
       logout();
       say('Sign-in or complete read unavailable. Check access and retry.');
@@ -106,7 +114,7 @@ function Private() {
           }}
         >
           <h1 className="text-xl">Oaktown Ops · Private staff</h1>
-          <p>Operations read-only · Manual notice recipients</p>
+          <p>Access by staff permission · Manual notice recipients</p>
           <input
             className="bg-slate-900 p-3"
             name="email"
@@ -147,17 +155,55 @@ function Private() {
         },
       }
     : {};
+  const work=data.work;
+  const workCall=<T,>(action:string,p:unknown)=>call<T>('work',{action,p});
+  async function finish(ticket:string,confirmation?:string,recover=false){
+    if(saving.current)throw Error('A review is in progress.');
+    saving.current=true;
+    report('Checking ticket '+ticket);
+    try{
+      const {receipt,next}=await workCall<{receipt:Record<string,unknown>,next:Data}>(recover?'recover':'confirm',{ticket,approved:!recover,confirmation});
+      current.current={...current.current!,...next};
+      show(current.current);
+      report('Verified · '+ticket+' · '+String(receipt.id??receipt.task_id??receipt.event_id??receipt.last_event_id??'')+' '+String(receipt.version??receipt.updated_at??''));
+      return {receipt,next};
+    }catch{
+      const issue='Save unverified. Check the receipt and current records before retrying. Ticket '+ticket;
+      report(issue);throw Error(issue);
+    }finally{saving.current=false}
+  }
+  const commands:Commands={
+    prepare:(kind,body)=>workCall<Ticket>('prepare',{kind,body}),
+    approve:finish,
+    cancel:ticket=>workCall('cancel',{ticket}),
+    review:async(kind,body)=>{
+      const t=await commands.prepare(kind,body);
+      if(!window.confirm('Approve '+kind+'?\n'+JSON.stringify(t.body,null,2))){
+        await commands.cancel(t.ticket);throw Error('Review cancelled. Nothing saved.');
+      }
+      return finish(t.ticket);
+    }
+  };
+  const apply=async(kind:string,body:unknown)=>await commands.review(kind,body) as Awaited<ReturnType<typeof finish>>;
   const bridge = {
     actor: session.userId,
-    writable: false,
+    writable: !!work?.operations,
     imported: () => {},
     priority: () => false,
-    async api(path: string) {
+    async api(path: string, options:{method?:string;body?:string}={}) {
       if (Date.now() < data.deadline) {
-        if (path === '/rest/v1/rpc/ops_bill_reminders') return data.bills;
+        if(work?.operations && options.method==='POST' && options.body){
+          const input=JSON.parse(options.body);
+          if(path==='/rest/v1/rpc/ops_bill_reminder_record')return (await apply('bill',input)).receipt;
+          if(path==='/rest/v1/ops_events' && input.actor_id===session.userId){
+            const {receipt,next}=await apply('renewal',{p_case:input.entity_id,p_metadata:input.event_metadata});
+            return next.journal.filter(e=>e.id===receipt.id);
+          }
+        }
+        if (path === '/rest/v1/rpc/ops_bill_reminders') return {...current.current?.bills,can_edit:!!work?.operations};
         if (path.startsWith('/rest/v1/ops_events?')) {
           const q = new URLSearchParams(path.split('?')[1]);
-          const rows = journal.filter(
+          const rows = (current.current?.journal??[]).filter(
             (e) =>
               (!q.has('id') || q.get('id') === 'eq.' + e.id) &&
               (!q.has('entity_id') || q.get('entity_id') === 'eq.' + e.entity_id),
@@ -170,6 +216,27 @@ function Private() {
   };
   const extensions: Deck['extensions'] = {
     native: true,
+    records: (work?.operations||work?.sources)&&directory?(propertyId,guides)=><Records key={propertyId??'guides'} propertyId={propertyId} guides={guides} directory={directory} access={{
+     day:work.day,edit:work.operations,
+     current:property=>workCall('register',{property}),
+     save:async row=>{
+      const t=await commands.prepare('sources',{rows:[row]});
+      if(t.body.rows?.length!==1){
+       await commands.cancel(t.ticket);
+       throw Error('Pending verification · '+JSON.stringify(t.body.pending));
+      }
+      if(!window.confirm('Approve this record?\n'+JSON.stringify(t.body.rows[0],null,2))){
+       await commands.cancel(t.ticket);throw Error('Review cancelled.');
+      }
+      await finish(t.ticket);
+     }
+    }}/>:undefined,
+    saveNativeProperty: work?.operations?async(id,version,input,expected)=>{
+      if(!id||!version||input.tenant)throw Error('Edit existing properties only. Enter notice recipients manually.');
+      const {next}=await apply('property',propertyRequest(id,version,input));
+      verifyProperty(next.directory!,id,expected);
+      return {id,next:next.directory!,expected};
+    }:undefined,
     storageKey: 'ops.native.' + session.userId,
     bridge,
     directory,
@@ -182,7 +249,7 @@ function Private() {
     <NativeGuidance.Provider
       value={{ expires: data.deadline, read: (module) => call<KnowledgeResult>('guidance', { module }) }}
     >
-      <App native={{ stale, session, snapshot, extensions, finance, refresh: () => void load(), logout }} />
+      <App native={{ work,commands,controls:work&&directory?<Workday work={work} directory={directory} commands={commands} read={workCall} status={status} recover={async id=>{await finish(id,undefined,true)}}/>:null,stale, session, snapshot, extensions, finance, refresh: () => void load(), logout }} />
     </NativeGuidance.Provider>
   );
 }

@@ -63,7 +63,7 @@ import {
 import {
   buildFocusActionIntakePayload,
   buildMorningPlanDraftV1,
-  buildTaskIntakeCreatePayload,
+  buildTaskIntakeCreatePayload,buildTaskUpdateV1Changes,
   buildWorkActivityIntakePayload,
   generateSafeBatchRef,
   stagingWriteTransport,
@@ -98,6 +98,9 @@ function privateDeckState(): CommandDeckState {
 }
 
 type NativeDeck = {
+  work?: import('./managed/Workday').Work;
+  commands: import('./managed/Workday').Commands;
+  controls: import('react').ReactNode;
   stale: boolean;
   snapshot: StagingReadOnlySnapshot;
   session: NonNullable<BackendConnectionState['session']>;
@@ -352,14 +355,37 @@ export default function App({native}: {native?:NativeDeck}) {
     snapshotIsPartial,
   ]);
 
+  const work = native?.work;
+  const writing = !!work?.tasks && !native?.stale && work.day===easternDay;
+  const sodTicket = useRef('');
+  useEffect(()=>{
+    if(!native?.work)return;
+    const next=native.snapshot;
+    setStagingSnapshot(next);
+    setBackendState(prev=>({...prev,lastSyncedAt:next.fetchedAt,sodHeadStatus:next.sodHeadStatus,
+      recordCounts:{...prev.recordCounts,tasks:next.tasks.length,events:next.auditEvents.length,sodApprovals:Number(!!next.sodApproval)}}));
+    setState(prev=>{
+      const old=new Map(prev.tasks.map(t=>[t.id,t]));
+      const queue=next.sodApproval?.approvedQueueIds??[];
+      const tasks=next.tasks.map(t=>({...t,elapsedSeconds:old.get(t.id)?.elapsedSeconds??0}));
+      const eligible=sortFocusQueue(tasks,easternDay);
+      const valid=(id:string|null)=>eligible.some(t=>t.id===id);
+      const first=queue.find(valid)??eligible[0]?.id??null;
+      const id=prev.sodApproval?.eventId!==next.sodApproval?.eventId||!valid(prev.activeTaskId)?first:prev.activeTaskId;
+      const same=!!id&&id===prev.activeTaskId;
+      return {...prev,tasks,activeTaskId:id,approvedQueueIds:queue,sodApproval:next.sodApproval,
+        timerRunning:same&&prev.timerRunning,timerStartedAtMs:same?prev.timerStartedAtMs:null,
+        pausedStack:prev.pausedStack.filter(e=>valid(e.taskId)&&e.taskId!==id)};
+    });
+  },[native?.snapshot]);
   // Data source boundary: NEVER fall back to fictional demo tasks while in any Staging mode.
   const effectiveTasks = useMemo(
-    () => (isStagingMode ? (stagingSnapshot?.tasks ?? []) : state.tasks),
-    [isStagingMode, stagingSnapshot, state.tasks],
+    () => (isStagingMode && !work?.tasks ? (stagingSnapshot?.tasks ?? []) : state.tasks),
+    [isStagingMode, stagingSnapshot, state.tasks,work?.tasks],
   );
   const effectiveArchivedTasks = useMemo(
     () => (isStagingMode ? (stagingSnapshot?.archivedTasks ?? []) : state.tasks.filter((t) => t.archived)),
-    [isStagingMode, stagingSnapshot, state.tasks],
+    [isStagingMode, stagingSnapshot, state.tasks,work?.tasks],
   );
   const effectiveRenewals = useMemo(
     () => (isStagingMode ? (stagingSnapshot?.renewals ?? []) : state.renewals),
@@ -411,7 +437,7 @@ export default function App({native}: {native?:NativeDeck}) {
 
   const orderedFocusQueue = useMemo(() => {
     const activeActionable = sortFocusQueue(effectiveTasks, easternDay);
-    if (isStagingMode) return activeActionable;
+    if (isStagingMode&&!work?.tasks) return activeActionable;
     const prioritized = state.approvedQueueIds
       .map((id) => activeActionable.find((t) => t.id === id))
       .filter((t): t is OpsTask => Boolean(t));
@@ -426,7 +452,7 @@ export default function App({native}: {native?:NativeDeck}) {
 
   const pausedEntries = useMemo(
     () =>
-      (isStagingMode ? [] : state.pausedStack)
+      (isStagingMode&&!work?.tasks ? [] : state.pausedStack)
         .map((entry) => {
           const task = effectiveTasks.find((t) => t.id === entry.taskId);
           return task ? { entry, task } : null;
@@ -1096,6 +1122,13 @@ export default function App({native}: {native?:NativeDeck}) {
 
   const reviewedRefs=useRef(new Set<string>());
   const saveProposal=async (row:Proposal)=>{
+    if(native&&writing){
+      const check=assess(row,[...effectiveTasks,...effectiveArchivedTasks]);
+      if(check.blocked)throw Error(check.blocked);
+      const payload=proposalPayload(row,easternDay,crypto.randomUUID(),generateSafeBatchRef('proposal'));
+      await native.commands.review('proposal',{ref:row.ref,payload,description:row.operation==='create'?row.description:undefined,lease:row.operation==='create'?row.leaseId:undefined});
+      return 'Saved and verified · '+row.ref;
+    }
     if(guardMutationAccess('Review proposal')) throw Error('Refresh your authorized session.');
     const result=assess(row,[...effectiveTasks,...effectiveArchivedTasks]);
     if(result.blocked)throw Error(result.blocked);
@@ -1131,6 +1164,16 @@ export default function App({native}: {native?:NativeDeck}) {
   };
 
   const handleSubmitReviewedIntake = async (submission: IntakeCaptureSubmission) => {
+    if(native&&writing){
+      setIntakeBusy(true);setIntakeError(null);
+      try{
+        if(submission.propertyLabel||submission.unitLabel)throw Error('Use the proposal packet with confirmed UUIDs to link a property or unit.');
+        const payload=buildTaskIntakeCreatePayload({...submission,workDate:easternDay,sessionId:crypto.randomUUID(),batchRef:submission.requestRef});
+        await native.commands.review('proposal',{ref:submission.requestRef,payload});
+        setIntakeModalOpen(false);setBillDraft('');
+      }catch(e){setIntakeError((e as Error).message)}finally{setIntakeBusy(false)}
+      return;
+    }
     if (guardMutationAccess('Reviewed Intake Capture')) return;
     setIntakeError(null);
 
@@ -1223,7 +1266,26 @@ export default function App({native}: {native?:NativeDeck}) {
     });
   };
 
+  const reviewed = async(kind:string,body:()=>unknown,inspector=false)=>{
+    const banner=inspector?setInspectorBanner:setFeedbackBanner;
+    if(inspector)setInspectorBusy(true);
+    try{
+      if(!native||!writing)throw Error('Refresh before continuing.');
+      await native.commands.review(kind,body());
+      banner({kind:'success',text:'Saved and verified against current records.'});
+    }catch(e){banner({kind:'error',text:(e as Error).message})}
+    finally{if(inspector)setInspectorBusy(false)}
+  };
+  function nativeFocus(task:OpsTask,fields:Omit<Parameters<typeof buildFocusActionIntakePayload>[0],'task'|'sessionId'|'batchRef'|'workDate'>){
+    return reviewed('focus',()=>{
+      if(fields.actionKind==='complete'&&!work?.performer)throw Error('Completion is held until performer attribution is verified.');
+      const payload=buildFocusActionIntakePayload({task,sessionId:crypto.randomUUID(),batchRef:generateSafeBatchRef('focus'),workDate:easternDay,
+        ...fields,performer:work?.performer??undefined});
+      return {payload};
+    });
+  }
   const handleSaveTaskEdit = async (task: OpsTask, patch: V1TaskUpdatePatchInput) => {
+    if(writing)return reviewed('edit',()=>({id:task.id,version:task.updatedAt,changes:buildTaskUpdateV1Changes(task,patch)}),true);
     if (guardMutationAccess('Save Task Edit')) return;
     setInspectorBanner(null);
 
@@ -1324,6 +1386,12 @@ export default function App({native}: {native?:NativeDeck}) {
   };
 
   const handleRecordWork = async (submission: RecordWorkSubmission) => {
+    if(writing)return reviewed('work',()=>{
+      const task=effectiveTasks.find(t=>t.id===submission.taskId);
+      if(!task||!work?.performer||work.day!==submission.workDate)throw Error('Verify performer and Eastern date first.');
+      return {id:task.id,version:task.updatedAt,payload:buildWorkActivityIntakePayload({...submission,task,performer:work.performer,
+        sessionId:crypto.randomUUID(),batchRef:generateSafeBatchRef('work')})};
+    },true);
     if (guardMutationAccess('Record Work Activity')) return;
     const task = effectiveTasks.find((t) => t.id === submission.taskId);
     if (!task) return;
@@ -1399,6 +1467,7 @@ export default function App({native}: {native?:NativeDeck}) {
     action: 'archive' | 'restore',
     reason: string,
   ) => {
+    if(writing)return reviewed('archive',()=>({id:task.id,version:task.updatedAt,archive:action==='archive',reason}),true);
     if (guardMutationAccess(action === 'archive' ? 'Archive Task' : 'Restore Task')) return;
     setInspectorBanner(null);
 
@@ -1479,6 +1548,7 @@ export default function App({native}: {native?:NativeDeck}) {
   };
 
   const handleCompleteTask = async (summary: string) => {
+    if(writing&&activeTask)return nativeFocus(activeTask,{actionKind:'complete',completionSummary:summary});
     if (guardMutationAccess('Mark Done')) return;
     if (!activeTask) return;
 
@@ -1589,6 +1659,7 @@ export default function App({native}: {native?:NativeDeck}) {
   };
 
   const handleSetWaitingOn = async (party: WaitingParty, reason: string) => {
+    if(writing&&activeTask)return nativeFocus(activeTask,{actionKind:'waiting',waitingOn:party,blockedReason:reason});
     if (guardMutationAccess(`Mark Waiting on ${party}`)) return;
     if (!activeTask) return;
 
@@ -1662,6 +1733,7 @@ export default function App({native}: {native?:NativeDeck}) {
   };
 
   const handleDeferTask = async (followUpDate: string, note: string) => {
+    if(writing&&activeTask)return nativeFocus(activeTask,{actionKind:'defer',deferDate:followUpDate});
     if (guardMutationAccess('Defer Task')) return;
     if (!activeTask) return;
 
@@ -1826,7 +1898,7 @@ export default function App({native}: {native?:NativeDeck}) {
     if (!activeTask) return;
     const next = nextTwoTasks[0];
     if (next) {
-      if (isStagingMode) {
+      if (isStagingMode&&!work?.tasks) {
         setState((prev) => ({ ...prev, activeTaskId: next.id }));
       } else {
         handleSwitchToTask(next.id, 'Moved to next queued task');
@@ -1941,7 +2013,7 @@ export default function App({native}: {native?:NativeDeck}) {
       handleSelectStage('focus');
       return;
     }
-    if (guardMutationAccess('Approve SOD')) return;
+    if (!writing&&guardMutationAccess('Approve SOD')) return;
     setSodError(null);
     setPendingServerSodReview(null);
     setSodModalOpen(true);
@@ -1953,7 +2025,7 @@ export default function App({native}: {native?:NativeDeck}) {
     selectedTasks: OpsTask[];
     draftText: string;
   }) => {
-    if (guardMutationAccess('Prepare SOD Review')) return;
+    if (!writing&&guardMutationAccess('Prepare SOD Review')) return;
     setSodError(null);
     setSodBusy(true);
     try {
@@ -1967,6 +2039,12 @@ export default function App({native}: {native?:NativeDeck}) {
         constants: SOD_RECURRING_CONSTANTS.map((c) => ({ id: c.id, text: c.text })),
         planId: effectiveSodApproval?.planId,
       });
+      if(native&&writing){
+        const t=await native.commands.prepare('sod',{plan:draft,previous:work?.previous});
+        sodTicket.current=t.ticket;
+        setPendingServerSodReview(t.body as unknown as PlanReviewV1);
+        return;
+      }
       const res = await stagingWriteTransport.prepareAndReviewMorningPlan({
         draft,
         expectedApprovalId: effectiveSodApproval?.eventId ?? null,
@@ -1991,9 +2069,18 @@ export default function App({native}: {native?:NativeDeck}) {
     draftText: string;
     confirmationInput: string;
   }) => {
-    if (guardMutationAccess('Approve SOD')) return;
+    if (!writing&&guardMutationAccess('Approve SOD')) return;
     setSodError(null);
 
+    if(native&&writing){
+      if(!pendingServerSodReview||!sodTicket.current)return;
+      setSodBusy(true);
+      try{
+        await native.commands.approve(sodTicket.current,params.confirmationInput);
+        sodTicket.current='';setPendingServerSodReview(null);setSodModalOpen(false);handleSelectStage('focus');
+      }catch(e){setSodError((e as Error).message)}finally{setSodBusy(false)}
+      return;
+    }
     if (isStagingWriteTest) {
       if (!pendingServerSodReview) {
         setSodError('Prepare the server SOD review first before approving.');
@@ -2201,7 +2288,7 @@ export default function App({native}: {native?:NativeDeck}) {
             <div className="flex flex-wrap items-center gap-2">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span>
-                <strong>{native ? 'Private · Operations read-only' : isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}</strong> (
+                <strong>{native ? work?'Private · Reviewed access':'Private · Operations read-only' : isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}</strong> (
                 {backendState.endpointHost}) · {backendState.session.email} ({backendState.session.staffRole})
                 · {backendState.recordCounts.tasks} tasks · {backendState.recordCounts.properties} properties
                 · {backendState.recordCounts.units} units · {backendState.recordCounts.renewals} renewals ·
@@ -2230,6 +2317,7 @@ export default function App({native}: {native?:NativeDeck}) {
           </div>
         )}
 
+        {native?.controls}
         {/* Execution / Guard / Reconciliation Feedback Strip */}
         {feedbackBanner && (
           <div
@@ -2311,7 +2399,7 @@ export default function App({native}: {native?:NativeDeck}) {
                         ? 'ops.notices.staging.' + backendState.session.userId
                         : '',
                       directory: stagingSnapshot,
-                      ...extensions,
+                      ...(native?.extensions??extensions),
                       partial: snapshotIsPartial,
                     }
                   : {
@@ -2342,7 +2430,7 @@ export default function App({native}: {native?:NativeDeck}) {
               approvedQueueIds={state.approvedQueueIds}
               activeTaskId={activeTask?.id ?? null}
               onFocusTask={(id) => {
-                if (isStagingMode) {
+                if (isStagingMode&&!work?.tasks) {
                   setState((prev) => ({
                     ...prev,
                     activeTaskId: id,
@@ -2416,9 +2504,9 @@ export default function App({native}: {native?:NativeDeck}) {
               intakeProposals={effectiveIntakeProposals}
               renewals={effectiveRenewals}
               sodApproval={effectiveSodApproval}
-              canWrite={canWriteInCurrentMode}
+              canWrite={writing||canWriteInCurrentMode}
               onOpenIntakeCapture={() => {
-                if (guardMutationAccess('Capture / Intake')) return;
+                if (!writing&&guardMutationAccess('Capture / Intake')) return;
                 setIntakeError(null);
                 setIntakeModalOpen(true);
               }}
@@ -2433,7 +2521,7 @@ export default function App({native}: {native?:NativeDeck}) {
                 handleDismissIntake(id);
               }}
               onToggleQueueMembership={(taskId) => {
-                if (guardMutationAccess('Modify SOD Queue')) return;
+                if (!writing&&guardMutationAccess('Modify SOD Queue')) return;
                 setState((prev) => ({
                   ...prev,
                   approvedQueueIds: prev.approvedQueueIds.includes(taskId)
@@ -2442,7 +2530,7 @@ export default function App({native}: {native?:NativeDeck}) {
                 }));
               }}
               onJumpToFocusTask={(id) => {
-                if (isStagingMode) {
+                if (isStagingMode&&!work?.tasks) {
                   setState((prev) => ({
                     ...prev,
                     activeTaskId: id,
@@ -2455,6 +2543,11 @@ export default function App({native}: {native?:NativeDeck}) {
                 handleSwitchToTask(id, 'Focused directly from Scan');
               }}
               onResolveWaiting={(taskId) => {
+    if(writing){
+                  const t=effectiveTasks.find(t=>t.id===taskId);
+                  if(t)void nativeFocus(t,{actionKind:'undo',undoTarget:{previousStatus:'pending',previousWaitingOn:null,previousBlockedReason:null,previousFollowUpDate:t.followUpDate??null,reversingKind:'waiting'}});
+                  return;
+                }
                 if (guardMutationAccess('Clear Waiting Status')) return;
                 setState((prev) => ({
                   ...prev,
@@ -2487,7 +2580,7 @@ export default function App({native}: {native?:NativeDeck}) {
             />
           ) : state.stage === 'focus' ? (
             <FocusStage
-              knowledgeManaged={isStagingMode}
+              verifiedPerformer={native?work?.performer??null:undefined} knowledgeManaged={isStagingMode}
               nowMs={nowMs}
               easternDay={easternDay}
               activeTask={activeTask}
@@ -2508,7 +2601,7 @@ export default function App({native}: {native?:NativeDeck}) {
               onParkCurrent={() => setParkItOpen(true)}
               onNextTask={handleNextTask}
               onSwitchToTask={(id) => {
-                if (isStagingMode) {
+                if (isStagingMode&&!work?.tasks) {
                   setState((prev) => ({ ...prev, activeTaskId: id }));
                   return;
                 }
@@ -2524,7 +2617,12 @@ export default function App({native}: {native?:NativeDeck}) {
               onInspectTask={(id, tab) => handleOpenInspector(id, tab ?? 'edit')}
             />
           ) : (
-            native ? <p className="p-6" role="status">EOD unavailable until performer attribution is verified.</p> : <DebriefStage
+            native&&work?.tasks&&work.performer?<section className="hud-panel overflow-auto rounded-xl p-6">
+              <h2 className="text-xl">Personal EOD · {work.performer} · {work.day} ET</h2>
+              <p>Verified entries since launch · {effectiveActivities.length}</p>
+              {effectiveActivities.map(a=><article className="border-t border-slate-700 py-3" key={a.id}>
+                <strong>{a.label}</strong><p>{a.summary} · {a.minutes===null?'Duration unreported':a.minutes+' min · '+a.durationBasis}</p>
+              </article>)}</section>:native ? <p className="p-6"  role="status">EOD unavailable until performer attribution is verified.</p> : <DebriefStage
               easternDay={easternDay}
               tasks={effectiveTasks}
               activities={effectiveActivities}
@@ -2555,7 +2653,7 @@ export default function App({native}: {native?:NativeDeck}) {
         onSelectFullList={() => handleSelectWorkspaceMode('full-list')}
         onSelectModule={handleSelectModule}
         onFocusTask={(id) => {
-          if (isStagingMode) {
+          if (isStagingMode&&!work?.tasks) {
             setState((prev) => ({
               ...prev,
               activeTaskId: id,
@@ -2595,11 +2693,11 @@ export default function App({native}: {native?:NativeDeck}) {
       />}
 
       {/* Phase 1C-A Reviewed Execution Overlays */}
-      <IntakeReviewModal saveProposal={saveProposal} key={[operatingMode,backendState.session?.userId,billDraft,intakeModalOpen].join("-")} reminder={billDraft}
+      <IntakeReviewModal native={!!native} saveProposal={saveProposal} key={[operatingMode,backendState.session?.userId,billDraft,intakeModalOpen].join("-")} reminder={billDraft}
         open={intakeModalOpen}
         easternDay={easternDay}
         existingTasks={[...effectiveTasks,...effectiveArchivedTasks]}
-        isStagingWriteTest={isStagingWriteTest}
+        isStagingWriteTest={writing||isStagingWriteTest}
         busy={intakeBusy}
         errorMessage={intakeError}
         onClose={() => {setBillDraft('');setIntakeModalOpen(false)}}
@@ -2612,11 +2710,14 @@ export default function App({native}: {native?:NativeDeck}) {
         tasks={effectiveTasks}
         approvedQueueIds={state.approvedQueueIds}
         existingSodApproval={effectiveSodApproval}
-        isStagingWriteTest={isStagingWriteTest}
+        isStagingWriteTest={writing||isStagingWriteTest}
         pendingServerReview={pendingServerSodReview}
         busy={sodBusy}
         errorMessage={sodError}
-        onClose={() => setSodModalOpen(false)}
+        onClose={() => {
+          if(native&&sodTicket.current)void native.commands.cancel(sodTicket.current).catch(()=>{});
+          sodTicket.current='';setSodModalOpen(false);
+        }}
         onPrepareServerReview={handlePrepareServerSodReview}
         onConfirmApprove={handleConfirmSodApproval}
       />
@@ -2629,7 +2730,7 @@ export default function App({native}: {native?:NativeDeck}) {
         activities={effectiveActivities}
         auditEvents={effectiveAuditEvents}
         native={!!native}
-        isReadOnly={!canWriteInCurrentMode}
+        verifiedPerformer={work?.performer} isReadOnly={!writing&&!canWriteInCurrentMode}
         isStagingWriteTest={isStagingWriteTest}
         busy={inspectorBusy}
         statusBanner={inspectorBanner}

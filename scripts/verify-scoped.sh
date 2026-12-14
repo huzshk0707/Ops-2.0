@@ -45,6 +45,7 @@ if [[ $1 == compatibility ]]; then
   cd "$root"
   sha256sum -c docs/sql/managed/SHA256SUMS
   node --import tsx scripts/managed/test.mjs
+  node --import tsx scripts/managed/workday-test.mjs
   node --import tsx scripts/phase6b/check.ts
   node --import tsx scripts/phase6c/database.mjs
   exit

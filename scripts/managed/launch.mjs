@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+import { sameVersion } from '../../src/domain/v1Contracts.ts';
 import { build } from 'vite';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -7,6 +9,28 @@ import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { native, requireOk } from './native.mjs';
 import { register, connection } from './register.mjs';
+
+export function verifyWork({snapshot,directory,journal,bills,work},receipt) {
+ const {tasks,archivedTasks,sodApproval,activities}=snapshot;
+ const all=new Map([...tasks,...archivedTasks].map(t=>[t.id,t]));
+ const changed=(id,v)=>requireOk(sameVersion(all.get(id)?.updatedAt,v));
+ if(receipt.rows){
+  if(work.opened) requireOk(!tasks.length && !sodApproval);
+  for(const row of receipt.rows){
+   changed(row.id,row.version);
+   requireOk(!!all.get(row.id).archived===work.opened);
+  }
+ } else if(receipt.native){
+  changed(receipt.id,receipt.version);
+  if(receipt.lease)requireOk((all.get(receipt.id).leaseId??work.links[receipt.id])===receipt.lease);
+  if(receipt.activity)requireOk(activities.some(a=>a.id===receipt.activity));
+ } else if(receipt.task_id) changed(receipt.task_id,receipt.updated_at);
+ else if(receipt.event_id)requireOk(sodApproval?.eventId===receipt.event_id);
+ else if(receipt.rule_id)requireOk(bills.occurrences.some(o=>o.last_event_id===receipt.last_event_id && o.revision===receipt.revision));
+ else if(receipt.saved)requireOk(receipt.saved===receipt.verified);
+ else if(receipt.updated_at)requireOk(directory.properties.some(r=>r.id===receipt.id&&sameVersion(r.updatedAt,receipt.updated_at)));
+ else requireOk(journal.some(r=>r.id===receipt.id));
+}
 
 export const origin = 'http://127.0.0.1:4198';
 const types = {
@@ -163,6 +187,29 @@ export async function serve(signIn, connect, writes = false, exports = true, loo
             }
           }
           break;
+        case 'work': {
+          const {action,p} = data;
+          requireOk(session.work && here.stamp && !here.saving && ['context','register','prepare','confirm','cancel','recover'].includes(action));
+          if (action === 'prepare' || action === 'confirm') requireOk(await session.fresh(here.stamp));
+          if (action !== 'confirm' && action !== 'recover') {
+            result = await session.work(action,p);
+            break;
+          }
+          requireOk(!here.saving);
+          here.saving = true;
+          try {
+            const saved = action === 'confirm' ? await session.work('confirm',p) : undefined;
+            // Never replay a write on a dropped connection. Both independent
+            // requests use the original staff identity and native RLS snapshot.
+            const receipt = await session.work('receipt',{ticket:p.ticket});
+            requireOk(receipt && (!saved || isDeepStrictEqual(saved,receipt)));
+            const next = await session.snapshot();
+            verifyWork(next,receipt);
+            here.stamp = next.stamp;
+            result = {receipt, next};
+          } finally {here.saving=false;}
+          break;
+        }
         case 'guidance':
           result = await session.guidance(data.module);
           break;
@@ -219,13 +266,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     };
     requireOk(!env.OAKTOWN_OPENING_PASSWORD && !env.OAKTOWN_NATIVE_PASSWORD);
     const stop = await serve(
-      native(env.OAKTOWN_NATIVE_PUBLIC_KEY),
+      native(env.OAKTOWN_NATIVE_PUBLIC_KEY, fetch, env.OAKTOWN_WORKDAY === 'approved'),
       passwords.ops_register || passwords.ops_lookup ? connection(passwords) : null,
       env.OAKTOWN_REVIEW_WRITES === 'approved' && !!passwords.ops_reviewer,
       !!passwords.ops_export,
       !!passwords.ops_lookup,
     );
-    console.log('Private operations · read only · ' + origin);
+    console.log('Private operations · access by staff grant · ' + origin);
     process.once('SIGTERM', stop);
     process.once('SIGINT', stop);
   } catch {

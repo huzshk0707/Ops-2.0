@@ -3,6 +3,10 @@ begin;
 set local lock_timeout='5s';
 do $$
 begin
+ if to_regprocedure('public.ops_workday(text,jsonb)') is not null then
+   revoke execute on function public.ops_workday(text,jsonb) from authenticated;
+   update ops_managed.reviewers set expires=clock_timestamp();
+ end if;
  if to_regnamespace('ops_finance') is not null then
    update ops_finance.gate set enabled=false;
    if to_regclass('ops_finance.opening_ticket') is not null then
