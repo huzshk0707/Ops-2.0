@@ -11,6 +11,7 @@ on:
       - 'phase3/**'
       - 'phase4/**'
       - 'phase5/**'
+      - 'phase6a/**'
   pull_request:
     branches:
       - main
@@ -70,6 +71,9 @@ jobs:
 
       - name: Install Playwright Chromium for fictional-data UI regression
         run: npx --no-install playwright install --with-deps chromium
+
+      - name: Exercise isolated Secure Records, restore and reconciliation UI
+        run: bash scripts/phase6a/run.sh
 
       - name: Install PDF comparison tools
         run: |

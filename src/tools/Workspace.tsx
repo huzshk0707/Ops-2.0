@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { SecureRecords, type Locator } from '../secure/SecureRecords';
+import { Reconciliation } from './Reconciliation';
 import { Portfolio } from './Portfolio';
 import { LeaseTools } from './LeaseTools';
 import type { NoticeSource } from '../notices/NoticeStudio';
@@ -17,12 +19,14 @@ export function Workspace({
   open: (id: string) => void;
 }) {
   const [page, set] = useState(guides ? 'listings' : 'directory');
+  const [vault, locate] = useState<Locator>();
   const [handoff, prepare] = useState('');
   const labels = {
     directory: 'Properties',
     today: 'Bill reminders',
     import: 'Backlog import',
     library: 'Reference library',
+    review: 'Reconcile sources',
   };
   if (!source.storageKey || source.partial || !source.directory)
     return <p role="alert">Refresh the complete workspace before opening these tools.</p>;
@@ -42,8 +46,13 @@ export function Workspace({
           ))}
         </div>
       )}
-      {page === 'directory' ? (
-        <Portfolio source={source} open={open} focus={task?.unitId} />
+      {page === 'vault' ? (
+        <SecureRecords initial={vault} demo={!!source.demo} />
+      ) : page === 'review' ? (
+        <Reconciliation />
+      ) : page === 'directory' ? (
+        <Portfolio source={source} open={open} focus={task?.unitId}
+          openVault={locator => { locate(locator); set('vault'); }} />
       ) : page === 'library' ? (
         <section className="hud-panel ns-box">
           <h1 id="linked-module-heading">Lease reference library</h1>

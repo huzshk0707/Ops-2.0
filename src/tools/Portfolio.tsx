@@ -82,10 +82,12 @@ export function Portfolio({
   source,
   open,
   focus,
+  openVault,
 }: {
   source: NoticeSource;
   open: (id: string) => void;
   focus?: string | null;
+  openVault: (locator: import('../secure/SecureRecords').Locator) => void;
 }) {
   const [query, search] = useState('');
   const [selected, choose] = useState(focus ?? '');
@@ -271,6 +273,8 @@ export function Portfolio({
                     Review in Notices
                   </button>
                 )}
+                <button onClick={() => openVault(row.u ? { field: 'unit', lookup: row.u.id }
+                  : { field: 'property', lookup: row.p.id })}>Secure records</button>
                 {writable && <button onClick={() => show(row.id, 'edit')}>Edit property</button>}
               </div>
               {row.item && (

@@ -114,6 +114,9 @@ export default function App() {
       if (params.get('autostart') === '1') {
         return { ...loaded, activeModule: 'command-deck', workspaceMode: 'deck', stage: 'focus' };
       }
+      if (PRIVATE_STAGING_PREVIEW && window.location.search === '?view=secure-vault') {
+        return { ...loaded, activeModule: 'secure-vault', workspaceMode: 'deck' };
+      }
       if (params.get('view') === 'full-list') {
         return { ...loaded, activeModule: 'command-deck', workspaceMode: 'full-list' };
       }
