@@ -43,6 +43,7 @@ export interface RawSupabaseTaskRow {
   parent_task_id?: string | null;
   property_id?: string | null;
   unit_id?: string | null;
+  tenancy_id?: string | null;
   lease_id?: string | null;
   renewal_case_id?: string | null;
   workflow_key?: string | null;
@@ -78,6 +79,7 @@ export interface RawSupabaseRenewalRow {
   id: string;
   property_id?: string | null;
   unit_id?: string | null;
+  tenancy_id?: string | null;
   lease_id?: string | null;
   oak_record_id?: string | null;
   category?: string | null;
@@ -415,6 +417,7 @@ export function mapSupabaseTask(
     assignedUserId: row.assigned_user_id ?? null,
     propertyId: row.property_id ?? null,
     unitId: row.unit_id ?? null,
+    tenancyId: row.tenancy_id ?? null,
     leaseId: row.lease_id ?? null,
     renewalCaseId: row.renewal_case_id ?? null,
     rawStatus: row.status ?? null,

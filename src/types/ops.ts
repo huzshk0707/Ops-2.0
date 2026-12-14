@@ -208,6 +208,7 @@ export interface OpsTask {
   assignedUserId?: string | null;
   propertyId?: string | null;
   unitId?: string | null;
+  tenancyId?: string | null;
   leaseId?: string | null;
   renewalCaseId?: string | null;
   rawStatus?: string | null;

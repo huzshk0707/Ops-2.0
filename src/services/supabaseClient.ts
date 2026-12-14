@@ -1083,7 +1083,7 @@ export class OaktownStagingReadOnlyClient {
     startedEpoch: number,
   ): Promise<{ rows: RawSupabaseTaskRow[]; diagnostic: CollectionDiagnostic }> {
     const fullSelect =
-      'id,task_code,parent_task_id,task_title,status,priority,due_at,intake_details,assigned_label,assigned_user_id,property_id,unit_id,lease_id,renewal_case_id,notes,workflow_key,updated_at,completed_at,archived_at';
+      'id,task_code,parent_task_id,task_title,status,priority,due_at,intake_details,assigned_label,assigned_user_id,property_id,unit_id,tenancy_id,lease_id,renewal_case_id,notes,workflow_key,updated_at,completed_at,archived_at';
     const legacySelect = fullSelect.replace('id,task_code,parent_task_id,', 'id,');
 
     let select = fullSelect;
@@ -1372,7 +1372,7 @@ export class OaktownStagingReadOnlyClient {
     const renewalsPromise = wrapAuxiliary('renewal_cases', () =>
       this.fetchKeysetCollection<RawSupabaseRenewalRow>({
         collection: 'renewal_cases',
-        select: 'id,property_id,unit_id,lease_id,oak_record_id,category,current_status,action_status,signature_status,turbo_tenant_status,next_action,action_owner_label,recorded_end,is_applicable,recorded_start,verification_flags,fixed_offer_raw,m2m_offer_raw,source_details',
+        select: 'id,property_id,unit_id,tenancy_id,lease_id,oak_record_id,category,current_status,action_status,signature_status,turbo_tenant_status,next_action,action_owner_label,recorded_end,is_applicable,recorded_start,verification_flags,fixed_offer_raw,m2m_offer_raw,source_details',
         accessToken: token,
         startedEpoch,
       }),

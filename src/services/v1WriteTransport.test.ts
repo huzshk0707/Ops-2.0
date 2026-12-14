@@ -1377,3 +1377,65 @@ test('13. Competing SOD approval (40001) and mid-readback logout/mode-switch fai
   assert.equal(supersededRes.errorCode, 'session_superseded');
   assert.equal(supersededRes.readbackVerified, false);
 });
+
+test('A linked tenancy survives ordinary edits and blocks implicit reassignment', () => {
+  const task = makeSampleTask({
+    propertyId: 'property', unitId: 'unit', tenancyId: 'tenancy', leaseId: 'lease', renewalCaseId: 'renewal',
+  });
+  const changes = buildTaskUpdateV1Changes(task, { title: 'Reviewed revision', unitId: task.unitId });
+  assert.deepEqual(
+    [changes.property_id, changes.unit_id, changes.lease_id, changes.renewal_case_id],
+    ['property', 'unit', 'lease', 'renewal'],
+  );
+  assert.equal(Object.keys(changes).length, 12);
+  assert.equal('tenancy_id' in changes, false);
+  for (const key of ['propertyId', 'unitId', 'leaseId', 'renewalCaseId']) {
+    for (const value of [null, 'different']) {
+      assert.throws(() => buildTaskUpdateV1Changes(task, { [key]: value }), /linked tenancy/);
+    }
+  }
+});
+
+test('Independent edit and archive verification reject tenancy loss despite matching receipts', async () => {
+  const task = makeSampleTask({ tenancyId: 'tenancy' });
+  const stamp = '2026-12-12T18:05:00.654321Z';
+  for (const archive of [false, true]) {
+    let preserved = false;
+    const { transport } = await createAuthenticatedTransport({
+      onRequest: (url) => {
+        if (url.includes('/rpc/ops_task_')) {
+          return jsonResponse({
+            task_id: TASK_ID, updated_at: stamp,
+            ...(archive ? { archived_at: stamp } : {
+              status: 'in_progress', property_id: null, unit_id: null, lease_id: null, renewal_case_id: null,
+            }),
+          });
+        }
+        if (url.includes('/rest/v1/ops_tasks')) {
+          assert.match(url, /tenancy_id/);
+          return jsonResponse([{
+            id: TASK_ID, task_title: 'Synthetic revision', priority: 'high', status: 'in_progress',
+            updated_at: stamp, archived_at: archive ? stamp : null, assigned_label: task.assignedLabel,
+            tenancy_id: preserved ? task.tenancyId : null, notes: task.notes,
+            intake_details: { next_action: task.nextAction, due: { date: task.dueDate } },
+          }]);
+        }
+        if (url.includes('/rest/v1/ops_events')) return jsonResponse([{
+          id: EVENT_ID, entity_type: 'task', entity_id: TASK_ID, actor_id: USER_ID, occurred_at: stamp,
+          event_type: archive ? 'task_archived' : 'task_updated_from_today',
+          event_metadata: archive ? { archive_state: true, reviewed_task_version: task.updatedAt }
+            : { reviewed_version: task.updatedAt },
+        }]);
+        return jsonResponse({}, 404);
+      },
+    });
+    const save = () => archive
+      ? transport.executeTaskSetArchived(task, true)
+      : transport.executeTaskUpdateV1(task, { title: 'Synthetic revision' });
+    assert.equal((await save()).status, 'readback_mismatch');
+    preserved = true;
+    const accepted = await save();
+    assert.equal(accepted.status, 'verified');
+    assert.equal(accepted.verifiedTask?.tenancyId, task.tenancyId);
+  }
+});

@@ -101,6 +101,13 @@ export function buildTaskUpdateV1Changes(
   if (task.archived) {
     throw new StagingBackendError('validation_failed', 'Restore archived tasks before editing.');
   }
+  // V1 clears tenancy_id implicitly when unit or lease changes. The reviewed
+  // task editor has no authority to reassign an existing tenancy.
+  if (task.tenancyId && (['propertyId', 'unitId', 'leaseId', 'renewalCaseId'] as const).some(
+    key => patch[key] !== undefined && patch[key] !== (task[key] ?? null),
+  )) {
+    throw new StagingBackendError('validation_failed', 'Review the linked tenancy before changing task relationships.');
+  }
   const title = (patch.title !== undefined ? patch.title : task.title).trim();
   if (!title || title.length > 200) {
     throw new StagingBackendError('validation_failed', 'Task title must be 1 to 200 characters.');
@@ -934,7 +941,7 @@ export class OaktownReviewedWriteTransport {
     expectedEventType?: string,
   ): Promise<{ row: RawSupabaseTaskRow | null; events: RawSupabaseEventRow[] }> {
     const select =
-      'id,task_code,parent_task_id,task_title,status,priority,due_at,intake_details,assigned_label,assigned_user_id,property_id,unit_id,lease_id,renewal_case_id,notes,workflow_key,updated_at,completed_at,archived_at';
+      'id,task_code,parent_task_id,task_title,status,priority,due_at,intake_details,assigned_label,assigned_user_id,property_id,unit_id,tenancy_id,lease_id,renewal_case_id,notes,workflow_key,updated_at,completed_at,archived_at';
     const rows = await this.client.requestJson<RawSupabaseTaskRow[]>(
       `/rest/v1/ops_tasks?id=eq.${encodeURIComponent(taskId)}&select=${select}&limit=1`,
       {
@@ -1125,6 +1132,7 @@ export class OaktownReviewedWriteTransport {
         (row!.assigned_label ?? null) === changes.assigned_label &&
         (row!.property_id ?? null) === changes.property_id &&
         (row!.unit_id ?? null) === changes.unit_id &&
+        (row!.tenancy_id ?? null) === (task.tenancyId ?? null) &&
         (row!.lease_id ?? null) === changes.lease_id &&
         (row!.renewal_case_id ?? null) === changes.renewal_case_id &&
         (row!.notes ?? null) === changes.notes &&
@@ -1291,6 +1299,11 @@ export class OaktownReviewedWriteTransport {
         Boolean(row) &&
         row!.id === task.id &&
         sameVersion(row!.updated_at, receipt.updated_at) &&
+        (row!.property_id ?? null) === (task.propertyId ?? null) &&
+        (row!.unit_id ?? null) === (task.unitId ?? null) &&
+        (row!.tenancy_id ?? null) === (task.tenancyId ?? null) &&
+        (row!.lease_id ?? null) === (task.leaseId ?? null) &&
+        (row!.renewal_case_id ?? null) === (task.renewalCaseId ?? null) &&
         (archived ? sameVersion(row!.archived_at, receipt.archived_at) : row!.archived_at === null) &&
         (row!.status ?? '').toLowerCase() === expectedRawStatus;
       const auditEvent = events.find(

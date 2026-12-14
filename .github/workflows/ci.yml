@@ -12,6 +12,7 @@ on:
       - 'phase4/**'
       - 'phase5/**'
       - 'phase6a/**'
+      - 'phase6b/**'
   pull_request:
     branches:
       - main
@@ -19,6 +20,7 @@ on:
       - phase2/notices-firm-book
       - phase3/portfolio-leases-tools
       - phase4/integration-readiness
+      - phase6a/reconciliation-secure-records
   workflow_dispatch:
 
 permissions:
