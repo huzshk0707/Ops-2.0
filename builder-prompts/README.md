@@ -4,9 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 6B — Core live-data compatibility; Secure Records activation deferred.** [Read current assignment](phase-6b-live-data-compatibility.md). Read-only catalog inventory confirms existing V1 data should be reused in place. Prepare minimal compatibility on reviewed #10, not a new database or full import. Vault remains locked and optional. No merges, production changes, remote migrations or real-record access in development.
-
-**Queued next — Phase 6C: Financial Schedule and Property Profile.** [Read queued assignment](phase-6c-financial-schedule.md). Owner approved the scope; finish and review Phase 6B first. Real workbook import and REI Hub reconciliation are separate gates.
+**Phase 6C — Financial Schedule and Property Profile.** [Read current assignment](phase-6c-financial-schedule.md). Phase 6B development accepted at pinned PR #11; [independent review](phase-6b-review.md). Start a separate stacked draft on the reviewed head. Private financial source and reconciliation files are prepared; real import and REI Hub reconciliation remain separate gates. No merges or live activation.
 
 ## Prompt history
 
@@ -28,8 +26,9 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 5 connected review | [phase-5-connected-review.md](phase-5-connected-review.md) | Reviewed; managed acceptance pending, merge hold |
 | Phase 6A | [phase-6a-reconciliation-secure-records.md](phase-6a-reconciliation-secure-records.md) | Development verified on PR #10 |
 | Phase 6A review | [phase-6a-review.md](phase-6a-review.md) | Development verified; vault activation deferred |
-| Phase 6B | [phase-6b-live-data-compatibility.md](phase-6b-live-data-compatibility.md) | Current: core compatibility preparation |
-| Phase 6C | [phase-6c-financial-schedule.md](phase-6c-financial-schedule.md) | Queued: property financial register, Excel export, Brain lookup contract |
+| Phase 6B | [phase-6b-live-data-compatibility.md](phase-6b-live-data-compatibility.md) | Development accepted on PR #11; live parity pending |
+| Phase 6B review | [phase-6b-review.md](phase-6b-review.md) | Reviewed; release gates remain |
+| Phase 6C | [phase-6c-financial-schedule.md](phase-6c-financial-schedule.md) | Current: property financial register, Excel export, Brain lookup contract |
 
 ## Builder workflow
 
