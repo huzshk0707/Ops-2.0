@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 5 — Managed staging backend installed; consolidated acceptance pending.** [Read installation checkpoint](phase-5-staging-installation.md). Phase 5 preparation accepted at PR #7 head fd00a40; 186 tests passed. Six required SQL units installed atomically in staging migration 20261213125211; existing records preserved. No replay. Next: private Viewer preview, separate Editor/fictional fixture approval, one operational acceptance shift. No production access, merges, deployment or other integration activation.
+**Phase 5 — Connected staging preview and ChatGPT workday.** [Read current assignment](phase-5-connected-workday.md). Required backend, fictional Editor/test records, and six approved private Brain projections are ready. Correction PR #8 hosted CI passed. Use native reviewed proposal intake; custom MCP activation deferred pending eligibility. Prepare one private connected preview and consolidated acceptance. No production access, migration replay or public managed preview.
 
 ## Prompt history
 
@@ -21,7 +21,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 3 | [phase-3-portfolio-leases-tools.md](phase-3-portfolio-leases-tools.md) | Development accepted; managed integration deferred |
 | Phase 4 | [phase-4-integrations.md](phase-4-integrations.md) | Development accepted; managed activation deferred |
 | Phase 5 | [phase-5-consolidated-acceptance.md](phase-5-consolidated-acceptance.md) | Development accepted; managed installation complete |
-| Phase 5 installation | [phase-5-staging-installation.md](phase-5-staging-installation.md) | Current: installed and catalog verified; native operational acceptance pending |
+| Phase 5 installation | [phase-5-staging-installation.md](phase-5-staging-installation.md) | Installed; subsequent fixture and Brain preparation completed |
+| Phase 5 connected workday | [phase-5-connected-workday.md](phase-5-connected-workday.md) | Current: connected preview and consolidated acceptance preparation |
 
 ## Builder workflow
 
