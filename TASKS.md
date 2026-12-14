@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Review [Phase 5 preparation on draft PR #7](HANDOFF.md) and [ChatGPT handoff](docs/PHASE5-ROLLOUT.md). Hold managed work for recovery, preflight and approval.
+- **NEXT STEP** — Review the [connected workday build](HANDOFF.md) and use the [one private acceptance shift](docs/PHASE5-ACCEPTANCE.md) once access controls are verified. The latest registry supersedes the historical setup items below.
 
 ---
 

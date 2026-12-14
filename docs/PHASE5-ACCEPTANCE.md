@@ -1,24 +1,26 @@
 # Huzy’s consolidated acceptance shift
 
-**Pending.** Do this once, after the [staging packet](sql/phase5/README.md), read-only verification, authorized fictional sources and separate Editor approval. No intermediate operator testing. Development checks are [recorded separately](../HANDOFF.md). Production remains locked.
+**Pending managed acceptance.** The [connected workday assignment](https://github.com/huzshk0707/Ops-2.0/blob/e5af3c41cba5a4279dc96cb53efe13ed06272767/builder-prompts/phase-5-connected-workday.md) records the installed backend, fictional Editor and fixtures, two existing Viewers and six generation 1 guidance projections. Use the existing records. Skip installation and seeding. Guidance approval expires January 12, 2027. Verify the current approval at the time of the shift.
 
-## Prepare one private workstation
+## Private access for the single shift
 
-A reviewer first records the exact PR #7 SHA, migration receipt, recovery decision, UTC start and Eastern work date. Keep the two existing Viewers unchanged. Authorize one dedicated fictional Editor, an approved Viewer session and supervised negative tests. Never exchange passwords, tokens, unredacted logs, documents or browser traces. A role denial must be verified through the native session and ordinary REST permissions. Privileged database access cannot prove staff behavior.
+Use an access-controlled browser profile and Node 22 on the same private host. Record the reviewed commit, operator, receipt references, UTC start and Eastern date privately. Keep the loopback port private. Disable forwarding and sharing. The staging origin is `https://plfzlbuoqqxfckslfrev.supabase.co`. Use a clean checkout of the reviewed branch with `npm ci` and `npm run verify:guards`.
 
-Use a private device with Node 22, a clean checkout at the approved SHA, a separate browser profile, no port forwarding, no hosted preview or shared downloads. Run `npm ci` then `npm run verify:guards`. The private launcher uses a temporary build, no env files, loopback only, no cache and the exact staging origin `https://plfzlbuoqqxfckslfrev.supabase.co`. Supply only its public browser key through the workstation secret manager or a non-echoing Bash read. Never use a service key. The key is visible to that local browser. Staff authenticate in the app.
+Supply only that project's existing `sb_publishable_` key through the private environment as `OAKTOWN_STAGING_PUBLIC_KEY`. A Bash alternative uses a hidden input in a subshell.
 
 ```bash
-read -rs -p 'Staging publishable key ' OAKTOWN_STAGING_PUBLIC_KEY
-export OAKTOWN_STAGING_PUBLIC_KEY
-node --import tsx scripts/private-preview.mjs
+(
+  read -rs -p 'Staging publishable key ' OAKTOWN_STAGING_PUBLIC_KEY
+  export OAKTOWN_STAGING_PUBLIC_KEY
+  node --import tsx scripts/private-preview.mjs
+)
 ```
 
-Visit `http://127.0.0.1:4196`. Select **Staging Read-Only**. The launcher pins Vite mode `private-staging`, Live and Brain off, and write-test false. Check the host and native sign-in. After the read-only gate and **separate approval for Editor testing**, stop with Ctrl+C and run `node --import tsx scripts/private-preview.mjs --approved-editor-test`. This sets `VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED=true` only in that temporary build. Select Staging Write-Test explicitly. No query parameter, demo session or client switch grants a role. Public Pages remains the credential-free demo. Sign out, stop the launcher and `unset OAKTOWN_STAGING_PUBLIC_KEY` at close. Remove any leftover private build folder after an abnormal exit.
+Open `http://127.0.0.1:4196/` in that browser. The launcher injects the key into the uncached loopback response. Staff authenticate in the native read-only gate. The approved guidance read uses the current staff session. Automatic sync and Live remain disabled.
 
-### Prerequisites for a meaningful shift
+For the separately approved fictional Editor exercise, use `node --import tsx scripts/private-preview.mjs --approved-editor-test` in the same launch recipe. With that approval the entire shift can use this one launch. It still starts in read-only mode. After the Viewer checks, sign out, choose **Switch mode → Staging Write-Test**, and sign in as the dedicated Editor. Use only the prepared fictional cases. Preserve open work before switching sessions. Park It notes stay in memory until reload, mode change or sign-out. Keep verified operational updates in the reviewed task history.
 
-Only under separate fixture approval, privately prepare a uniquely labeled `FICTIONAL-P5-<run>` case, two test units, one verified test contact with an `example.invalid` address, one missing/ambiguous addressee, one current test tenancy/lease, one renewal case, a fictional monthly rule, a restricted blank reference and a reviewed two-row parent/child backlog with unused allowed codes. Retain IDs, versions, hashes and expected counts in a private run sheet. No real records, automatic seeds or checked-in database fixtures. Do not edit pre-existing records to manufacture prerequisites. Missing source means **blocked** for that case. Never substitute demo data as managed evidence. The four null-only task/renewal lease/tenancy links stay null.
+Keep private evidence outside Git. A missing fixture or expired approval blocks its case. Never replace it with a demo record. Preserve the four null-only lease and tenancy links. At close sign out and stop the launcher with Ctrl+C. The temporary build is removed on normal shutdown.
 
 ## One run sheet · all boxes start pending
 
@@ -27,7 +29,8 @@ For every row record **managed pass**, **failed** or **blocked**, operator, East
 | Done | Action during the shift | Evidence required |
 |---|---|---|
 | ☐ | **Start at 7 PM.** Sign in as Viewer, then the dedicated Editor. Inspect Scan, urgent items, waiting and one focus choice. Check keyboard navigation, 390 px and desktop, low stimulation and refresh. | Only authorized staging data. Anonymous, inactive and Viewer mutations fail. Test scoped direct table mutation denial with the authorized negative harness on fictional data. No fallback on missing endpoints, partial pages or offline state. |
-| ☐ | **Capture.** Open Scan → Capture → Review ChatGPT proposals. Use the [manual format](CHATGPT-WORKDAY.md) and one unique reference each for a fictional email requesting a statement, a text requiring Leslie’s decision, and a call confirming a time. Export, clear and import the packet. Cancel once. | No writes on import or cancel. Exact evidence and priorities visible. Search by title, displayed code and ID. An open duplicate is blocked. A completed repeat needs confirmation. A changed proposal cannot inherit a saved label. |
+| ☐ | **Guidance.** Open Portfolio → Oaktown Brain SOP → Guidance for. Compare all six approved projections to the private review list. Recheck the matching guidance in Focus and the linked tool. | Verify scope, version, source, steps, exceptions, open questions and checkpoints. Verify missing or ambiguous guidance stays unavailable. Confirm sign-out clears checks. Keep private content out of shared logs. |
+| ☐ | **Capture.** Open Scan → Capture → Review ChatGPT proposals → Copy ChatGPT workday prompt. Use the [handoff](CHATGPT-WORKDAY.md) and one unique reference each for a fictional email requesting a statement, a text requiring Leslie’s decision, and a call confirming a time. Export, clear and import the packet. Cancel once. Check a forwarded duplicate and payment received without deposit evidence. | Retain unresolved items for manual review. Confirm the duplicate and inferred deposit are excluded. No writes on import or cancel. Exact evidence and priorities visible. Search by title, displayed code and ID. An open duplicate is blocked. A completed repeat needs confirmation. A changed proposal cannot inherit a saved label. |
 | ☐ | **Review and plan.** Approve each save individually. Review an exact-ID, exact-version next-step change. Recheck unchanged and stale cases. Choose the statement in SOD, review and approve. | Each receipt matches the saved task and attributed event after independent reread. Verify the approved SOD ID against the current head, including competing or expired review rejection. |
 | ☐ | **Focus.** Pause for the call, park a next step, switch and resume. Record waiting on Leslie with reason and confirmed follow-up. Review property details, make a reviewed fictional correction and verify the linked unit. | Timing and task preserved. No automatic completion. Exact version advances, directory reread and property audit agree. No contact guessing. |
 | ☐ | **Notices.** Choose one unit then a batch. Import fictional charges including a duplicate and an invalid row. Resolve warnings, missing recipient and sender. Preview, download individual PDF, ZIP and PS Form 3877. Print a fictional sample privately. | Correct dates, cents, addresses, legal wording, ledger pagination, eight entries per full landscape sheet, no clipped text. Compare ZIP members. Unverified email unavailable. No sending. Return to the original Focus task. |
@@ -39,7 +42,7 @@ For every row record **managed pass**, **failed** or **blocked**, operator, East
 
 ## Real-source reconciliation · independent approval required
 
-The public foundation provides task/event and property/unit/renewal structures. Current row contents, real source completeness and production contracts remain unverified. The new catalogs start empty. Use a private immutable mapping register with source owner, approved snapshot hash/date, external stable key, target UUID and exact version, provenance, disposition and independent reviewer. No real-data import is part of testing.
+The public foundation provides task/event and property/unit/renewal structures. Current row contents, real source completeness and production contracts remain unverified. The prepared staging fixtures are for acceptance only. Use a private immutable mapping register with source owner, approved snapshot hash/date, external stable key, target UUID and exact version, provenance, disposition and independent reviewer. No real-data import is part of testing.
 
 | Data | Requested authority and matching rule |
 |---|---|
