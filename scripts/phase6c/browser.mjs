@@ -62,19 +62,59 @@ try {
     await field('Effective date').fill('2026-12-10');
     await field('Source reference').fill('Example schedule');
     await field('Reason').fill('Payment test');
-    await ui
-      .locator('[type=file]')
-      .setInputFiles({
-        name: 'Example.xlsx',
-        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        buffer: await wb.xlsx.writeBuffer(),
-      });
+    await ui.locator('[type=file]').setInputFiles({
+      name: 'Example.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: await wb.xlsx.writeBuffer(),
+    });
     await ui.getByRole('checkbox').check();
     await click('Review changes');
     assert.match(await ui.innerText(), /990.25/);
     await click('Approve 1 change');
     await ui.getByRole('status').filter({ hasText: 'Approved' }).waitFor();
     assert.match(await ui.innerText(), /1,165.75/);
+    // A continuation may propose a property correction only after both exact mappings.
+    const legacy = new ExcelJS.Workbook(),
+      source = legacy.addWorksheet('Legacy fixture');
+    source.addRow([
+      'ADDRESS',
+      'BANK',
+      'RENT',
+      'PAYMENT',
+      'VALUE',
+      'ZILLOW',
+      'BALANCE',
+      'INSURANCE',
+      'TAXES',
+      'UPDATE NOTES',
+    ]);
+    source.addRow([
+      '210 Maple Crest',
+      'Example Mutual',
+      2221,
+      'Above',
+      'Pending',
+      null,
+      'ABOVE',
+      null,
+      'Escrowed',
+      'Annotation must remain private',
+    ]);
+    await click('Import reviewed Excel');
+    await field('Effective date').fill('2026-12-10');
+    await ui.locator('[type=file]').setInputFiles({
+      name: 'Legacy.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: await legacy.xlsx.writeBuffer(),
+    });
+    await ui.getByLabel(/Row 2 · 210 Maple Crest/).selectOption('demo-p1');
+    await ui.getByLabel(/Confirm obligation/).selectOption('facility-a');
+    await ui.getByText(/Shared facility · property fields only/).waitFor();
+    assert.match(await ui.innerText(), /VALUE pending/);
+    assert.doesNotMatch(await ui.innerText(), /Annotation must remain private/);
+    assert.equal(await ui.getByRole('checkbox').count(), 1);
+    await fit();
+    await click('Discard draft');
     await page.getByRole('button', { name: 'Return to Focus', exact: true }).first().click();
     assert.equal(await page.locator('#focus-task-title').innerText(), original);
     assert.deepEqual(errors, []);
@@ -89,7 +129,7 @@ try {
     console.log(
       '[6C] Browser ' +
         width +
-        ' · role, filters, shared edit, XLSX open, selective import and Focus return passed',
+        ' · role, filters, shared edit, XLSX open, selective import, legacy mapping and Focus return passed',
     );
     await page.close();
   }

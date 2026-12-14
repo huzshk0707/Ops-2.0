@@ -15,7 +15,8 @@ create table ops_finance.permissions(
  actor uuid primary key references auth.users(id), expires timestamptz not null,
  portfolio boolean not null default false, can_review boolean not null default false,
  can_export boolean not null default false, property_ids uuid[] not null default '{}',
- loan_groups text[] not null default '{}', brain_until timestamptz
+ loan_groups text[] not null default '{}', brain_until timestamptz,
+ can_initialize boolean not null default false
 );
 create table ops_finance.receipts(
  revision integer primary key check(revision>0), actor uuid not null references auth.users(id),
@@ -68,9 +69,9 @@ declare
  actor_id uuid:=auth.uid(); perm ops_finance.permissions; result jsonb;
 begin
  if j->>'role' is distinct from 'authenticated' or j->>'sub' is distinct from actor_id::text
-    or j ? 'client_id' or j->'is_anonymous' is distinct from 'false'::jsonb
+    or j ? 'client_id' or j ? 'oauth_client_id' or j->'is_anonymous' is distinct from 'false'::jsonb
     or not exists(select from auth.sessions s where s.user_id=actor_id and s.id::text=j->>'session_id'
-       and (s.not_after is null or s.not_after>clock_timestamp()))
+       and to_jsonb(s)->>'oauth_client_id' is null and (s.not_after is null or s.not_after>clock_timestamp()))
     or coalesce((j->>'exp')::bigint,0)<=extract(epoch from clock_timestamp())
  then raise insufficient_privilege;end if;
  select g.* into strict perm from ops_finance.permissions g
@@ -83,26 +84,65 @@ begin
  ), debts as (
    select f.group_id,f.loan_id,l.allocation,s.facts,s.proof from links l
    join ops_finance.facilities f using(loan_id)
-   join lateral (select facts,proof from ops_finance.snapshot where loan_id=l.loan_id order by revision desc limit 1)s on true
+   left join lateral (select facts,proof from ops_finance.snapshot where loan_id=l.loan_id order by revision desc limit 1)s on true
    where l.active
+ ), reviewed as (
+   -- Each field keeps its own source date. Missing proof never inherits a sibling's date.
+   select d.*,e.evidence,e.approved,
+     coalesce(d.facts?'exception' or d.facts->>'status'='Unknown' or d.facts->>'status' is null
+       or (d.facts->>'reviewDue')::date<=current_date or e.incomplete,true) as needs_review
+   from debts d
+   cross join lateral (
+     select jsonb_object_agg(label,val) approved, jsonb_object_agg(label,jsonb_build_object(
+       'state',state,'asOf',as_of,
+       'sourceRef',case when src is not null then 'ref-'||substr(encode(sha256(convert_to(src,'UTF8')),'hex'),1,16) end
+     )) evidence, bool_or(state<>'known') incomplete
+     from (
+       select label,as_of,src,val,
+         case when waiting then 'pending'
+              when val is null then 'unknown'
+              when as_of is null or src is null or as_of::date>current_date then 'pending'
+              when (d.facts->>'reviewDue')::date<current_date then 'stale'
+              when d.facts->>'reviewDue' is null then 'pending'
+              else 'known' end state
+       from (
+         select label,
+           case when key='bank' and length(d.facts->>key) between 1 and 120
+                 and lower(btrim(d.facts->>key)) not in ('','pending','unknown')
+                 and d.facts->>key !~* '([[:cntrl:]]|@|https?:|www[.]|[0-9]{9}|account|acct|#)'
+                then d.facts->>key
+                when key in ('payment','balance') and d.facts->>key ~ '^[0-9]{1,11}[.][0-9]{2}$' then d.facts->>key
+                when key='frequency' and d.facts->>key in ('Monthly','Quarterly','Annual','Other') then d.facts->>key
+           end val,
+           case when jsonb_typeof(d.proof->key->'source')='string' then nullif(btrim(d.proof->key->>'source'),'') end src,
+           case when d.proof->key->>'asOf' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+             then d.proof->key->>'asOf' end as_of,
+           d.proof->key->'pending'='true'::jsonb or lower(d.facts->>key)='pending' waiting
+         from (values ('bank','lender'),('balance','outstanding'),('payment','scheduledPayment'),
+                      ('frequency','frequency')) keys(key,label)
+       ) fields
+     ) states
+   ) e
  )
  select jsonb_build_object('schema','ops.finance.property.v1','property',target,
    'asset',p.facts->>'asset','lifecycle',p.facts->>'lifecycle','marketing',p.facts->>'marketing',
    'operationalStatus',v.portfolio_state,'accounting','unavailable',
    'mortgage',coalesce(p.facts->>'mortgage','Unknown'),'reviewDue',p.facts->>'reviewDue',
    'pending',p.facts?'exception' or coalesce(p.facts->>'mortgage','Unknown')='Unknown' or (p.facts->>'mortgage'='Mortgaged' and not exists(select from debts))
-     or coalesce((p.facts->>'reviewDue')::date<=current_date,true),
+     or coalesce((p.facts->>'reviewDue')::date<=current_date,true)
+     or exists(select from reviewed where needs_review),
    'loans',coalesce((select jsonb_agg(jsonb_build_object('group',group_id,'facility',loan_id,
-     'kind',facts->>'kind','status',facts->>'status','outstanding',facts->>'balance',
-     'allocation',allocation::text,'asOf',proof#>>'{balance,asOf}',
-     'sourceRef',case when proof?'balance' then 'ref-'||substr(encode(sha256(convert_to(proof#>>'{balance,source}','UTF8')),'hex'),1,16) end,
-     'pending',facts?'exception' or not facts?'balance' or coalesce(facts->>'status','Unknown')='Unknown'
-       or coalesce((facts->>'reviewDue')::date<=current_date,true)) order by loan_id) from debts),'[]'::jsonb))
+     'kind',facts->>'kind','status',facts->>'status',
+     'lender',approved->>'lender','scheduledPayment',approved->>'scheduledPayment',
+     'frequency',approved->>'frequency','outstanding',approved->>'outstanding',
+     'allocation',allocation::text,'asOf',evidence#>>'{outstanding,asOf}',
+     'sourceRef',evidence#>>'{outstanding,sourceRef}','evidence',evidence,
+     'pending',needs_review) order by loan_id) from reviewed),'[]'::jsonb))
  into strict result from public.properties v join ops_finance.assets a on a.property_id=v.id and a.entity=v.landlord_entity
  join lateral (select facts,proof from ops_finance.snapshot where property_id=target order by revision desc limit 1)p on true
  where v.id=target and not exists(select from debts where (group_id=any(perm.loan_groups)) is not true);
  return result;
-exception when no_data_found then raise insufficient_privilege;
+exception when no_data_found or data_exception then raise insufficient_privilege;
 end$$;
 revoke all on all tables in schema ops_finance from public,anon,authenticated,oaktown_task_agent;
 revoke all on all functions in schema ops_finance from public,anon,authenticated,oaktown_task_agent;

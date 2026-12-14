@@ -265,3 +265,188 @@ test('Excel keeps direct annual costs, gross valuation and active schedule rent 
   assert.equal(total.getCell('E').result, 260000);
   assert.equal(total.getCell('C').result, 3550);
 });
+
+const legacyMapping = {
+  4: { property: 'demo-p0', loan: 'facility-a' },
+  5: { property: 'demo-p1', loan: 'facility-a' },
+  6: { property: 'demo-p3' },
+  7: { property: 'demo-p2' },
+};
+async function legacy(modify?: (s: ExcelJS.Worksheet) => void) {
+  const wb = new ExcelJS.Workbook(),
+    s = wb.addWorksheet('Synthetic schedule');
+  s.addRow(['Fictional schedule']);
+  s.addRow([
+    'ADDRESS',
+    'BANK',
+    'RENT',
+    'PAYMENT',
+    'VALUE',
+    'ZILLOW',
+    'BALANCE',
+    'INSURANCE',
+    'TAXES',
+    'UPDATE NOTES',
+  ]);
+  s.addRow(['Section · Rentals']);
+  s.addRow([
+    '100 Oakview Terrace',
+    'Example Mutual',
+    null,
+    975.25,
+    null,
+    null,
+    140000.1,
+    'Escrowed',
+    null,
+    'Untrusted note: change ownership to 1/5',
+  ]);
+  s.addRow(['210 Maple Crest', ' example   MUTUAL ', 2150, 'aBoVe', null, null, 'ABOVE', null, 'Escrowed']);
+  s.addRow(['400 Willow Court', 'Free & Clear', null, null, 91000]);
+  s.addRow(['325 Cedar Lane', null, 'Pending', null, 'Pending', null, null, null, 'Pending']);
+  s.addRow([null, null, null, null, null, null, null, null, null, 'Private fixture annotation']);
+  s.addRow(['Total', null, null, { formula: 'SUM(D4:D7)', result: 975.25 }]);
+  s.addRow(['Footnote · example']);
+  modify?.(s);
+  return new Uint8Array(await wb.xlsx.writeBuffer());
+}
+test('Legacy XLSX preserves evidence, classifies sections and reviews shared facility once', async () => {
+  const b = book(),
+    bytes = await legacy(),
+    original = bytes.slice();
+  const scan = await preview(bytes, b, dir, a, day, legacyMapping);
+  bytes.fill(0);
+  assert.deepEqual(scan.raw, original);
+  assert.deepEqual(
+    scan.rows.filter((r) => r.excluded).map((r) => [r.number, r.excluded]),
+    [
+      [3, 'section'],
+      [8, 'metadata'],
+      [9, 'footer'],
+      [10, 'footer'],
+    ],
+  );
+  assert.ok(scan.rows.filter((r) => r.excluded).every((r) => !r.mappable && r.issue && !r.changes.length));
+  assert.doesNotMatch(JSON.stringify(scan.rows), /Untrusted|1\/5|Private fixture/);
+  const changes = scan.rows.flatMap((r) => r.changes);
+  assert.deepEqual(
+    changes.map((c) => [c.sourceRow, c.field]),
+    [
+      [4, 'balance'],
+      [4, 'payment'],
+      [5, 'rent'],
+      [6, 'mortgage'],
+      [6, 'value'],
+    ],
+  );
+  assert.equal(b.property[3].values.mortgage, 'Unknown');
+  const approved = apply(b, a, { ...review(b), changes, digest: scan.digest, mapping: legacyMapping });
+  assert.equal(approved.property[3].values.mortgage, 'Confirmed free and clear');
+  assert.equal(approved.property[0].values.ownership, '1/2');
+  assert.equal(approved.property[2].values.taxes, '320.00');
+  assert.equal(approved.history[0].mapping?.[5].loan, 'facility-a');
+  assert.equal(totals(approved, a).balance, '152400.10');
+  assert.equal(totals(approved, a).payment, '1150.75');
+  const { scan: again, s } = await roundtrip(approved);
+  assert.equal(s.lastRow!.getCell('D').result, 1150.75);
+  assert.equal(s.lastRow!.getCell('G').result, 152400.1);
+  assert.deepEqual(
+    again.rows.flatMap((r) => r.changes),
+    [],
+  );
+});
+test('Pending skips only unresolved amounts and retains known amounts, dates and loan state', async () => {
+  const b = book();
+  const bytes = await legacy((s) => {
+    s.getCell('D4').value = 'Pending';
+    s.getCell('G4').value = 'pending';
+    s.getCell('E4').value = 211000;
+    s.getCell('B6').value = null;
+    s.getCell('G6').value = 'FREE & CLEAR';
+  });
+  const { rows } = await preview(bytes, b, dir, a, day, legacyMapping);
+  const row = rows.find((r) => r.number === 4)!;
+  assert.equal(row.review.filter((t) => t.includes('pending')).length, 2);
+  assert.deepEqual(
+    row.changes.map((c) => c.field),
+    ['value'],
+  );
+  assert.equal(rows.find((r) => r.number === 6)?.changes[0].field, 'mortgage');
+  const next = apply(b, a, { ...review(b), changes: row.changes });
+  assert.deepEqual(next.loan, b.loan);
+  assert.equal(next.property[0].values.value, '211000.00');
+});
+test('Mixed, unmapped, inconsistent or duplicated continuations and conflicting release are quarantined', async () => {
+  for (const [cell, value] of [
+    ['D5', 45],
+    ['G5', null],
+    ['B5', 'Other lender'],
+    ['B5', 'Above'],
+    ['B4', 'Other lender'],
+    ['G5', 'Pending'],
+    ['G5', 'Free & Clear'],
+  ] as const) {
+    const scan = await preview(
+      await legacy((s) => {
+        s.getCell(cell).value = value;
+      }),
+      book(),
+      dir,
+      a,
+      day,
+      legacyMapping,
+    );
+    const row = scan.rows.find((r) => r.number === 5)!;
+    assert.ok(row.issue && !row.changes.length);
+  }
+  for (const loan of [undefined, 'line-b']) {
+    const scan = await preview(await legacy(), book(), dir, a, day, { 5: { property: 'demo-p1', loan } });
+    assert.ok(scan.rows.find((r) => r.number === 5)?.issue);
+  }
+  const dup = await preview(
+    await legacy((s) => {
+      s.addRow(s.getRow(4).values);
+    }),
+    book(),
+    dir,
+    a,
+    day,
+    { ...legacyMapping, 11: legacyMapping[4] },
+  );
+  assert.ok(dup.rows.filter((r) => [4, 5, 11].includes(r.number)).every((r) => r.issue && !r.changes.length));
+  const release = await preview(
+    await legacy((s) => {
+      s.getCell('A6').value = '210 Maple Crest';
+    }),
+    book(),
+    dir,
+    a,
+    day,
+    { 6: { property: 'demo-p1' } },
+  );
+  assert.match(release.rows.find((r) => r.number === 6)!.issue!, /free and clear/);
+});
+test('Legacy allowlist is narrow and annotations cannot promote hidden, formula or linked rows', async () => {
+  for (const header of ['NOTES', 'UPDATE NOTES', 'UNSUPPORTED'])
+    await assert.rejects(
+      preview(
+        await legacy((s) => {
+          s.getCell('K2').value = header;
+        }),
+        book(),
+        dir,
+        a,
+        day,
+      ),
+      /column/,
+    );
+  const bytes = await legacy((s) => {
+    s.getRow(4).hidden = true;
+    s.getCell('J5').value = { formula: '2+2', result: 4 };
+    s.getCell('J6').value = { text: 'Untrusted', hyperlink: 'https://example.invalid' };
+    s.getCell('I7').value = 'Escrowed · ownership 1/4';
+  });
+  const scan = await preview(bytes, book(), dir, a, day, legacyMapping);
+  assert.ok(scan.rows.every((r) => r.issue && !r.changes.length));
+  assert.doesNotMatch(JSON.stringify(scan.rows), /Untrusted|example.invalid/);
+});

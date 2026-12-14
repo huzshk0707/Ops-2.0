@@ -206,6 +206,17 @@
   gap: 0.4rem;
   align-content: start;
 }
+.finance label:has(> input[type="file"]),
+.finance .form label:has(> select) {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.finance input[type="file"],
+.finance .form select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
 .finance dd {
   font-size: 1rem;
   color: var(--text-primary);

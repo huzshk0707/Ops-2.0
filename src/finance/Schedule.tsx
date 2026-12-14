@@ -772,6 +772,7 @@ export default function Schedule({ session, source, directory: d }: Props) {
                   </p>
                   {file.rows.map((r) => (
                     <div key={r.number}>
+                      {r.review.length > 0 && <small className="warning">Row {r.number} · {r.review.join(' · ')}</small>}
                       {r.mappable && (r.issue || mapping[r.number]) && (
                         <div className="form">
                           <label>

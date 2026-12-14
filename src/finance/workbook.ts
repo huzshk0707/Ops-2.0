@@ -262,6 +262,9 @@ export type ImportRow = {
   address: string;
   mappable?: boolean;
   issue?: string;
+  excluded?: 'section' | 'footer' | 'metadata';
+  review: string[];
+  resolved?: { property?: string; loan?: string; propertyFields: string[]; loanFields: string[] };
   changes: Change[];
 };
 export type Preview = { raw: Uint8Array; digest: string; version: number; rows: ImportRow[] };
@@ -316,7 +319,11 @@ export async function preview(
   ).join('');
   check(!b.history.some((h) => h.digest === digest), 'Workbook already applied.');
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(raw.buffer);
+  try {
+    await wb.xlsx.load(raw.buffer);
+  } catch {
+    throw Error('Unreadable workbook. Review the original file.');
+  }
   const sheet = wb.worksheets[0];
   check(
     wb.worksheets.length === 1 &&
@@ -330,9 +337,13 @@ export async function preview(
   for (let i = 1; i <= Math.min(sheet.rowCount, 15); i++) {
     const row = sheet.getRow(i);
     if (norm(row.getCell(1).text) !== 'address') continue;
+    check(!row.hidden, 'Hidden header. Review layout.');
     row.eachCell((c, j) => {
       const h = text(c).toUpperCase();
-      check(headers.includes(h) && !index.has(h), 'Unknown or duplicate column. Review layout.');
+      check(
+        (headers.includes(h) || h === 'UPDATE NOTES') && !index.has(h),
+        'Unknown or duplicate column. Review layout.',
+      );
       index.set(h, j);
     });
     start = i;
@@ -341,26 +352,40 @@ export async function preview(
   check(start && headers.slice(0, 9).every((h) => index.has(h)), 'Schedule headers missing.');
   const results: ImportRow[] = [],
     targets = new Map<string, ImportRow[]>();
+  const continuations = new Map<string, ImportRow[]>();
   const track = (key: string, r: ImportRow) => targets.set(key, [...(targets.get(key) ?? []), r]);
   for (let i = start + 1; i <= sheet.rowCount; i++) {
     const line = sheet.getRow(i);
     if (!line.hasValues) continue;
-    const r: ImportRow = { number: i, address: '', changes: [] };
+    const r: ImportRow = { number: i, address: '', changes: [], review: [] };
     results.push(r);
     try {
       check(!line.hidden, 'Hidden row. Verify separately.');
+      const heading = text(line.getCell(1));
+      if (
+        /^(?:section\b|long[- ]term rentals?|short[- ]term rentals?|land|credit lines?|commercial|non[- ]rentals?)(?:$|\s*[·:–—-])/i.test(
+          heading,
+        )
+      )
+        r.excluded = 'section';
+      else if (/^(?:grand total|known totals|subtotals?|totals?|notes?|footnotes?)\b/i.test(heading))
+        r.excluded = 'footer';
+
       const cells: Values = Object.create(null);
       line.eachCell((c, j) => {
         const h = sheet.getRow(start).getCell(j).text.toUpperCase().trim();
         check(index.get(h) === j, 'Unexpected column.');
-        cells[h] = text(c);
+        const value = text(c);
+        if (h === 'UPDATE NOTES') {
+          if (value) r.review.push('Update notes retained in original only');
+        } else cells[h] = value;
       });
       const get = (h: string) => cells[h] ?? '';
-      r.address = get('ADDRESS');
-      check(
-        !/^(?:section ·|total|known totals|note|footnote)/i.test(r.address),
-        'Section, note or total · excluded.',
-      );
+      if (!heading && !Object.values(cells).some(Boolean)) r.excluded = 'metadata';
+      check(!r.excluded, 'Section, metadata or footer · excluded.');
+      check(heading || get('PROPERTY ID') || get('LOAN ID'), 'Missing address or canonical ID.');
+      check(heading.length <= 180, 'Review original address.');
+      r.address = heading;
       check(!get('VERSION') || get('VERSION') === String(b.version), 'Stale schedule version.');
       r.mappable = !!r.address && !get('PROPERTY ID') && !get('LOAN ID') && !get('GROUP');
       const picked = mapping[i];
@@ -399,7 +424,58 @@ export async function preview(
       const loans = b.loan.filter((l) => l.group === group && (!loanId || l.id === loanId));
       const loan = loans.length === 1 ? loans[0] : undefined;
       const link = b.links.find((x) => x.property === p?.id && x.loan === loan?.id);
-      const above = /^above$/i.test(get('BANK'));
+      const marker = (h: string) => norm(get(h));
+      const bankAbove = marker('BANK') === 'above';
+      const amountsAbove = marker('PAYMENT') === 'above' || marker('BALANCE') === 'above';
+      const above = bankAbove || amountsAbove;
+      const pending = moneyCols.filter((h) => marker(h) === 'pending');
+      for (const h of pending) r.review.push(h + ' pending · keep prior value if known');
+      const free = ['BANK', 'PAYMENT', 'BALANCE', 'MORTGAGE'].filter((h) =>
+        /^free\s*&\s*clear$/.test(marker(h)),
+      );
+      if (free.length) {
+        check(
+          !above &&
+            !loanId &&
+            !group &&
+            property &&
+            ['BANK', 'PAYMENT', 'BALANCE', 'MORTGAGE'].every((h) => !get(h) || free.includes(h)) &&
+            linked(b, property.id).every((l) => l.values.status === 'Paid off'),
+          'Conflicting free and clear marker. Verify obligations separately.',
+        );
+        for (const h of free) delete cells[h];
+        cells.MORTGAGE = 'Confirmed free and clear';
+        r.review.push('Free & Clear · verify release evidence before approving classification');
+      }
+      if (above) {
+        check(
+          loan &&
+            link &&
+            b.links.some((x) => x.loan === loan.id && x.property !== property?.id) &&
+            (mappedLoan || (get('PROPERTY ID') && get('LOAN ID') && get('GROUP'))),
+          'Explicit existing group and shared collateral crosswalk required.',
+        );
+        const paired = marker('PAYMENT') === 'above' && marker('BALANCE') === 'above';
+        check(
+          amountsAbove
+            ? paired && !bankAbove && !!loan.values.bank && marker('BANK') === norm(loan.values.bank)
+            : !get('PAYMENT') && !get('BALANCE'),
+          'Conflicting continuation. Check lender and both markers.',
+        );
+        check(
+          !Object.keys(fields.loan).some(
+            (k) => !['bank', 'payment', 'balance'].includes(k) && get(column('loan', k)),
+          ) &&
+            !get('PAYMENT AS OF') &&
+            !get('BALANCE AS OF'),
+          'Conflicting continuation.',
+        );
+        r.review.push('Shared facility · property fields only');
+      }
+      for (const h of pending) {
+        delete cells[h];
+        delete cells[h + ' AS OF'];
+      }
       const has = (kind: 'property' | 'loan') =>
         Object.keys(fields[kind]).some((k) => !!get(column(kind, k)));
       if (group || loanId || has('loan') || get('ALLOCATION') || get('COLLATERAL')) {
@@ -418,11 +494,7 @@ export async function preview(
         );
       }
       check(property || !has('property'), 'Property required.');
-      if (above)
-        check(
-          !Object.keys(fields.loan).some((k) => k !== 'bank' && get(column('loan', k))),
-          'Conflicting continuation.',
-        );
+      if (above && loan) continuations.set(loan.id, [...(continuations.get(loan.id) ?? []), r]);
       track('pair:' + JSON.stringify([property?.id, loan?.id]), r);
       for (const kind of ['property', 'loan'] as const) {
         const item = kind === 'loan' ? loan : property;
@@ -457,6 +529,14 @@ export async function preview(
           !mappedLoan || linked(b, picked.property).some((l) => l.id === mappedLoan.id),
           'Group is not attached to this property.',
         );
+      const present = (kind: 'property' | 'loan') =>
+        Object.keys(fields[kind]).filter((k) => get(column(kind, k)));
+      r.resolved = {
+        property: property?.id,
+        loan: loan?.id,
+        propertyFields: present('property'),
+        loanFields: above ? [] : present('loan'),
+      };
       for (const c of r.changes) c.sourceRow = i;
     } catch (e) {
       r.issue = e instanceof Error ? e.message : 'Review source.';
@@ -469,6 +549,14 @@ export async function preview(
         r.issue = 'Duplicate property or obligation. Reconcile first.';
         r.changes = [];
       }
+  for (const [id, refs] of continuations) {
+    const primary = targets.get('loan:' + id) ?? [];
+    if (primary.some((r) => r.issue || r.changes.some((c) => c.kind === 'loan' && c.field === 'bank')))
+      for (const row of [...primary, ...refs]) {
+        row.issue = 'Shared lender or source rows conflict. Verify the facility separately.';
+        row.changes = [];
+      }
+  }
   authorize(a, 'edit');
   return { raw, digest, version: b.version, rows: results };
 }
