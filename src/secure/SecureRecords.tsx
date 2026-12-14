@@ -17,9 +17,9 @@ type Entry = Scope & {
 export type Locator = { field: string; lookup: string };
 declare const __DISPOSABLE_VAULT__: boolean;
 const enabled =
-  import.meta.env.MODE === 'fictional-vault' &&
   typeof __DISPOSABLE_VAULT__ !== 'undefined' &&
   __DISPOSABLE_VAULT__ === true &&
+  import.meta.env?.MODE === 'fictional-vault' &&
   window.location.hostname === '127.0.0.1';
 
 export function SecureRecords({ initial, demo }: { initial?: Locator; demo: boolean }) {

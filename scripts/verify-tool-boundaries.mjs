@@ -23,7 +23,7 @@ export async function verifyBoundaries(browser, base) {
       resolveDir: process.cwd(),
     },
     loader: { '.css': 'empty' },
-    define: { 'import.meta.env.BASE_URL': '"/"', 'process.env.NODE_ENV': '"production"' },
+    define: { 'import.meta.env.MODE': '"private-staging"', 'import.meta.env.BASE_URL': '"/"', 'process.env.NODE_ENV': '"production"' },
     write: false,
     jsx: 'automatic',
     bundle: true,
@@ -53,6 +53,9 @@ export async function verifyBoundaries(browser, base) {
   await render('portfolio');
   await page.getByRole('button', { name: /Example Avenue/ }).click();
   assert.equal(await button('Edit property').count(), 0);
+  await button('Secure records').click();
+  await page.getByText(/Vault locked/).waitFor();
+  assert.equal(await button('Search records').count(), 0);
   await button('Backlog import').click();
   await page.getByText(/Managed reminders and imports unavailable/).waitFor();
   await render('lease');
