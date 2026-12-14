@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Final development acceptance of [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) with the [reviewed baseline and private verification gates](docs/PHASE6C.md) reserved for consolidated acceptance.
+- **NEXT STEP** — Planner review of the [managed connection packet](docs/MANAGED-CONNECTION.md), private catalog and recovery evidence before any installation or activation.
 
 ---
 
