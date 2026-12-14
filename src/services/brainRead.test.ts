@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateBrainRead,MANAGED_KNOWLEDGE_AVAILABLE } from './brainRead';
+import { readApprovedSop, validateBrainRead, MANAGED_KNOWLEDGE_AVAILABLE } from './brainRead';
 import { getSopById,getSopByModule } from './knowledgeCache';
 import { guardStagingRequest,ALLOWED_STAGING_ORIGIN } from './supabaseClient';
 const now=Date.parse('2026-12-13T12:00:00Z');
@@ -21,6 +21,12 @@ test('knowledge projection validates provenance, expiry, scope and discards extr
 test('unknown demo ID is not an unrelated notice and managed knowledge defaults off',()=>{
  assert.equal(MANAGED_KNOWLEDGE_AVAILABLE,false);
  assert.deepEqual(getSopById('unknown').steps,[]);assert.deepEqual(getSopByModule('unknown').steps,[]);
+});
+test('ordinary builds stop an attempted guidance read before requesting any staff credentials', async () => {
+  const client = new Proxy({} as Parameters<typeof readApprovedSop>[0], {
+    get() { throw Error('Public build attempted to use the staff client'); },
+  });
+  assert.deepEqual(await readApprovedSop(client, 'notices'), { status: 'unavailable', record: null });
 });
 test('knowledge RPC guard permits only exact authenticated scoped reads',()=>{
  const params={origin:ALLOWED_STAGING_ORIGIN,method:'POST',path:'/rest/v1/rpc/ops_knowledge_read',hasAccessToken:true,body:{p_module:'notices'}};

@@ -55,6 +55,7 @@ import {
   savePersistedDeckState,
 } from './services/persistence';
 import {
+  PRIVATE_STAGING_PREVIEW,
   StagingBackendError,
   stagingSupabaseClient,
   type StagingReadOnlySnapshot,
@@ -87,9 +88,18 @@ function microIsoNow(atMs: number = Date.now()): string {
   return base.replace(/Z$/, '000Z');
 }
 
+function privateDeckState(): CommandDeckState {
+  return {
+    ...createInitialSyntheticDemoState(),
+    tasks: [], renewals: [], activities: [], intakeProposals: [],
+    approvedQueueIds: [], activeTaskId: null, parkedItems: [],
+    tomorrowPriorities: [], shiftStreak: 0,
+  };
+}
+
 export default function App() {
   const [state, setState] = useState<CommandDeckState>(() => {
-    const loaded = loadPersistedDeckState();
+    const loaded = PRIVATE_STAGING_PREVIEW ? privateDeckState() : loadPersistedDeckState();
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const requestedStage = params.get('stage');
@@ -178,11 +188,13 @@ export default function App() {
     window.addEventListener('beforeunload', warnBeforeReload);
     return () => window.removeEventListener('beforeunload', warnBeforeReload);
   }, []);
-  const [operatingMode, setOperatingMode] = useState<OperatingMode>('synthetic_demo');
+  const [operatingMode, setOperatingMode] = useState<OperatingMode>(
+    PRIVATE_STAGING_PREVIEW ? 'staging_readonly' : 'synthetic_demo',
+  );
   const [stagingSnapshot, setStagingSnapshot] = useState<StagingReadOnlySnapshot | null>(null);
   const [backendState, setBackendState] = useState<BackendConnectionState>(() => ({
-    mode: 'synthetic_demo',
-    status: 'demo',
+    mode: operatingMode,
+    status: PRIVATE_STAGING_PREVIEW ? 'unauthenticated' : 'demo',
     endpointHost: stagingConfig.endpointHost,
     hostVerified: stagingConfig.hostVerified,
     writeTestEnabled: stagingConfig.writeTestEnabled,
@@ -204,7 +216,7 @@ export default function App() {
 
   // Persist synthetic demo shift state across refreshes
   useEffect(() => {
-    savePersistedDeckState(state);
+    if (!PRIVATE_STAGING_PREVIEW) savePersistedDeckState(state);
   }, [state]);
 
   // Sync Low-Stimulation mode onto document root
@@ -250,6 +262,23 @@ export default function App() {
   const isStagingReadOnly = operatingMode === 'staging_readonly';
   const isStagingMode = isStagingReadOnly || isStagingWriteTest;
   useEffect(()=>{selectWatch(undefined);selectNoticeUnit(undefined);return ()=>{purgeDraft()}},[operatingMode,backendState.session?.userId]);
+  // Local notes and review state belong to one private staff session.
+  useEffect(() => {
+    if (!PRIVATE_STAGING_PREVIEW) return;
+    setState(previous => ({
+      ...(operatingMode === 'synthetic_demo' ? createInitialSyntheticDemoState() : privateDeckState()),
+      stage: previous.stage,
+      lowStim: previous.lowStim,
+    }));
+    setParkItOpen(false);
+    setFocusReturnContext(null);
+    setIntakeModalOpen(false);
+    setInspectedTaskId(null);
+    setSodModalOpen(false);
+    setPendingServerSodReview(null);
+    setFeedbackBanner(null);
+  }, [operatingMode, backendState.session?.userId]);
+
   function endLocalSession(){
     stagingSupabaseClient.forgetSession();
     stagingWriteTransport.resetSessionCache();
@@ -489,11 +518,11 @@ export default function App() {
     const existingSession = stagingSupabaseClient.getSession();
     if (
       existingSession &&
-      (requested === 'staging_write_test' || requested === 'staging_readonly') &&
+      (PRIVATE_STAGING_PREVIEW || requested === 'staging_write_test' || requested === 'staging_readonly') &&
       existingSession.mode !== requested
     ) {
       toolsRef.current?.close();extend({});setBillDraft('');
-    await stagingSupabaseClient.signOutStaff();
+      await stagingSupabaseClient.signOutStaff();
     }
 
     setOperatingMode(requested);
@@ -503,6 +532,7 @@ export default function App() {
         ...prev,
         mode: 'synthetic_demo',
         status: 'demo',
+        session: null,
         hostVerified: stagingConfig.hostVerified,
         writeTestEnabled: stagingConfig.writeTestEnabled,
         errorCode: null,
@@ -2058,7 +2088,8 @@ export default function App() {
   };
 
   const handleResetDemo = () => {
-    clearPersistedDeckState();
+    if (PRIVATE_STAGING_PREVIEW && isStagingMode) return;
+    if (!PRIVATE_STAGING_PREVIEW) clearPersistedDeckState();
     setLocalAuditEvents([]);
     setFeedbackBanner(null);
     setState(createInitialSyntheticDemoState(new Date()));
@@ -2515,6 +2546,8 @@ export default function App() {
       />
 
       <ParkItModal
+        key={[operatingMode, backendState.session?.userId].join('-')}
+        memoryOnly={PRIVATE_STAGING_PREVIEW}
         open={parkItOpen}
         activeTaskCode={activeTask?.code ?? null}
         parkedItems={state.parkedItems}

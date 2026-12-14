@@ -35,8 +35,12 @@ for (const [name, pkg] of Object.entries(packages)) {
 }
 assertIncludes('src/tools/managed.ts', "MANAGED_TOOLS_AVAILABLE = import.meta.env?.MODE === 'private-staging';",
   'Tool availability requires the private staging build');
-assertIncludes('src/services/brainRead.ts', 'MANAGED_KNOWLEDGE_AVAILABLE = false;',
-  'Managed knowledge must remain inactive');
+assertIncludes('src/services/brainRead.ts', 'MANAGED_KNOWLEDGE_AVAILABLE = PRIVATE_STAGING_PREVIEW;',
+  'Managed guidance requires the private preview');
+assertIncludes('src/services/supabaseClient.ts', "import.meta.env?.MODE === 'private-staging' &&",
+  'Private preview requires staging mode');
+assertIncludes('src/services/supabaseClient.ts', "__OAKTOWN_PRIVATE_PREVIEW__ === true;",
+  'Private preview requires explicit launcher opt-in');
 
 // 1. Live Operations hard-disabled
 assertIncludes(

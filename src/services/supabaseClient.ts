@@ -1487,4 +1487,23 @@ export class OaktownStagingReadOnlyClient {
   }
 }
 
-export const stagingSupabaseClient = new OaktownStagingReadOnlyClient();
+// Only the private loopback launcher defines this flag. Ordinary Vite builds
+// cannot enable the connection with a URL, storage value or .env setting.
+declare const __OAKTOWN_PRIVATE_PREVIEW__: boolean;
+export const PRIVATE_STAGING_PREVIEW =
+  import.meta.env?.MODE === 'private-staging' &&
+  typeof __OAKTOWN_PRIVATE_PREVIEW__ !== 'undefined' && __OAKTOWN_PRIVATE_PREVIEW__ === true;
+
+function previewEnvironment() {
+  if (!PRIVATE_STAGING_PREVIEW) return undefined;
+  const tag = document.querySelector<HTMLMetaElement>('meta[name="oaktown-staging-key"]');
+  const key = tag?.content ?? '';
+  tag?.remove();
+  return {
+    VITE_SUPABASE_STAGING_URL: ALLOWED_STAGING_ORIGIN,
+    VITE_SUPABASE_STAGING_ANON_KEY: key,
+    VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED: import.meta.env.VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED,
+  };
+}
+
+export const stagingSupabaseClient = new OaktownStagingReadOnlyClient({ env: previewEnvironment() });

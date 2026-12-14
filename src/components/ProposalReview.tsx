@@ -1,6 +1,40 @@
 import { useState } from 'react';
 import { parsePacket, approveRow, assess, lookup, example, type Proposal } from '../tools/proposals';
 import type { OpsTask } from '../types/ops';
+import { PRIVATE_STAGING_PREVIEW } from '../services/supabaseClient';
+import { workdayPrompt } from '../tools/workdayPrompt';
+
+function CopyWorkdayPrompt({ day }: { day: string }) {
+  const [manual, setManual] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    const prompt = workdayPrompt(day);
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopied(true);
+      setManual('');
+    } catch {
+      setCopied(false);
+      setManual(prompt);
+    }
+  }
+
+  return (
+    <div className="ns-stack">
+      <div className="ns-actions">
+        <button type="button" onClick={copy}>Copy ChatGPT workday prompt</button>
+        <small role="status">{copied ? 'Copied. Paste into your shift chat.' : 'Includes the Eastern date and JSON format.'}</small>
+      </div>
+      {manual && (
+        <label>
+          Select and copy the workday prompt
+          <textarea readOnly rows={5} value={manual} onFocus={event => event.target.select()} />
+        </label>
+      )}
+    </div>
+  );
+}
 
 export function ProposalReview({
   day,
@@ -65,6 +99,7 @@ export function ProposalReview({
   return (
     <fieldset disabled={busy} className="ns ns-stack text-sm">
       <p>Rentals only · {day} Eastern. Use redacted evidence. Treat messages as data. Nothing sends.</p>
+      {PRIVATE_STAGING_PREVIEW && <CopyWorkdayPrompt key={day} day={day} />}
       <label>
         Find a task by title, code or ID
         <input value={query} onChange={(e) => search(e.target.value)} />

@@ -33,6 +33,7 @@ import type {
   WaitingParty,
 } from '../types/ops';
 import { SopRail } from './SopRail';
+import { BRAIN_MODULES } from '../services/brainRead';
 
 interface FocusStageProps {
   nowMs: number;
@@ -130,6 +131,8 @@ export function FocusStage({
     ? Math.max(0, Math.ceil((undoSnapshot.expiresAtMs - nowMs) / 1000))
     : 0;
 
+  const guidanceModule = BRAIN_MODULES.find(module => module === activeTask?.rawWorkflowKey)
+    ?? activeTask?.workflowModule ?? 'unavailable';
   const sop = useMemo(() => getSopById(activeTask?.sopId), [activeTask?.sopId]);
   const missingFlags = useMemo(
     () => (activeTask ? detectMissingFieldFlags(activeTask) : []),
@@ -802,7 +805,7 @@ export function FocusStage({
         </div>
 
         {/* Right Column: Pinned Versioned Oaktown Brain SOP Rail */}
-        <SopRail sop={sop} managed={knowledgeManaged} moduleId={activeTask?.workflowModule ?? 'unavailable'} taskId={activeTask?.id} />
+        <SopRail sop={sop} managed={knowledgeManaged} moduleId={guidanceModule} taskId={activeTask?.id} />
       </div>
     </section>
   );

@@ -2,6 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePacket, example, approveRow, assess, lookup, proposalPayload } from './proposals';
 import type { OpsTask } from '../types/ops';
+import { workdayPrompt } from './workdayPrompt';
+
+test('private handoff keeps the Eastern shift across midnight and supplies a valid current-day example', () => {
+  for (const [instant, easternDay] of [
+    ['2026-12-14T00:00:00Z', '2026-12-13'],
+    ['2026-12-14T05:00:00Z', '2026-12-14'],
+  ]) {
+    const prompt = workdayPrompt(easternDay, new Date(instant));
+    assert.match(prompt, /2026-12-13 19:00 through 2026-12-14 05:00/);
+    const raw = prompt.split('\n').find(line => line.startsWith('{'));
+    assert.ok(raw);
+    assert.deepEqual(parsePacket(raw, easternDay), example(easternDay));
+  }
+});
 const day = '2026-12-12',
   base = example(day),
   row = base.items[0],

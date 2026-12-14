@@ -1,8 +1,8 @@
 import type { KnowledgeSopRecord } from '../types/ops';
-import type { OaktownStagingReadOnlyClient } from './supabaseClient';
+import { PRIVATE_STAGING_PREVIEW, type OaktownStagingReadOnlyClient } from './supabaseClient';
 
 // Build-time review gate. Never a URL, local-storage or query-string switch.
-export const MANAGED_KNOWLEDGE_AVAILABLE = false;
+export const MANAGED_KNOWLEDGE_AVAILABLE = PRIVATE_STAGING_PREVIEW;
 export const BRAIN_MODULES = ['notices','renewals','new-lease','leasing','portfolio','maintenance','inspections','accounting'] as const;
 const sha = /^[a-f0-9]{40}$/;
 const digest = /^[a-f0-9]{64}$/;
@@ -36,6 +36,7 @@ export function validateBrainRead(value: unknown, module: string, now=Date.now()
     sourceHash:r.sourceHash,syncedAt:r.syncedAt,expiresAt:r.expiresAt}};
 }
 export async function readApprovedSop(client:OaktownStagingReadOnlyClient,module:string):Promise<KnowledgeResult>{
+  if (!MANAGED_KNOWLEDGE_AVAILABLE) return unavailable();
   const session=client.getSession(),epoch=client.getSessionEpoch();
   const token=client.getActiveAccessToken();
   if(!session?.isActive||!token||client.expiresAt()<=Date.now()||!BRAIN_MODULES.some(m=>m===module))return {status:'denied',record:null};
