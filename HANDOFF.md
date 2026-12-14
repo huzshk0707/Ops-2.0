@@ -1,3 +1,7 @@
+# Phase 6B · Active claim · Codex · phase6b/live-data-compatibility
+
+**NEXT STEP** — Verify in-place compatibility against fictional V1 from #10 at 1b271cc9443ea4bca23270070462ced1b4b97fb3. Locked vault, no live access.
+
 # Phase 6A · reconciliation and Secure Records
 
 Codex · 2026-12-14 · claim released · `phase6a/reconciliation-secure-records` stacked on [PR #9](https://github.com/huzshk0707/Ops-2.0/pull/9) at `5611edb7d6d738436df466b1ab2616217c4b47b1`. Implementation `a922d4d8ac24ae39bb760c04d1e158baf1973cfc` with component resolution fix `ae44db48a1d11c5fae8a839a89066127af15692a` and verified bundle guards `d721e89ad64df7676fb50a11d02c0b786e390e54`. [Assignment](https://github.com/huzshk0707/Ops-2.0/blob/9c9337cd24947730d8ea948dd5fc1df1cda5d7db/builder-prompts/phase-6a-reconciliation-secure-records.md) · [Previous handoff](https://github.com/huzshk0707/Ops-2.0/blob/5611edb7d6d738436df466b1ab2616217c4b47b1/HANDOFF.md)
