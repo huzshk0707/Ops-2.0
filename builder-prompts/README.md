@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Phase 6A — Real-source reconciliation and Secure Records development plan.** [Read current assignment](phase-6a-reconciliation-secure-records.md). Build from reviewed PR #9 in a separate stacked draft; prepare reconciliation review and a safe vault with fictional data. Preserve all merges, production and managed installation gates. One consolidated acceptance cycle remains pending.
+**Phase 6A — Development verified; managed activation decisions pending.** [Read review checkpoint](phase-6a-review.md). PR #10 exact head 1b271cc, 204 tests passed, both CI jobs green. Real source evidence, managed vault key custody/native MFA and one private acceptance cycle remain pending. No new builder assignment, no merges or remote changes.
 
 ## Prompt history
 
@@ -24,7 +24,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 5 installation | [phase-5-staging-installation.md](phase-5-staging-installation.md) | Installed; subsequent fixture and Brain preparation completed |
 | Phase 5 connected workday | [phase-5-connected-workday.md](phase-5-connected-workday.md) | Development verified on PR #9; managed acceptance pending |
 | Phase 5 connected review | [phase-5-connected-review.md](phase-5-connected-review.md) | Reviewed; managed acceptance pending, merge hold |
-| Phase 6A | [phase-6a-reconciliation-secure-records.md](phase-6a-reconciliation-secure-records.md) | Current: development plan, no real-data access or deployment |
+| Phase 6A | [phase-6a-reconciliation-secure-records.md](phase-6a-reconciliation-secure-records.md) | Development verified on PR #10 |
+| Phase 6A review | [phase-6a-review.md](phase-6a-review.md) | Current: managed activation decisions and acceptance |
 
 ## Builder workflow
 
