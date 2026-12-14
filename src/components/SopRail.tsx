@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { BookOpen, CheckSquare, GitCommitHorizontal, ShieldCheck, Square } from 'lucide-react';
 import { KNOWLEDGE_SYNC_STATUS } from '../services/knowledgeCache';
 import { BRAIN_MODULES, MANAGED_KNOWLEDGE_AVAILABLE, readApprovedSop, type KnowledgeResult } from '../services/brainRead';
 import { stagingSupabaseClient } from '../services/supabaseClient';
 import type { KnowledgeSopRecord } from '../types/ops';
 import { checklistIdentity, visibleChecklist, type ChecklistState } from '../services/brainChecklist';
+
+export const NativeGuidance = createContext<{read:(module:string)=>Promise<KnowledgeResult>;expires:number}|null>(null);
 
 interface SopRailProps {
   sop: KnowledgeSopRecord;
@@ -15,11 +17,13 @@ interface SopRailProps {
 }
 
 export function SopRail({ sop: preview, compact = false, managed = false, moduleId, taskId }: SopRailProps) {
+  const native=useContext(NativeGuidance);
+  const available = !!native || MANAGED_KNOWLEDGE_AVAILABLE;
   const scope = moduleId ?? preview.module;
   const epoch = managed ? stagingSupabaseClient.getSessionEpoch() : -1;
   const context = JSON.stringify([epoch, scope, taskId]);
   const [selection, select] = useState<{ context: string; module: string } | null>(null);
-  const canBrowse = managed && MANAGED_KNOWLEDGE_AVAILABLE && scope === 'portfolio';
+  const canBrowse = managed && available && scope === 'portfolio';
   const module = canBrowse && selection?.context === context ? selection.module : scope;
   const selector = canBrowse && (
     <label className="block text-xs text-slate-300">
@@ -38,16 +42,16 @@ export function SopRail({ sop: preview, compact = false, managed = false, module
   const key = JSON.stringify([managed, epoch, module]);
   const contextKey = JSON.stringify([key, taskId ?? null]);
   useEffect(() => {
-    if (!managed || !MANAGED_KNOWLEDGE_AVAILABLE) return;
+    if (!managed || !available) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
       setLoaded(null);
-      const result = await readApprovedSop(stagingSupabaseClient, module);
+      const result = native ? await native.read(module).catch(():KnowledgeResult=>({status:'unavailable',record:null})) : await readApprovedSop(stagingSupabaseClient, module);
       if (!active) return;
       setLoaded({key, result});
       const deadline = result.status === 'approved'
-        ? Math.min(Date.parse(result.record.expiresAt), stagingSupabaseClient.expiresAt())
+        ? Math.min(Date.parse(result.record.expiresAt), (native?.expires ?? stagingSupabaseClient.expiresAt()))
         : Infinity;
       timer = setTimeout(refresh, Math.max(0, Math.min(30000, deadline - Date.now())));
     }
@@ -57,7 +61,7 @@ export function SopRail({ sop: preview, compact = false, managed = false, module
   const current = loaded?.key === key ? loaded.result : null;
   const approved = current?.status === 'approved' &&
     stagingSupabaseClient.getSessionEpoch() === epoch &&
-    Date.parse(current.record.expiresAt) > Date.now() && stagingSupabaseClient.expiresAt() > Date.now()
+    Date.parse(current.record.expiresAt) > Date.now() && (native?.expires ?? stagingSupabaseClient.expiresAt()) > Date.now()
     ? current.record : null;
   const sop=managed?approved:preview;
   const [checklist, setChecklist] = useState<ChecklistState | null>(null);
@@ -78,7 +82,7 @@ export function SopRail({ sop: preview, compact = false, managed = false, module
   if(!sop)return <aside aria-label="Versioned Oaktown Brain SOP Rail" className="hud-panel rounded-xl p-5 text-xs text-slate-400 space-y-2">
     <h3 className="text-sm font-semibold text-slate-100">Oaktown Brain SOP</h3>
     {selector}
-    <p role="status">{!MANAGED_KNOWLEDGE_AVAILABLE ? 'Approved guidance is not connected. Brain sync is inactive.'
+    <p role="status">{!available ? 'Approved guidance is not connected. Brain sync is inactive.'
       : !current ? 'Checking approved guidance…'
       : current.status === 'stale' ? 'Approved guidance expired.'
       : current.status === 'ambiguous' ? 'Multiple approved workflows require selection by a reviewer.'

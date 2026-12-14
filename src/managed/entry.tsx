@@ -1,0 +1,189 @@
+import { createRoot } from 'react-dom/client';
+import { useRef, useState, useEffect, type ComponentProps } from 'react';
+import App from '../App';
+import { NativeGuidance } from '../components/SopRail';
+import type { KnowledgeResult } from '../services/brainRead';
+import type { Book, Access } from '../finance/register';
+import '../index.css';
+
+type Deck = NonNullable<ComponentProps<typeof App>['native']>;
+type Data = {
+  snapshot: Deck['snapshot'];
+  session: Deck['session'];
+  deadline: number;
+  directory: Deck['extensions']['directory'];
+  references: Deck['extensions']['references'];
+  bills: Record<string, unknown>;
+  journal: { entity_id: string; id: string }[];
+  schedule?: { book: Book; access: Access };
+  lookup: boolean;
+};
+
+function Private() {
+  const key = useRef('');
+  const [data, show] = useState<Data>();
+  const [stale, mark] = useState(false);
+  const [busy, wait] = useState(false);
+  const [message, say] = useState('');
+  function clear() {
+    key.current = '';
+    show(undefined);
+    say('Session ended. Sign in for a fresh snapshot.');
+  }
+  async function call<T>(route: string, body: unknown = {}): Promise<T> {
+    const before = key.current;
+    const r = await fetch('/native-api/' + route, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-ops-session': before },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(30000),
+    });
+    if (r.status === 401 && before === key.current) clear();
+    if (!r.ok) throw Error('Unavailable. Check access and refresh records.');
+    const result = await r.json();
+    if (before !== key.current) throw Error('Expired session.');
+    return result;
+  }
+  function logout() {
+    void call('logout').catch(() => {});
+    clear();
+  }
+  async function load(credentials?: FormData) {
+    if (busy) return;
+    if (!credentials && !window.confirm('Refresh records and discard local drafts?')) return;
+    wait(true);
+    show(undefined);
+    say('');
+    try {
+      if (credentials)
+        key.current = (await call<{ key: string }>('login', Object.fromEntries(credentials))).key;
+      const next = await call<Data>('snapshot');
+      if (next.deadline <= Date.now()) throw Error();
+      mark(false);
+      show(next);
+    } catch {
+      logout();
+      say('Sign-in or complete read unavailable. Check access and retry.');
+    } finally {
+      wait(false);
+    }
+  }
+  useEffect(() => {
+    if (!data) return;
+    const before = key.current;
+    const check = () => {
+      if (before === key.current)
+        void call<{ stale: boolean }>('check')
+          .then((r) => mark(r.stale))
+          .catch(() => {
+            if (before === key.current) logout();
+          });
+    };
+    const timer = setInterval(check, 30000);
+    const expiry = setTimeout(logout, Math.max(0, data.deadline - Date.now()));
+    window.addEventListener('focus', check);
+    window.addEventListener('pagehide', logout);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(expiry);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('pagehide', logout);
+    };
+  }, [data]);
+  if (!data)
+    return (
+      <main className="grid min-h-screen place-items-center">
+        <form
+          className="hud-panel grid gap-5 rounded-xl p-8"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const credentials = new FormData(e.currentTarget);
+            e.currentTarget.reset();
+            void load(credentials);
+          }}
+        >
+          <h1 className="text-xl">Oaktown Ops · Private staff</h1>
+          <p>Operations read-only · Manual notice recipients</p>
+          <input
+            className="bg-slate-900 p-3"
+            name="email"
+            type="email"
+            required
+            aria-label="Staff email"
+            placeholder="Staff email"
+            autoComplete="username"
+          />
+          <input
+            className="bg-slate-900 p-3"
+            name="password"
+            type="password"
+            required
+            aria-label="Password"
+            placeholder="Password"
+            autoComplete="current-password"
+          />
+          <button className="rounded bg-sky-400 p-3 text-slate-950" disabled={busy}>
+            {busy ? 'Checking records…' : 'Sign in'}
+          </button>
+          <span role="status">{message}</span>
+        </form>
+      </main>
+    );
+  const { session, schedule, directory, journal, snapshot, references } = data;
+  const finance: Deck['finance'] = schedule
+    ? {
+        book: schedule.book,
+        remote: {
+          access: schedule.access,
+          approve: async (review) => (await call<{ book: Book }>('confirm', review)).book,
+          recover: async (request) => (await call<{ book: Book }>('receipt', { request })).book,
+          download: async (version) => {
+            const file = await call<{ bytes: string; name: string }>('download', { version });
+            return { name: file.name, bytes: Uint8Array.from(atob(file.bytes), (c) => c.charCodeAt(0)) };
+          },
+        },
+      }
+    : {};
+  const bridge = {
+    actor: session.userId,
+    writable: false,
+    imported: () => {},
+    priority: () => false,
+    async api(path: string) {
+      if (Date.now() < data.deadline) {
+        if (path === '/rest/v1/rpc/ops_bill_reminders') return data.bills;
+        if (path.startsWith('/rest/v1/ops_events?')) {
+          const q = new URLSearchParams(path.split('?')[1]);
+          const rows = journal.filter(
+            (e) =>
+              (!q.has('id') || q.get('id') === 'eq.' + e.id) &&
+              (!q.has('entity_id') || q.get('entity_id') === 'eq.' + e.entity_id),
+          );
+          return q.get('limit') === '1' ? rows.slice(0, 1) : rows;
+        }
+      }
+      throw Error('Read only.');
+    },
+  };
+  const extensions: Deck['extensions'] = {
+    native: true,
+    storageKey: 'ops.native.' + session.userId,
+    bridge,
+    directory,
+    journal,
+    references,
+    profileIds: schedule?.book.property.map((p) => p.id),
+    lookup: data.lookup ? (id) => call('lookup', { id }) : undefined,
+  };
+  return (
+    <NativeGuidance.Provider
+      value={{ expires: data.deadline, read: (module) => call<KnowledgeResult>('guidance', { module }) }}
+    >
+      <App native={{ stale, session, snapshot, extensions, finance, refresh: () => void load(), logout }} />
+    </NativeGuidance.Provider>
+  );
+}
+createRoot(document.getElementById('root')!).render(<Private />);

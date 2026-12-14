@@ -14,6 +14,7 @@ on:
       - 'phase6a/**'
       - 'phase6b/**'
       - 'phase6c/**'
+      - 'managed/**'
   pull_request:
     branches:
       - main

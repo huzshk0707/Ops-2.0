@@ -14,7 +14,7 @@ interface TopBarProps {
   onToggleLowStim: () => void;
   onOpenParkIt: () => void;
   onOpenPalette: () => void;
-  onSimulateInterruption: () => void;
+  onSimulateInterruption?: () => void;
   onToggleMobileNav: () => void;
 }
 
@@ -133,7 +133,7 @@ export function TopBar({
         </div>
 
         {/* Simulate Interruption button (Demo mode helper so reviewer can test pause/switch/resume anytime) */}
-        <button
+        {onSimulateInterruption && <button
           type="button"
           onClick={onSimulateInterruption}
           disabled={hasPendingInterruption}
@@ -142,7 +142,7 @@ export function TopBar({
         >
           <Zap className="h-3.5 w-3.5" />
           <span className="hidden lg:inline">Test Interruption</span>
-        </button>
+        </button>}
 
         {/* Park It quick capture */}
         <button

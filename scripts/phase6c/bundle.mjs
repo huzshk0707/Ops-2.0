@@ -6,7 +6,7 @@ for (const name of files) {
   if (/\.(?:js|html|json)$/.test(name)) {
     const body = readFileSync('dist/' + name, 'utf8');
     assert.ok(
-      !/ops_finance\.|sb_secret_[a-z0-9_-]+|\/private\/finance|postgres(?:ql)?:\/\//i.test(body),
+      !/native-api|ops_managed_snapshot|OAKTOWN_REGISTER_PASSWORD|https:\/\/wjdzaexhhjsjtdgxivyw|ops_finance\.|sb_secret_[a-z0-9_-]+|\/private\/finance|postgres(?:ql)?:\/\//i.test(body),
       'Server-only code in ' + name,
     );
     for (const match of body.matchAll(/eyJ[\w-]+\.([\w-]+)\.[\w-]+/g))

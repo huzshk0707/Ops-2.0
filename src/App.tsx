@@ -97,8 +97,19 @@ function privateDeckState(): CommandDeckState {
   };
 }
 
-export default function App() {
+type NativeDeck = {
+  stale: boolean;
+  snapshot: StagingReadOnlySnapshot;
+  session: NonNullable<BackendConnectionState['session']>;
+  extensions: Partial<NoticeSource>;
+  finance: import('./finance/Schedule').Session;
+  refresh: () => void;
+  logout: () => void;
+};
+
+export default function App({native}: {native?:NativeDeck}) {
   const [state, setState] = useState<CommandDeckState>(() => {
+    if(native) return {...privateDeckState(),stage:'scan',workspaceMode:'deck',activeModule:'command-deck'};
     const loaded = PRIVATE_STAGING_PREVIEW ? privateDeckState() : loadPersistedDeckState();
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -132,7 +143,7 @@ export default function App() {
 
   // Phase 1C-A Reviewed Execution Modals & Drawers
   const [billDraft, setBillDraft]=useState('');
-  const [extensions,extend]=useState<Partial<NoticeSource>>({});
+  const [extensions,extend]=useState<Partial<NoticeSource>>(native?.extensions ?? {});
   const toolsRef=useRef<Managed|null>(null);
   const [intakeModalOpen, setIntakeModalOpen] = useState(false);
   const [intakeBusy, setIntakeBusy] = useState(false);
@@ -184,7 +195,7 @@ export default function App() {
     },
   );
   const [journal] = useState<unknown[]>([]);
-  const [finance] = useState(() => ({} as import('./finance/Schedule').Session));
+  const [finance] = useState(() => native?.finance ?? ({} as import('./finance/Schedule').Session));
   const [directory, updateDirectory] = useState(demoDirectory);
   const [watchId, selectWatch] = useState<string>();
   const [noticeUnit, selectNoticeUnit] = useState<string>();
@@ -193,10 +204,17 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', warnBeforeReload);
   }, []);
   const [operatingMode, setOperatingMode] = useState<OperatingMode>(
-    PRIVATE_STAGING_PREVIEW ? 'staging_readonly' : 'synthetic_demo',
+    native || PRIVATE_STAGING_PREVIEW ? 'staging_readonly' : 'synthetic_demo',
   );
-  const [stagingSnapshot, setStagingSnapshot] = useState<StagingReadOnlySnapshot | null>(null);
-  const [backendState, setBackendState] = useState<BackendConnectionState>(() => ({
+  const [stagingSnapshot, setStagingSnapshot] = useState<StagingReadOnlySnapshot | null>(native?.snapshot ?? null);
+  const [backendState, setBackendState] = useState<BackendConnectionState>(() => native ? {
+    mode:'staging_readonly', status:'connected_readonly', endpointHost:'Native staff',
+    hostVerified:true,writeTestEnabled:false,session:native.session,errorCode:null,errorMessage:null,
+    lastSyncedAt:native.snapshot.fetchedAt,collections:null,sodHeadStatus:'unverified',sodReadNote:null,
+    recordCounts:{tasks:native.snapshot.tasks.length,properties:native.snapshot.properties.length,
+      units:native.snapshot.units.length,renewals:native.snapshot.renewals.length,
+      events:native.snapshot.auditEvents.length,sodApprovals:0},
+  } : ({
     mode: operatingMode,
     status: PRIVATE_STAGING_PREVIEW ? 'unauthenticated' : 'demo',
     endpointHost: stagingConfig.endpointHost,
@@ -220,7 +238,7 @@ export default function App() {
 
   // Persist synthetic demo shift state across refreshes
   useEffect(() => {
-    if (!PRIVATE_STAGING_PREVIEW) savePersistedDeckState(state);
+    if (!native && !PRIVATE_STAGING_PREVIEW) savePersistedDeckState(state);
   }, [state]);
 
   // Sync Low-Stimulation mode onto document root
@@ -291,7 +309,7 @@ export default function App() {
     setBackendState(prev=>({...prev,status:'unauthenticated',session:null,collections:null,errorMessage:'Session expired or access denied. Sign in again.'}));
   }
   useEffect(()=>{
-    if(!isStagingMode||!backendState.session)return;
+    if(native||!isStagingMode||!backendState.session)return;
     const timer=setTimeout(endLocalSession,Math.max(0,stagingSupabaseClient.expiresAt()-Date.now()));
     return ()=>clearTimeout(timer);
   },[backendState.session,operatingMode]);
@@ -460,7 +478,7 @@ export default function App() {
     if (isStagingReadOnly) {
       setFeedbackBanner({
         kind: 'warning',
-        text: `Read-only protection: "${actionLabel}" is disabled while viewing Staging Read-Only (zero database writes).`,
+        text: native ? actionLabel + ' is unavailable in private read-only mode.' : `Read-only protection: "${actionLabel}" is disabled while viewing Staging Read-Only (zero database writes).`,
       });
       return true;
     }
@@ -2092,7 +2110,7 @@ export default function App() {
   };
 
   const handleResetDemo = () => {
-    if (PRIVATE_STAGING_PREVIEW && isStagingMode) return;
+    if (native || (PRIVATE_STAGING_PREVIEW && isStagingMode)) return;
     if (!PRIVATE_STAGING_PREVIEW) clearPersistedDeckState();
     setLocalAuditEvents([]);
     setFeedbackBanner(null);
@@ -2116,7 +2134,7 @@ export default function App() {
           onSelectStage={handleSelectStage}
           onSelectFullList={() => handleSelectWorkspaceMode('full-list')}
           onSelectModule={handleSelectModule}
-          onOpenBackendModal={() => setBackendModalOpen(true)}
+          onOpenBackendModal={native?.refresh ?? (() => setBackendModalOpen(true))}
           onResetDemo={handleResetDemo}
         />
       </div>
@@ -2143,7 +2161,7 @@ export default function App() {
               onSelectModule={handleSelectModule}
               onOpenBackendModal={() => {
                 setMobileNavOpen(false);
-                setBackendModalOpen(true);
+                if(native) native.refresh(); else setBackendModalOpen(true);
               }}
               onResetDemo={handleResetDemo}
             />
@@ -2173,7 +2191,7 @@ export default function App() {
           onToggleLowStim={() => setState((prev) => ({ ...prev, lowStim: !prev.lowStim }))}
           onOpenParkIt={() => setParkItOpen(true)}
           onOpenPalette={() => setPaletteOpen(true)}
-          onSimulateInterruption={handleSimulateInterruption}
+          onSimulateInterruption={native ? undefined : handleSimulateInterruption}
           onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
         />
 
@@ -2183,7 +2201,7 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-2">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span>
-                <strong>{isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}</strong> (
+                <strong>{native ? 'Private · Operations read-only' : isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}</strong> (
                 {backendState.endpointHost}) · {backendState.session.email} ({backendState.session.staffRole})
                 · {backendState.recordCounts.tasks} tasks · {backendState.recordCounts.properties} properties
                 · {backendState.recordCounts.units} units · {backendState.recordCounts.renewals} renewals ·
@@ -2202,11 +2220,13 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={() => setBackendModalOpen(true)}
+              onClick={native?.refresh ?? (() => setBackendModalOpen(true))}
               className="font-medium text-emerald-300 hover:underline whitespace-nowrap"
             >
-              Inspect diagnostics
+              {native ? 'Refresh records' : 'Inspect diagnostics'}
             </button>
+            {native?.stale && <span role="alert" className="text-amber-300">Records changed · Refresh before continuing</span>}
+            {native && <button onClick={native.logout}>Sign out</button>}
           </div>
         )}
 
@@ -2235,7 +2255,7 @@ export default function App() {
               {feedbackBanner.needsReconcile && isStagingMode && (
                 <button
                   type="button"
-                  onClick={() => void loadStagingSnapshot()}
+                  onClick={native?.refresh ?? (() => void loadStagingSnapshot())}
                   className="inline-flex items-center gap-1 rounded border border-amber-400/40 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-500/20"
                 >
                   <RefreshCw className="h-3 w-3" />
@@ -2258,7 +2278,7 @@ export default function App() {
             <RoadmapView
               operatingMode={operatingMode}
               backendState={backendState}
-              onOpenBackendModal={() => setBackendModalOpen(true)}
+              onOpenBackendModal={native?.refresh ?? (() => setBackendModalOpen(true))}
             />
           ) : showStagingGate ? (
             <StagingGateView
@@ -2504,7 +2524,7 @@ export default function App() {
               onInspectTask={(id, tab) => handleOpenInspector(id, tab ?? 'edit')}
             />
           ) : (
-            <DebriefStage
+            native ? <p className="p-6" role="status">EOD unavailable until performer attribution is verified.</p> : <DebriefStage
               easternDay={easternDay}
               tasks={effectiveTasks}
               activities={effectiveActivities}
@@ -2548,12 +2568,12 @@ export default function App() {
           handleSwitchToTask(id, 'Focused via Command Palette');
         }}
         onOpenParkIt={() => setParkItOpen(true)}
-        onSimulateInterruption={handleSimulateInterruption}
+        onSimulateInterruption={native ? undefined : handleSimulateInterruption}
       />
 
       <ParkItModal
         key={[operatingMode, backendState.session?.userId].join('-')}
-        memoryOnly={PRIVATE_STAGING_PREVIEW}
+        memoryOnly={!!native || PRIVATE_STAGING_PREVIEW}
         open={parkItOpen}
         activeTaskCode={activeTask?.code ?? null}
         parkedItems={state.parkedItems}
@@ -2562,7 +2582,7 @@ export default function App() {
         onToggleResolved={handleToggleResolveParked}
       />
 
-      <BackendModeModal
+      {!native && <BackendModeModal
         open={backendModalOpen}
         operatingMode={operatingMode}
         backendState={backendState}
@@ -2572,7 +2592,7 @@ export default function App() {
         onSignInStaging={handleSignInStaging}
         onRefreshStaging={() => loadStagingSnapshot()}
         onSignOutStaging={handleSignOutStaging}
-      />
+      />}
 
       {/* Phase 1C-A Reviewed Execution Overlays */}
       <IntakeReviewModal saveProposal={saveProposal} key={[operatingMode,backendState.session?.userId,billDraft,intakeModalOpen].join("-")} reminder={billDraft}
@@ -2608,6 +2628,7 @@ export default function App() {
         easternDay={easternDay}
         activities={effectiveActivities}
         auditEvents={effectiveAuditEvents}
+        native={!!native}
         isReadOnly={!canWriteInCurrentMode}
         isStagingWriteTest={isStagingWriteTest}
         busy={inspectorBusy}

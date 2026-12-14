@@ -22,6 +22,9 @@ import { Review, download } from './Review';
 import './studio.css';
 
 export interface NoticeSource {
+  native?: boolean;
+  profileIds?: string[];
+  lookup?: (id:string)=>Promise<{until:number;result:{property:string;pending:boolean;mortgage:string;loans:{facility:string;group:string;lender:string|null;scheduledPayment:string|null;outstanding:string|null;frequency:string|null;evidence:Record<string,{asOf:string|null;state:string;sourceRef:string|null}>}[]}}>;
   storageKey: string;
   bridge?: Bridge | import('../tools/managed').Managed['bridge'];
   managed?: import('../tools/managed').Managed;
@@ -52,14 +55,16 @@ function read(key: string) {
 
 export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boundTask: OpsTask | null }) {
   const { storageKey, demo, partial } = source;
-  const directory = source.directory ?? (demo ? fictionalDirectory : null);
+  const directory = useMemo(() => source.native && source.directory
+    ? { ...source.directory, addressees: [], tenancies: [], parties: [], people: [] }
+    : source.directory ?? (demo ? fictionalDirectory : null), [source.directory, source.native, demo]);
   const items = useMemo(() => (directory && !partial ? directoryItems(directory) : []), [directory, partial]);
   const [initial] = useState(() => read(storageKey));
   const [batch, setBatch] = useState(initial.batch);
   const [step, setStep] = useState(initial.batch.selected && !source.selectedUnit ? 1 : 0);
   const [legacy, setLegacy] = useState(() => {
     try {
-      return !demo && storageKey && localStorage.getItem(storageKey);
+      return !source.native && !demo && storageKey && localStorage.getItem(storageKey);
     } catch {
       return null;
     }

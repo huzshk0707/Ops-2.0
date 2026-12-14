@@ -3,6 +3,28 @@ import { directoryItems, type Directory } from '../notices/directory';
 import { contacts, draft, fields, saveDemo, verifyProperty, type Form } from './propertyModel';
 import type { NoticeSource } from '../notices/NoticeStudio';
 
+function Lookup({id,read}:{id:string;read:NonNullable<NoticeSource['lookup']>}) {
+  const [data,show]=useState<Awaited<ReturnType<typeof read>>>();
+  const [status,say]=useState('');
+  useEffect(()=>{
+    if(!data)return;
+    const timer=setTimeout(()=>show(undefined),Math.min(30000,Math.max(0,data.until-Date.now())));
+    return ()=>clearTimeout(timer);
+  },[data]);
+  const result=data && data.until>Date.now() && data.result.property===id ? data.result : null;
+  return <div><button disabled={status==='Checking…'} onClick={async()=>{
+    show(undefined); say('Checking…');
+    try{show(await read(id));say('')}catch{say('Financial lookup unavailable.')}
+  }}>Brain · Financial lookup</button>
+  <span role="status">{status}</span>
+  {result && <div>{result.mortgage} · {result.pending?'Review required':'Reviewed'}
+    {result.loans.map(l=><div key={l.facility}><strong>{l.facility} · {l.group}</strong>
+      {(['lender','scheduledPayment','frequency','outstanding'] as const).map(k=>{
+        const proof=l.evidence[k];
+        return <p key={k}>{k==='scheduledPayment'?'Scheduled payment':k} · {l[k]??'—'} · {proof.state} · {proof.asOf??'Undated'} {proof.sourceRef}</p>
+      })}</div>)}</div>}</div>
+}
+
 function Editor({
   data,
   id,
@@ -175,7 +197,7 @@ export function Portfolio({
             {d.properties.length} properties · {d.units.length} units / lots ·{' '}
             {source.demo
               ? 'Fictional session'
-              : source.managed
+              : source.native ? 'Private · read only' : source.managed
                 ? writable
                   ? 'Staging · reviewed edits'
                   : 'Staging · read only'
@@ -275,7 +297,8 @@ export function Portfolio({
                     Review in Notices
                   </button>
                 )}
-                {source.demo && <button onClick={() => onFinance(row.p.id)}>Property profile</button>}
+                {source.lookup && <Lookup key={row.p.id} id={row.p.id} read={source.lookup}/>}
+                {(source.demo || source.profileIds?.includes(row.p.id)) && <button onClick={() => onFinance(row.p.id)}>Property profile</button>}
                 <button onClick={() => openVault(row.u ? { field: 'unit', lookup: row.u.id }
                   : { field: 'property', lookup: row.p.id })}>Secure records</button>
                 {writable && <button onClick={() => show(row.id, 'edit')}>Edit property</button>}

@@ -42,6 +42,7 @@ interface TaskInspectorDrawerProps {
   activities: WorkActivityEvent[];
   auditEvents: AuditEventRecord[];
   isReadOnly: boolean;
+  native?: boolean;
   isStagingWriteTest: boolean;
   busy?: boolean;
   statusBanner?: { kind: 'success' | 'error' | 'warning'; text: string } | null;
@@ -59,6 +60,7 @@ export function TaskInspectorDrawer({
   activities,
   auditEvents,
   isReadOnly,
+  native,
   isStagingWriteTest,
   busy = false,
   statusBanner = null,
@@ -162,7 +164,7 @@ export function TaskInspectorDrawer({
     e.preventDefault();
     setLocalError(null);
     if (isReadOnly) {
-      setLocalError('Staging Read-Only mode blocks task edits.');
+      setLocalError('Read-only mode blocks task edits.');
       return;
     }
     if (task.archived) {
@@ -193,7 +195,7 @@ export function TaskInspectorDrawer({
     e.preventDefault();
     setLocalError(null);
     if (isReadOnly) {
-      setLocalError('Staging Read-Only mode blocks recording work.');
+      setLocalError('Read-only mode blocks recording work.');
       return;
     }
     if (task.archived) {
@@ -229,7 +231,7 @@ export function TaskInspectorDrawer({
   const handleArchiveAction = async () => {
     setLocalError(null);
     if (isReadOnly) {
-      setLocalError('Staging Read-Only mode blocks archive/restore.');
+      setLocalError('Read-only mode blocks archive/restore.');
       return;
     }
     const action: 'archive' | 'restore' = task.archived ? 'restore' : 'archive';
@@ -266,7 +268,7 @@ export function TaskInspectorDrawer({
             </h2>
             <p className="text-[11px] text-slate-400">
               {[task.propertyLabel, task.unitLabel].filter(Boolean).join(' ') || 'Property unlinked'} ·{' '}
-              {isStagingWriteTest ? 'Staging Write-Test (Readback Verified)' : isReadOnly ? 'Staging Read-Only' : 'Synthetic Demo'}
+              {isStagingWriteTest ? 'Staging Write-Test (Readback Verified)' : isReadOnly ? (native ? 'Private · Read-only' : 'Staging Read-Only') : 'Synthetic Demo'}
             </p>
           </div>
           <button

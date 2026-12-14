@@ -41,7 +41,7 @@ export function Workspace({
         </>
       ) : (
         <div className="ns-actions">
-          {Object.entries(labels).map(([id, label]) => (
+          {Object.entries(labels).filter(([id])=>!source.native || !['review','import'].includes(id)).map(([id, label]) => (
             <button aria-pressed={page === id} key={id} onClick={() => set(id)}>
               {label}
             </button>
@@ -100,7 +100,7 @@ export function Workspace({
               <p>
                 {source.demo
                   ? 'Fictional session only · Use test data. Tasks added to the demo deck persist on this device.'
-                  : 'Staging · Reviewed changes require Editor access.'}
+                  : source.native ? 'Private · Read only' : 'Staging · Reviewed changes require Editor access.'}
                 No payments or messages.
               </p>
             </>

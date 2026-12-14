@@ -104,7 +104,7 @@ export function LeaseTools({
               bridge?: NoticeSource['bridge'],
             ) => void;
           };
-          frame.openWorkspace(snapshot, initial, source.journal ?? [], source.managed?.bridge);
+          frame.openWorkspace(snapshot, initial, source.journal ?? [], source.managed?.bridge ?? (source.native ? source.bridge : undefined));
         }}
       />
     </div>

@@ -43,6 +43,8 @@ if [[ $1 == compatibility ]]; then
     -f supabase/migrations/20261116012926_*.sql -f supabase/migrations/20261122064143_*.sql \
     -f supabase/migrations/20261122070313_*.sql -f "$root/scripts/phase6b/fixtures.sql"
   cd "$root"
+  sha256sum -c docs/sql/managed/SHA256SUMS
+  node --import tsx scripts/managed/test.mjs
   node --import tsx scripts/phase6b/check.ts
   node --import tsx scripts/phase6c/database.mjs
   exit

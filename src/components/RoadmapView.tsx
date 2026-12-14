@@ -141,7 +141,7 @@ export function RoadmapView({
                   : 'Staging Write-Test (Auth Needed)'
                 : operatingMode === 'staging_readonly'
                   ? backendState.status === 'connected_readonly'
-                    ? 'Staging Read-Only'
+                    ? (backendState.endpointHost==='Native staff'?'Private · Read-only':'Staging Read-Only')
                     : 'Staging (Auth Needed)'
                   : 'Synthetic Demo'}
             </span>
