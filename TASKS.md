@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Independently review [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) for synthetic development acceptance. Keep [consolidated private acceptance](docs/PHASE6C.md) and release separate.
+- **NEXT STEP** — Final development acceptance of [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) with the [reviewed baseline and private verification gates](docs/PHASE6C.md) reserved for consolidated acceptance.
 
 ---
 

@@ -1,8 +1,21 @@
 # Phase 6C · Financial Schedule and Property Profile
 
+Codex · 2026-12-14 · claim released · [review corrections](https://github.com/huzshk0707/Ops-2.0/blob/19b688b44fe8adbe22285843c20fa81edf429589/builder-prompts/phase-6c-review-corrections.md) on the existing `phase6c/financial-schedule` draft, starting at `1f71deb791d2c2f72d67333fcf128d354ead7593`. Corrected implementation `77141e845bd497e4d64bae719b43cb33092a291c`. Base remains PR #11 at `8294581445568b50b51c48f88d68482849632c10`.
+
+**NEXT STEP** — Final development acceptance of [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) with the [reviewed baseline and private verification gates](docs/PHASE6C.md) reserved for consolidated acceptance.
+
+- `node --import tsx --test src/tools/finance.test.ts` passed 14/14 with nine-column, notes, continuation, pending, release, conflict, preservation and round-trip coverage.
+- `node --import tsx scripts/phase6c/database.mjs` passed five groups against a disposable PostgreSQL 16 socket using the pinned V1 compatibility fixture from `scripts/verify-scoped.sh`. Includes an empty register, intentional rollback, replay, scoped lookup, denied access, export, mapped XLSX transaction and containment.
+- `npm run lint`, `npm run verify:guards`, `npm run build`, `node scripts/phase6c/bundle.mjs` and `git diff --cached --check` passed. Existing bundle size advisory.
+- `BASE_URL=http://127.0.0.1:4187 PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium node scripts/phase6c/browser.mjs` passed at 1440 and 390 px after constraining the import controls. See [hosted checks for the exact branch head](https://github.com/huzshk0707/Ops-2.0/actions/workflows/ci.yml?query=branch%3Aphase6c%2Ffinancial-schedule).
+
+Synthetic evidence only. [Brain SOP candidate](docs/PHASE6C-BRAIN.md) remains unpublished. No real workbook access, managed initialization, remote SQL, connector activation, production access, deployment or merge.
+
+## Prior Phase 6C verification
+
 Codex · 2026-12-14 · claim released · `phase6c/financial-schedule` stacked on accepted [PR #11](https://github.com/huzshk0707/Ops-2.0/pull/11) at `8294581445568b50b51c48f88d68482849632c10`. Verified implementation `157e618813e9dee82d179e1b8dde1fbe5a3ef6db` includes initial work `66f6f1d184e60ecb2fac4eb01cd9013e25c3c6db`. [Assignment](https://github.com/huzshk0707/Ops-2.0/blob/9cf02fe2f1ec85cf0613024a91be38d0d7149304/builder-prompts/phase-6c-financial-schedule.md) · [Previous handoff](https://github.com/huzshk0707/Ops-2.0/blob/8294581445568b50b51c48f88d68482849632c10/HANDOFF.md)
 
-**NEXT STEP** — Independently review [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) for synthetic development acceptance. Keep [consolidated private acceptance](docs/PHASE6C.md) and release separate.
+**Previous step** — Independently review [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) for synthetic development acceptance. Keep [consolidated private acceptance](docs/PHASE6C.md) and release separate.
 
 [Operator workflow and release gates](docs/PHASE6C.md) · [Brain lookup candidate](docs/PHASE6C-BRAIN.md) · [Containment](scripts/phase6c/contain.sql) · [Changed files](https://github.com/huzshk0707/Ops-2.0/pull/12/files).
 
