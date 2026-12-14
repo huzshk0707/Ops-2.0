@@ -32,6 +32,7 @@ const MODULE_LABELS: Record<OpsModuleId, string> = {
   'new-lease': 'Prepare New Lease',
   leasing: 'Listings & Leads',
   portfolio: 'Portfolio',
+  finance: 'Financial Schedule',
   'secure-vault': 'Secure Vault',
   roadmap: 'Parity & Roadmap',
 };

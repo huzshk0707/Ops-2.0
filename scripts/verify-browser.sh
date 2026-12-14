@@ -79,7 +79,20 @@ playwright-cli eval "async () => {
   return 'returned-to-focus';
 }"
 
-echo "[4/6] Verifying Staging Gate zero-fallback diagnostic view (no demo tasks leaked)..."
+echo "[4/6] Verifying Phase 1C-A Capture/SOD modals, Write-Test default-off lock, and Staging Gate zero-fallback..."
+playwright-cli goto "$BASE_URL/?stage=scan"
+playwright-cli eval "async () => {
+  const btns = Array.from(document.querySelectorAll('button'));
+  const capBtn = btns.find((b) => /Capture \/ Intake/i.test(b.textContent || ''));
+  if (!capBtn) throw new Error('Capture / Intake button missing on Scan stage');
+  capBtn.click();
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const dlg = document.querySelector('[role=\"dialog\"]');
+  if (!dlg || !/Reviewed Task Capture/i.test(dlg.textContent || '')) throw new Error('IntakeReviewModal did not open');
+  return 'intake-modal-ok';
+}"
+playwright-cli press Escape
+
 playwright-cli eval "async () => {
   const btns = Array.from(document.querySelectorAll('button'));
   const modeBtn = btns.find((b) => /Switch mode/i.test(b.textContent || ''));
@@ -90,13 +103,18 @@ playwright-cli eval "async () => {
 }"
 playwright-cli eval "async () => {
   const btns = Array.from(document.querySelectorAll('button'));
-  const stagingBtn = btns.find((b) => /Staging \/ Test Backend/i.test(b.textContent || ''));
-  if (!stagingBtn) throw new Error('Staging mode option missing');
+  const writeTestBtn = btns.find((b) => /Staging Write-Test/i.test(b.textContent || ''));
+  if (!writeTestBtn) throw new Error('Staging Write-Test mode card missing');
+  if (!writeTestBtn.disabled) throw new Error('Staging Write-Test must be disabled by default');
+  const liveBtn = btns.find((b) => /Live Operations/i.test(b.textContent || ''));
+  if (!liveBtn || !liveBtn.disabled) throw new Error('Live Operations must remain hard-disabled');
+  const stagingBtn = btns.find((b) => /Staging Read-Only/i.test(b.textContent || ''));
+  if (!stagingBtn) throw new Error('Staging Read-Only mode option missing');
   stagingBtn.click();
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   return 'selected-staging-in-modal';
 }"
-playwright-cli screenshot --filename "$OUT_DIR/phase1b-03a-mode-modal.png"
+playwright-cli screenshot --filename "$OUT_DIR/phase1c-03a-mode-modal.png"
 playwright-cli eval "async () => {
   const doneBtn = Array.from(document.querySelectorAll('button')).find((b) => /^Done$/i.test((b.textContent || '').trim()));
   if (doneBtn) doneBtn.click();
@@ -111,7 +129,7 @@ playwright-cli eval "() => {
   if (!txt.includes('plfzlbuoqqxfckslfrev.supabase.co')) throw new Error('Pinned staging host not displayed');
   return 'staging-gate-ok';
 }"
-playwright-cli screenshot --filename "$OUT_DIR/phase1b-03-staging-gate.png"
+playwright-cli screenshot --filename "$OUT_DIR/phase1c-03-staging-gate.png"
 
 echo "[5/6] Verifying Roadmap & Parity Audit view..."
 playwright-cli eval "async () => {

@@ -6,9 +6,23 @@ on:
       - main
       - 'phase1/**'
       - 'phase1b/**'
+      - 'phase1c/**'
+      - 'phase2/**'
+      - 'phase3/**'
+      - 'phase4/**'
+      - 'phase5/**'
+      - 'phase6a/**'
+      - 'phase6b/**'
+      - 'phase6c/**'
   pull_request:
     branches:
       - main
+      - phase1c/reviewed-execution-foundation
+      - phase2/notices-firm-book
+      - phase3/portfolio-leases-tools
+      - phase4/integration-readiness
+      - phase6a/reconciliation-secure-records
+      - phase6b/live-data-compatibility
   workflow_dispatch:
 
 permissions:
@@ -24,10 +38,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Explicitly enforce zero live/staging credentials in hosted CI
+      # Explicitly enforce zero live/staging credentials and write-test OFF in hosted CI
       VITE_SUPABASE_LIVE_ENABLED: 'false'
       VITE_SUPABASE_STAGING_URL: ''
       VITE_SUPABASE_STAGING_ANON_KEY: ''
+      VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED: 'false'
       OAKTOWN_BRAIN_SYNC_ACTIVE: 'false'
 
     steps:
@@ -43,7 +58,7 @@ jobs:
       - name: Reproducible dependency install (npm ci)
         run: npm ci
 
-      - name: Verify safety guards (Live disabled + Staging host pinned)
+      - name: Verify safety guards (Live disabled + Staging pinned + Write-Test default-off + clean assets)
         run: npm run verify:guards
 
       - name: TypeScript typecheck (lint)
@@ -52,11 +67,49 @@ jobs:
       - name: Run unit and parity regression test suite
         run: npm test
 
+      - name: Check isolated private build with fictional configuration only
+        run: node --import tsx scripts/private-preview.mjs --offline-check
+
       - name: Production bundle build check (no deploy)
-        run: npm run build
+        run: |
+          npm run build
+          node scripts/phase6c/bundle.mjs
+          if grep -rEq '/private/records|ops_secure_gateway|FICT-' dist/assets --include='*.js'; then
+            echo 'Disposable vault code in standard bundle'
+            exit 1
+          fi
 
       - name: Install Playwright Chromium for fictional-data UI regression
         run: npx --no-install playwright install --with-deps chromium
+
+      - name: Exercise isolated Secure Records, restore and reconciliation UI
+        run: bash scripts/phase6a/run.sh
+
+      - name: Install PDF comparison tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng unzip libreoffice-writer postgresql
+
+      - name: Read pinned V1 document engines and blank masters for offline comparison
+        uses: actions/checkout@v4
+        with:
+          repository: huzshk0707/Oaktown-ops
+          ref: d1c01a334e3c0a2b2c272cedc602569ef5002522
+          path: v1-reference
+          persist-credentials: false
+          sparse-checkout: |
+            assets/deposit
+            renewal-assets
+            lease-assets
+            vendor
+            supabase
+            tests
+
+      - name: Exercise pinned V1 MCP HTTP and signed JWT contracts with fictional identities
+        run: |
+          npm ci --prefix v1-reference/supabase/functions/oaktown-task-api --ignore-scripts --no-audit --no-fund
+          node --test v1-reference/tests/task-agent-api.test.cjs v1-reference/tests/plan-agent-api.test.cjs
+          bash scripts/verify-scoped.sh
 
       - name: Run browser regression checks against built preview (fictional data only)
         run: |
@@ -70,3 +123,60 @@ jobs:
             sleep 1
           done
           BASE_URL="http://127.0.0.1:4173" node scripts/verify-browser.mjs
+          node scripts/verify-workday.mjs
+          BASE_URL="http://127.0.0.1:4173" node scripts/verify-notices.mjs
+          BASE_URL="http://127.0.0.1:4173" node scripts/verify-tools.mjs
+          node scripts/phase6c/browser.mjs
+
+      - name: Upload sanitized browser failure screenshot & trace (on failure only)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: playwright-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  disposable-postgres-sql:
+    name: Disposable PostgreSQL 16 SQL Candidate & Rollback Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_ci_password
+          POSTGRES_DB: oaktown_disposable_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Zero remote Staging/Production credentials; strictly local disposable container
+      VITE_SUPABASE_LIVE_ENABLED: 'false'
+      VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED: 'false'
+      OAKTOWN_BRAIN_SYNC_ACTIVE: 'false'
+      DISPOSABLE_PG_URL: 'postgresql://postgres:disposable_ci_password@127.0.0.1:5432/oaktown_disposable_ci'
+
+    steps:
+      - name: Checkout Ops-2.0
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify psql client is available
+        run: psql --version
+
+      - name: Verify existing pinned candidate bytes
+        run: |
+          sha256sum -c docs/sql/phase4-candidate/SHA256SUMS
+          node scripts/phase5-packet.mjs
+      - name: Run disposable PostgreSQL 16+ Phase 1C SQL, security, parity & rollback harness
+        run: node scripts/verify-sql-disposable.mjs

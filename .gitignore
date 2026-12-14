@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+public/assets/aistudio/
+playwright-artifacts/
+v1-reference/

@@ -58,8 +58,9 @@ export function CommandPalette({
       { id: 'mod-renewals', group: 'Operations (Task-Linked)', label: 'Open Leases & Renewals', meta: activeTaskCode ? `Bound to ${activeTaskCode}` : 'Renewal watch & 5-page PDF', run: () => onSelectModule('renewals') },
       { id: 'mod-newlease', group: 'Operations (Task-Linked)', label: 'Open Prepare New Lease', meta: activeTaskCode ? `Bound to ${activeTaskCode}` : 'Page 8 editor & deposit packet', run: () => onSelectModule('new-lease') },
       { id: 'mod-leasing', group: 'Operations (Task-Linked)', label: 'Open Listings, Leads & Applications', meta: activeTaskCode ? `Bound to ${activeTaskCode}` : 'Guided workflows', run: () => onSelectModule('leasing') },
+      { id: 'mod-finance', group: 'Operations (Task-Linked)', label: 'Open Financial Schedule', meta: 'Property profiles and loans', run: () => onSelectModule('finance') },
       { id: 'mod-portfolio', group: 'Operations (Task-Linked)', label: 'Open Portfolio', meta: activeTaskCode ? `Bound to ${activeTaskCode}` : 'Unit-level directory', run: () => onSelectModule('portfolio') },
-      { id: 'mod-vault', group: 'Operations (Task-Linked)', label: 'Open Secure Vault', meta: 'Masked confidential records (PR #97)', run: () => onSelectModule('secure-vault') },
+      { id: 'mod-vault', group: 'Operations (Task-Linked)', label: 'Open Secure Vault', meta: 'Search protected records by exact ID', run: () => onSelectModule('secure-vault') },
       { id: 'mod-roadmap', group: 'Evolution', label: 'Roadmap & Oaktown Brain Cache', meta: 'Inspections, Maintenance, Accounting', run: () => onSelectModule('roadmap') },
     ];
 

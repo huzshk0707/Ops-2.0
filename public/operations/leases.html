@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Leases and move-in</title>
+<link rel="stylesheet" href="deck.css"></head><body hidden>
+<nav aria-label="Lease tools"><button data-tab="watch">Renewal Watch</button><button data-tab="renew">Renewal PDF</button><button data-tab="lease">New lease · Page 8</button><button data-tab="deposit">Deposit packet</button></nav>
+<p role="status" id="mode"></p>
+<main>
+<section data-view="watch"><label>Find a case<input type="search" id="ops-renewals-search" placeholder="ID, address, status or action"></label>
+<div id="ops-renewals-summary" class="metrics"></div><p id="ops-renewals-status" role="status"></p>
+<div id="ops-renewals-list"></div><div id="ops-renewals-detail"></div></section>
+<section data-view="renew" hidden id="lease-prepare-panel"></section>
+<section data-view="lease" hidden id="new-lease-panel"><p>Local preparation only. Saved approvals and final ten-page download are unavailable.</p></section>
+<section data-view="deposit" hidden id="applications-workflow"></section></main>
+<template id="deposit-template"><details class="deposit-preparation" id="deposit-preparation">
+ <summary>Deposit form &amp; move-in packet</summary>
+ <p class="deposit-note">After Leslie’s recorded approval, prepare the holding form and email. Inputs stay in this tab and clear on sign-out or reload. Download the packet to keep your draft.</p>
+ <div id="deposit-locked"><p>Sign in to prepare applicant documents.</p><button type="button" class="button" id="deposit-signin">Sign in</button></div>
+ <form id="deposit-form" autocomplete="off"><fieldset id="deposit-fields" disabled><legend>Confirmed application details</legend>
+  <div class="deposit-grid">
+   <label for="deposit-address">Full property/unit address<input id="deposit-address" required maxlength="220" placeholder="Include unit, city, state and ZIP"></label>
+   <label for="deposit-move-in">Move-in date · first-month rent due<input id="deposit-move-in" type="date" required></label>
+   <label for="deposit-security">Base security deposit ($)<input id="deposit-security" inputmode="decimal" required placeholder="Confirmed base deposit"></label>
+   <label for="deposit-pets">Number of pets<input id="deposit-pets" type="number" min="0" max="20" step="1" required placeholder="Enter 0 if no pets"></label>
+   <label for="deposit-rent">Full first-month rent due at move-in ($)<input id="deposit-rent" inputmode="decimal" required placeholder="Enter the confirmed total"></label>
+   <label for="deposit-greeting">Email greeting name(s)<input id="deposit-greeting" required maxlength="120"></label>
+   <label for="deposit-sender">Email sender name<input id="deposit-sender" required value="Huzy" maxlength="100"></label>
+  </div>
+  <p class="deposit-note">Holding amount = base security deposit + $150 per pet. Enter first-month rent separately, including any confirmed monthly pet rent; no monthly pet-rent rate is assumed.</p>
+  <div id="deposit-signers"></div><button type="button" class="button" id="deposit-add-signer">Add tenant signer</button>
+  <label class="deposit-check" for="deposit-approved"><input id="deposit-approved" type="checkbox">Leslie’s approval is recorded and I confirmed the applicant, address, amounts and move-in date.</label>
+  <label for="deposit-image">Payment details image · optional PNG/JPEG<input id="deposit-image" type="file" accept="image/png,image/jpeg"></label><img id="deposit-image-preview" alt="Payment details image to include in the packet" hidden>
+  <div class="deposit-actions"><button type="submit" class="button primary" id="deposit-review">Review form &amp; email</button></div>
+ </fieldset></form>
+ <div id="deposit-preview" aria-label="Holding deposit draft preview"></div>
+ <label for="deposit-email">Editable deposit email<textarea id="deposit-email" rows="13" disabled></textarea></label>
+ <div class="deposit-actions"><button type="button" class="button primary" id="deposit-packet" disabled>Download complete packet (.zip)</button><button type="button" class="button" id="deposit-docx" disabled>Download form (.docx)</button><button type="button" class="button" id="deposit-vendors" disabled>Download vendor sheet (.pdf)</button><button type="button" class="button" id="deposit-copy" disabled>Copy email</button><button type="button" class="button" id="deposit-clear">Clear draft</button></div>
+ <p id="deposit-status" role="status">Sign in to prepare a deposit packet.</p>
+</details></template>
+<script src="session.js"></script>
+<script src="reviewed-write-model.js"></script>
+<script src="renewal-rules.js"></script>
+<script src="../notices/vendor/jspdf-2.5.1.umd.min.js"></script>
+<script src="renewal-pdf.js"></script>
+<script src="renewal-generator.js"></script>
+<script src="watch.js"></script>
+<script src="renewal-tracking-rules.js"></script>
+<script src="renewal-tracking.js"></script>
+<script src="lease-preparation-model.js"></script>
+<script src="lease-page8-model.js"></script>
+<script src="lease-condition-pdf.js"></script>
+<script src="lease-preparation.js"></script>
+<script src="vendor/lease-pdf/pdf-lib-1.17.1.min.js"></script>
+<script src="vendor/lease-pdf/fontkit-1.1.1.min.js"></script>
+<script src="lease-template-pdf.js"></script>
+<script src="lease-template-profile.js"></script>
+<script src="lease-template-editor.js"></script>
+<script src="../notices/vendor/jszip-3.10.1.min.js"></script>
+<script src="today-model.js"></script>
+<script src="deposit-model.js"></script>
+<script src="deposit-export.js"></script>
+<script src="deposit-preparation.js"></script>
+<script src="keyboard.js"></script></body></html>

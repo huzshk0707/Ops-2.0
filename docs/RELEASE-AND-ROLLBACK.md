@@ -1,5 +1,26 @@
 # Oaktown Ops — Release Safety, Staging Verification & Rollback Plan
 
+## Phase 5 · hold for [private preflight](sql/phase5/README.md) and [one operator cycle](PHASE5-ACCEPTANCE.md)
+
+Use [the consolidated rollout proposal](PHASE5-ROLLOUT.md). No production or managed activation is authorized. Actual recovery, cross-version compatibility, live role and source acceptance must be verified; the previous backup waiver was limited to one installation.
+
+## Phase 3 review checklist
+
+- [ ] Independently compare [development evidence](PHASE3-PARITY.md) to V1 and verify private source ownership, confidentiality and approved blank versions. Keep all new writes gated.
+- [ ] Before separate managed acceptance review the [candidate preconditions and revocation paths](sql/phase3-candidate/README.md), account isolation, permission loss, competing saves, audit readback, duplicate codes and recovery. Preserve null-only task/renewal links. The previous backup waiver does not prove recoverability.
+- [ ] Verify migrated drafts and legacy download/removal on a private device. Managed working drafts are transient. A crash, expiry or reload can lose in-memory work. Downloaded JSON, statement exports and documents can contain sensitive information. Confirm retention, deletion and shared-device policy before use.
+- [ ] Verify current leases and parties, attribution, private Drive permissions and print output in consolidated acceptance. Keep full lease export and migration 20261116060547 disabled.
+- [ ] To back out this unmerged application change, return to PR #4 at 813ea5f. No remote database rollback is needed. If later approved separately, revoke only the installed candidate entry points and preserve all history. Avoid reopening older persistent draft behavior on a shared machine.
+
+## December 13 staging checkpoint and remaining release gates
+
+The [registry installation receipt](https://github.com/huzshk0707/Ops-2.0/blob/0773f425b2fd67e4d022ed20b09fba6762825a55/builder-prompts/phase-1c-b-installation-checkpoint.md) records `20261213055130_phase1c_reviewed_execution_staging` after foundation `20261207193908`. It identifies blob `d635ef45823beaa3c597356c47227f8c4619b5a7` at PR #3 head `7e0bac0`. Catalog verification preserved the six table fingerprints, two Viewers and all records. Do not reinstall. No remote checks ran as part of Phase 2.
+
+- [x] Owner waived this staging backup requirement. There was **no backup or restore rehearsal**. Disposable SQL rollback tests cover only the tested migration cases.
+- [ ] Revisit recovery readiness and leaked-password protection before production acceptance.
+- [ ] At consolidated testing only, with separate authorization, provision the dedicated fictional Editor. Test Editor and Viewer permissions, authentication, session changes, protected RPCs, stale and competing updates, receipt recovery and independent readback on managed Staging. Verify task history, SOD approval and personal EOD attribution. Keep both existing Viewers unchanged and restore the default-off write flag after authorized tests.
+- [ ] Exercise the Notices directory and approved contact sources, actual print settings, and cross-module Focus return in the complete application. Confirm draft retention and device privacy procedures. Source-dependent acceptance is deferred.
+
 ## 1. Zero-Impact Rules During Phases 0–4
 
 - **V1 Production Protection:** `https://huzshk0707.github.io/Oaktown-ops/` and `huzshk0707/Oaktown-ops` remain untouched and fully operational throughout development. Do not alter V1 GitHub Pages, V1 Auth Site URL, V1 OAuth redirect URIs, or production Supabase (`wjdzaexhhjsjtdgxivyw`) data/schema.
@@ -32,8 +53,6 @@
 
 ## 3. Rollback Strategy
 
-Because V1 and V2 share the existing Supabase schema and V1 stays untouched during consolidation:
+Keep V1 available and unchanged. V2 uses a separate, limited staging contract. Production compatibility, restoration and recovery time are unverified. Before any approved rollout preserve a reviewed fallback build, recovery evidence, source mappings, freeze window and incident owner.
 
-1. **Immediate UI Rollback (< 2 minutes):** Keep V1's GitHub Pages deployment live (or re-point the primary operator bookmark/URL back to `https://huzshk0707.github.io/Oaktown-ops/`). Because V2 writes strictly through V1's reviewed RPC contracts (`ops_task_intake`, `ops_task_update_v1`, `ops_task_set_archived`, `ops_morning_plan`, `save_property`), all operational records remain 100% compatible with V1.
-2. **Disable V2 Live Flag:** Flip `VITE_SUPABASE_LIVE_ENABLED="false"` and redeploy V2 staging preview; V2 immediately returns to Synthetic Demo / Staging Read-Only without touching database rows.
-3. **Database Rollback Discipline:** Any future additive migration must ship with a tested counterpart in `supabase/rollback/` (matching V1's established `supabase/rollback/` practice) and pass disposable-database restore verification before production apply.
+On a failed acceptance, pause clients and disable the private build. Reconcile uncertain receipts, actors, versions and journal evidence. Use only the separately approved [reverse-order access revocation](sql/phase5/README.md) for a fully installed tool package. Do not restore superseded mutation permissions, drop history or rerun the installer. A data restore requires a separate, verified recovery plan. Resume V1 only after validating consistency. Follow [the release decision and merge sequence](PHASE5-ROLLOUT.md).

@@ -1,17 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ShieldCheck, X } from 'lucide-react';
+import {assess,proposalPayload,type Proposal} from './tools/proposals';
+import {toolSession, MANAGED_TOOLS_AVAILABLE,complete,type Managed} from './tools/managed';
+import type {NoticeSource} from './notices/NoticeStudio';
+import { createBridge, demoOperations } from './tools/operations';
+import { demoCases } from './tools/LeaseTools';
+import { useEffect, useMemo, useState, useRef } from 'react';
+import { RefreshCw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { BackendModeModal } from './components/BackendModeModal';
 import { BootStage } from './components/BootStage';
 import { CommandPalette } from './components/CommandPalette';
 import { DebriefStage } from './components/DebriefStage';
 import { FocusStage } from './components/FocusStage';
 import { FullListView } from './components/FullListView';
+import { IntakeReviewModal, type IntakeCaptureSubmission } from './components/IntakeReviewModal';
 import { LeftRail } from './components/LeftRail';
+import { purgeDraft, warnBeforeReload } from './notices/drafts';
+import { demoDirectory } from './tools/propertyModel';
 import { LinkedModuleShell } from './components/LinkedModuleShell';
 import { ParkItModal } from './components/ParkItModal';
 import { RoadmapView } from './components/RoadmapView';
 import { ScanStage } from './components/ScanStage';
+import { SodReviewModal } from './components/SodReviewModal';
 import { StagingGateView } from './components/StagingGateView';
+import { TaskInspectorDrawer, type RecordWorkSubmission } from './components/TaskInspectorDrawer';
 import { TopBar } from './components/TopBar';
 import {
   buildSodApprovalProof,
@@ -24,7 +34,20 @@ import {
   resumePausedTask,
   sortFocusQueue,
 } from './domain/opsEngine';
-import { validateOperatingModeTransition } from './domain/v1Parity';
+import {
+  assertToolActionPreservesActiveTask,
+  buildFocusToolReturnContext,
+  planArchiveOrRestoreTask,
+  planTaskEdit,
+  type FocusToolReturnContext,
+  type PlanReviewV1,
+} from './domain/v1Contracts';
+import {
+  planFocusAction,
+  SOD_RECURRING_CONSTANTS,
+  validateOperatingModeTransition,
+  validateUndoConcurrency,
+} from './domain/v1Parity';
 import { createInitialSyntheticDemoState, DEMO_INTERRUPTIONS } from './services/demoData';
 import {
   clearPersistedDeckState,
@@ -32,11 +55,23 @@ import {
   savePersistedDeckState,
 } from './services/persistence';
 import {
+  PRIVATE_STAGING_PREVIEW,
   StagingBackendError,
   stagingSupabaseClient,
   type StagingReadOnlySnapshot,
 } from './services/supabaseClient';
+import {
+  buildFocusActionIntakePayload,
+  buildMorningPlanDraftV1,
+  buildTaskIntakeCreatePayload,
+  buildWorkActivityIntakePayload,
+  generateSafeBatchRef,
+  stagingWriteTransport,
+  type V1TaskUpdatePatchInput,
+  type WriteExecutionOptions,
+} from './services/v1WriteTransport';
 import type {
+  AuditEventRecord,
   BackendConnectionState,
   CommandDeckState,
   LinkedToolModule,
@@ -48,17 +83,39 @@ import type {
   WorkspaceMode,
 } from './types/ops';
 
+function microIsoNow(atMs: number = Date.now()): string {
+  const base = new Date(atMs).toISOString(); // e.g. 2026-12-12T20:00:00.123Z
+  return base.replace(/Z$/, '000Z');
+}
+
+function privateDeckState(): CommandDeckState {
+  return {
+    ...createInitialSyntheticDemoState(),
+    tasks: [], renewals: [], activities: [], intakeProposals: [],
+    approvedQueueIds: [], activeTaskId: null, parkedItems: [],
+    tomorrowPriorities: [], shiftStreak: 0,
+  };
+}
+
 export default function App() {
   const [state, setState] = useState<CommandDeckState>(() => {
-    const loaded = loadPersistedDeckState();
+    const loaded = PRIVATE_STAGING_PREVIEW ? privateDeckState() : loadPersistedDeckState();
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const requestedStage = params.get('stage');
-      if (requestedStage === 'boot' || requestedStage === 'scan' || requestedStage === 'focus' || requestedStage === 'debrief') {
+      if (
+        requestedStage === 'boot' ||
+        requestedStage === 'scan' ||
+        requestedStage === 'focus' ||
+        requestedStage === 'debrief'
+      ) {
         return { ...loaded, activeModule: 'command-deck', workspaceMode: 'deck', stage: requestedStage };
       }
       if (params.get('autostart') === '1') {
         return { ...loaded, activeModule: 'command-deck', workspaceMode: 'deck', stage: 'focus' };
+      }
+      if (PRIVATE_STAGING_PREVIEW && window.location.search === '?view=secure-vault') {
+        return { ...loaded, activeModule: 'secure-vault', workspaceMode: 'deck' };
       }
       if (params.get('view') === 'full-list') {
         return { ...loaded, activeModule: 'command-deck', workspaceMode: 'full-list' };
@@ -72,16 +129,79 @@ export default function App() {
   const [parkItOpen, setParkItOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [backendModalOpen, setBackendModalOpen] = useState(false);
-  const [readOnlyNotice, setReadOnlyNotice] = useState<string | null>(null);
+
+  // Phase 1C-A Reviewed Execution Modals & Drawers
+  const [billDraft, setBillDraft]=useState('');
+  const [extensions,extend]=useState<Partial<NoticeSource>>({});
+  const toolsRef=useRef<Managed|null>(null);
+  const [intakeModalOpen, setIntakeModalOpen] = useState(false);
+  const [intakeBusy, setIntakeBusy] = useState(false);
+  const [intakeError, setIntakeError] = useState<string | null>(null);
+
+  const [sodModalOpen, setSodModalOpen] = useState(false);
+  const [sodBusy, setSodBusy] = useState(false);
+  const [sodError, setSodError] = useState<string | null>(null);
+  const [pendingServerSodReview, setPendingServerSodReview] = useState<PlanReviewV1 | null>(null);
+
+  const [inspectedTaskId, setInspectedTaskId] = useState<string | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<'edit' | 'work' | 'history'>('edit');
+  const [inspectorBusy, setInspectorBusy] = useState(false);
+  const [inspectorBanner, setInspectorBanner] = useState<{
+    kind: 'success' | 'error' | 'warning';
+    text: string;
+  } | null>(null);
+
+  // Local demo audit events (Staging uses snap.auditEvents)
+  const [localAuditEvents, setLocalAuditEvents] = useState<AuditEventRecord[]>([]);
+
+  // Focus-to-tool return context preservation (never completes or drops active task)
+  const [focusReturnContext, setFocusReturnContext] = useState<FocusToolReturnContext | null>(null);
+
+  // Operator feedback banner (read-only guards, verified saves, unknown/conflict reconciliation)
+  const [feedbackBanner, setFeedbackBanner] = useState<{
+    kind: 'info' | 'warning' | 'success' | 'error';
+    text: string;
+    needsReconcile?: boolean;
+  } | null>(null);
 
   const stagingConfig = useMemo(() => stagingSupabaseClient.getConfig(), []);
-  const [operatingMode, setOperatingMode] = useState<OperatingMode>('synthetic_demo');
+  const [operations] = useState(demoOperations);
+  const demoTasks = useRef(state.tasks);
+  demoTasks.current = state.tasks;
+  const bridge = createBridge(
+    operations,
+    () => demoTasks.current,
+    (tasks, queue) => {
+      const append = (old: OpsTask[]) => [...old, ...tasks.filter((t) => !old.some((x) => x.id === t.id))];
+      demoTasks.current = append(demoTasks.current);
+      setState((prev) => ({
+        ...prev,
+        tasks: append(prev.tasks),
+        approvedQueueIds: queue
+          ? Array.from(new Set([tasks[0].id, ...prev.approvedQueueIds]))
+          : prev.approvedQueueIds,
+      }));
+    },
+  );
+  const [journal] = useState<unknown[]>([]);
+  const [finance] = useState(() => ({} as import('./finance/Schedule').Session));
+  const [directory, updateDirectory] = useState(demoDirectory);
+  const [watchId, selectWatch] = useState<string>();
+  const [noticeUnit, selectNoticeUnit] = useState<string>();
+  useEffect(() => {
+    window.addEventListener('beforeunload', warnBeforeReload);
+    return () => window.removeEventListener('beforeunload', warnBeforeReload);
+  }, []);
+  const [operatingMode, setOperatingMode] = useState<OperatingMode>(
+    PRIVATE_STAGING_PREVIEW ? 'staging_readonly' : 'synthetic_demo',
+  );
   const [stagingSnapshot, setStagingSnapshot] = useState<StagingReadOnlySnapshot | null>(null);
   const [backendState, setBackendState] = useState<BackendConnectionState>(() => ({
-    mode: 'synthetic_demo',
-    status: 'demo',
+    mode: operatingMode,
+    status: PRIVATE_STAGING_PREVIEW ? 'unauthenticated' : 'demo',
     endpointHost: stagingConfig.endpointHost,
     hostVerified: stagingConfig.hostVerified,
+    writeTestEnabled: stagingConfig.writeTestEnabled,
     session: null,
     errorCode: null,
     errorMessage: null,
@@ -98,9 +218,9 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Persist every shift state update across refreshes and accidental browser closures
+  // Persist synthetic demo shift state across refreshes
   useEffect(() => {
-    savePersistedDeckState(state);
+    if (!PRIVATE_STAGING_PREVIEW) savePersistedDeckState(state);
   }, [state]);
 
   // Sync Low-Stimulation mode onto document root
@@ -122,6 +242,9 @@ export default function App() {
         setParkItOpen(false);
         setMobileNavOpen(false);
         setBackendModalOpen(false);
+        setIntakeModalOpen(false);
+        setSodModalOpen(false);
+        setInspectedTaskId(null);
         return;
       }
       const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
@@ -139,13 +262,85 @@ export default function App() {
   const clocks = useMemo(() => formatDualClocks(new Date(nowMs)), [nowMs]);
   const easternDay = clocks.eastern.isoDate;
 
-  const isStagingMode = operatingMode === 'staging_readonly';
-  const isStagingConnected = isStagingMode && backendState.status === 'connected_readonly' && Boolean(stagingSnapshot);
+  const isStagingWriteTest = operatingMode === 'staging_write_test';
+  const isStagingReadOnly = operatingMode === 'staging_readonly';
+  const isStagingMode = isStagingReadOnly || isStagingWriteTest;
+  useEffect(()=>{selectWatch(undefined);selectNoticeUnit(undefined);return ()=>{purgeDraft()}},[operatingMode,backendState.session?.userId]);
+  // Local notes and review state belong to one private staff session.
+  useEffect(() => {
+    if (!PRIVATE_STAGING_PREVIEW) return;
+    setState(previous => ({
+      ...(operatingMode === 'synthetic_demo' ? createInitialSyntheticDemoState() : privateDeckState()),
+      stage: previous.stage,
+      lowStim: previous.lowStim,
+    }));
+    setParkItOpen(false);
+    setFocusReturnContext(null);
+    setIntakeModalOpen(false);
+    setInspectedTaskId(null);
+    setSodModalOpen(false);
+    setPendingServerSodReview(null);
+    setFeedbackBanner(null);
+  }, [operatingMode, backendState.session?.userId]);
+
+  function endLocalSession(){
+    stagingSupabaseClient.forgetSession();
+    stagingWriteTransport.resetSessionCache();
+    toolsRef.current?.close();extend({});setBillDraft('');purgeDraft();
+    setStagingSnapshot(null);setIntakeModalOpen(false);setSodModalOpen(false);setInspectedTaskId(null);
+    setBackendState(prev=>({...prev,status:'unauthenticated',session:null,collections:null,errorMessage:'Session expired or access denied. Sign in again.'}));
+  }
+  useEffect(()=>{
+    if(!isStagingMode||!backendState.session)return;
+    const timer=setTimeout(endLocalSession,Math.max(0,stagingSupabaseClient.expiresAt()-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[backendState.session,operatingMode]);
+  const isStagingConnected =
+    isStagingMode &&
+    ((isStagingReadOnly && backendState.status === 'connected_readonly') ||
+      (isStagingWriteTest && backendState.status === 'connected_write_test')) &&
+    Boolean(stagingSnapshot);
   const showStagingGate = isStagingMode && !isStagingConnected;
 
-  // Data source boundary: NEVER fall back to fictional demo tasks while in Staging mode.
+  const snapshotIsPartial = useMemo(() => {
+    if (!backendState.collections) return false;
+    return Object.values(backendState.collections).some(
+      (c) => c.truncated || c.status === 'partial' || c.status === 'permission_denied' || c.status === 'unavailable',
+    );
+  }, [backendState.collections]);
+
+  const roleAllowsWriteTest =
+    backendState.session?.staffRole === 'editor' || backendState.session?.staffRole === 'admin';
+
+  const canWriteInCurrentMode = useMemo(() => {
+    if (operatingMode === 'synthetic_demo') return true;
+    if (isStagingReadOnly) return false;
+    if (isStagingWriteTest) {
+      return (
+        isStagingConnected &&
+        stagingConfig.writeTestEnabled &&
+        roleAllowsWriteTest &&
+        !snapshotIsPartial
+      );
+    }
+    return false;
+  }, [
+    operatingMode,
+    isStagingReadOnly,
+    isStagingWriteTest,
+    isStagingConnected,
+    stagingConfig.writeTestEnabled,
+    roleAllowsWriteTest,
+    snapshotIsPartial,
+  ]);
+
+  // Data source boundary: NEVER fall back to fictional demo tasks while in any Staging mode.
   const effectiveTasks = useMemo(
     () => (isStagingMode ? (stagingSnapshot?.tasks ?? []) : state.tasks),
+    [isStagingMode, stagingSnapshot, state.tasks],
+  );
+  const effectiveArchivedTasks = useMemo(
+    () => (isStagingMode ? (stagingSnapshot?.archivedTasks ?? []) : state.tasks.filter((t) => t.archived)),
     [isStagingMode, stagingSnapshot, state.tasks],
   );
   const effectiveRenewals = useMemo(
@@ -156,14 +351,29 @@ export default function App() {
     () => (isStagingMode ? (stagingSnapshot?.activities ?? []) : state.activities),
     [isStagingMode, stagingSnapshot, state.activities],
   );
+  const effectiveAuditEvents = useMemo(
+    () => (isStagingMode ? (stagingSnapshot?.auditEvents ?? []) : localAuditEvents),
+    [isStagingMode, stagingSnapshot, localAuditEvents],
+  );
   const effectiveIntakeProposals = useMemo(
     () => (isStagingMode ? [] : state.intakeProposals),
     [isStagingMode, state.intakeProposals],
   );
   const effectiveSodApproval = isStagingMode ? (stagingSnapshot?.sodApproval ?? null) : state.sodApproval;
 
+  const inspectedTask = useMemo(() => {
+    if (!inspectedTaskId) return null;
+    return (
+      effectiveTasks.find((t) => t.id === inspectedTaskId) ??
+      effectiveArchivedTasks.find((t) => t.id === inspectedTaskId) ??
+      null
+    );
+  }, [inspectedTaskId, effectiveTasks, effectiveArchivedTasks]);
+
   const activeTask = useMemo(() => {
-    const found = effectiveTasks.find((t) => t.id === state.activeTaskId && isTaskActive(t) && !hasRecordedDependency(t));
+    const found = effectiveTasks.find(
+      (t) => t.id === state.activeTaskId && isTaskActive(t) && !hasRecordedDependency(t),
+    );
     if (found) return found;
     if (isStagingConnected) {
       return sortFocusQueue(effectiveTasks, easternDay)[0] ?? null;
@@ -209,12 +419,17 @@ export default function App() {
 
   const metrics = useMemo(() => {
     const active = effectiveTasks.filter((t) => isTaskActive(t));
-    const urgentCount = active.filter((t) => !hasRecordedDependency(t) && (t.priorityLevel === 1 || (t.dueDate && t.dueDate <= easternDay))).length;
+    const urgentCount = active.filter(
+      (t) => !hasRecordedDependency(t) && (t.priorityLevel === 1 || (t.dueDate && t.dueDate <= easternDay)),
+    ).length;
     const waitingLeslieCount = active.filter((t) => t.waitingOn === 'Leslie').length;
     const waitingGarryCount = active.filter((t) => t.waitingOn === 'Garry').length;
     const pendingIntakeCount = effectiveIntakeProposals.filter((p) => p.status === 'pending_review').length;
     const completedTonightCount = effectiveTasks.filter(
-      (t) => t.status === 'completed' && t.eodCompletion?.completedBy === 'Huzy' && t.eodCompletion.workDate === easternDay,
+      (t) =>
+        t.status === 'completed' &&
+        t.eodCompletion?.completedBy === 'Huzy' &&
+        t.eodCompletion.workDate === easternDay,
     ).length;
     const openParkedCount = state.parkedItems.filter((p) => !p.resolved).length;
     return {
@@ -227,38 +442,103 @@ export default function App() {
     };
   }, [effectiveTasks, effectiveIntakeProposals, state.parkedItems, easternDay]);
 
-  // --- Operating Mode & Staging Read-Only Handlers ---
+  const buildWriteOptions = (requestRef?: string): WriteExecutionOptions => {
+    const propertyMap = new Map((stagingSnapshot?.properties ?? []).map((p) => [p.id, p]));
+    const unitMap = new Map((stagingSnapshot?.units ?? []).map((u) => [u.id, u]));
+    return {
+      snapshotPartial: snapshotIsPartial,
+      requestRef,
+      propertyMap,
+      unitMap,
+    };
+  };
 
-  const guardStagingWrite = (actionLabel: string): boolean => {
-    if (!isStagingMode) return false;
-    setReadOnlyNotice(
-      `Read-only protection: "${actionLabel}" is disabled while viewing Staging Supabase in Phase 1B (zero database writes).`,
-    );
+  // --- Operating Mode & Staging Handlers ---
+
+  const guardMutationAccess = (actionLabel: string): boolean => {
+    if (operatingMode === 'synthetic_demo') return false;
+    if (isStagingReadOnly) {
+      setFeedbackBanner({
+        kind: 'warning',
+        text: `Read-only protection: "${actionLabel}" is disabled while viewing Staging Read-Only (zero database writes).`,
+      });
+      return true;
+    }
+    if (isStagingWriteTest) {
+      if (!stagingConfig.writeTestEnabled) {
+        setFeedbackBanner({
+          kind: 'warning',
+          text: `Staging Write-Test is OFF by default. "${actionLabel}" is blocked.`,
+        });
+        return true;
+      }
+      if (!roleAllowsWriteTest) {
+        setFeedbackBanner({
+          kind: 'warning',
+          text: `Viewer role denied (42501): "${actionLabel}" requires an active Staging Editor or Admin account.`,
+        });
+        return true;
+      }
+      if (snapshotIsPartial) {
+        setFeedbackBanner({
+          kind: 'warning',
+          text: `Partial snapshot detected: refresh a complete Staging snapshot before running "${actionLabel}".`,
+          needsReconcile: true,
+        });
+        return true;
+      }
+      return false;
+    }
+    setFeedbackBanner({
+      kind: 'error',
+      text: `Blocked: "${actionLabel}" cannot run in the current mode.`,
+    });
     return true;
   };
 
-  const handleSelectOperatingMode = (requested: OperatingMode) => {
-    setReadOnlyNotice(null);
-    const check = validateOperatingModeTransition(requested);
+  const handleSelectOperatingMode = async (requested: OperatingMode) => {
+    if(!allowToolExit())return;
+    setFeedbackBanner(null);
+    setPendingServerSodReview(null);
+    const check = validateOperatingModeTransition(requested, {
+      writeTestEnabled: stagingConfig.writeTestEnabled,
+    });
     if (!check.allowed) {
       setBackendState((prev) => ({
         ...prev,
-        errorCode: 'live_disabled',
-        errorMessage: check.reason ?? 'Live Operations is disabled in Phase 1B.',
+        errorCode: requested === 'staging_write_test' ? 'write_test_disabled' : 'live_disabled',
+        errorMessage: check.reason ?? 'Requested operating mode is disabled.',
       }));
       return;
     }
 
+    if(requested!==operatingMode&&!purgeDraft(true))return;
+    // Switching modes ALWAYS invalidates in-flight requests and resets write-transport caches.
+    toolsRef.current?.close();extend({});setBillDraft('');
+    stagingSupabaseClient.invalidateInFlight();
+    stagingWriteTransport.resetSessionCache();
+
+    // Critical safety invariant: NEVER silently promote a read-only session into write-test!
+    const existingSession = stagingSupabaseClient.getSession();
+    if (
+      existingSession &&
+      (PRIVATE_STAGING_PREVIEW || requested === 'staging_write_test' || requested === 'staging_readonly') &&
+      existingSession.mode !== requested
+    ) {
+      toolsRef.current?.close();extend({});setBillDraft('');
+      await stagingSupabaseClient.signOutStaff();
+    }
+
     setOperatingMode(requested);
     if (requested === 'synthetic_demo') {
-      // Invalidate any in-flight staging requests so late responses can never overwrite demo state
-      stagingSupabaseClient.invalidateInFlight();
       setStagingSnapshot(null);
       setBackendState((prev) => ({
         ...prev,
         mode: 'synthetic_demo',
         status: 'demo',
+        session: null,
         hostVerified: stagingConfig.hostVerified,
+        writeTestEnabled: stagingConfig.writeTestEnabled,
         errorCode: null,
         errorMessage: null,
         collections: null,
@@ -268,15 +548,17 @@ export default function App() {
       return;
     }
 
-    // Staging / Test Backend (Read-Only): never display demo tasks; require config + pinned host + staff auth
-    const existingSession = stagingSupabaseClient.getSession();
+    const currentSession = stagingSupabaseClient.getSession();
+    const sessionMatchesMode = Boolean(currentSession && currentSession.mode === requested);
+
     if (!stagingConfig.configured) {
       setStagingSnapshot(null);
       setBackendState({
-        mode: 'staging_readonly',
+        mode: requested,
         status: 'unconfigured',
         endpointHost: stagingConfig.endpointHost,
         hostVerified: false,
+        writeTestEnabled: stagingConfig.writeTestEnabled,
         session: null,
         errorCode: stagingConfig.validationErrorCode ?? 'unconfigured',
         errorMessage:
@@ -288,24 +570,26 @@ export default function App() {
         sodHeadStatus: 'unverified',
         sodReadNote: null,
       });
-    } else if (existingSession && stagingSnapshot) {
+    } else if (sessionMatchesMode && stagingSnapshot) {
       setBackendState((prev) => ({
         ...prev,
-        mode: 'staging_readonly',
-        status: 'connected_readonly',
+        mode: requested,
+        status: requested === 'staging_write_test' ? 'connected_write_test' : 'connected_readonly',
         hostVerified: stagingConfig.hostVerified,
-        session: existingSession,
+        writeTestEnabled: stagingConfig.writeTestEnabled,
+        session: currentSession,
         errorCode: null,
         errorMessage: null,
       }));
     } else {
       setStagingSnapshot(null);
       setBackendState({
-        mode: 'staging_readonly',
+        mode: requested,
         status: 'unauthenticated',
         endpointHost: stagingConfig.endpointHost,
         hostVerified: stagingConfig.hostVerified,
-        session: existingSession,
+        writeTestEnabled: stagingConfig.writeTestEnabled,
+        session: sessionMatchesMode ? currentSession : null,
         errorCode: null,
         errorMessage: null,
         lastSyncedAt: null,
@@ -317,23 +601,49 @@ export default function App() {
     }
   };
 
-  const loadStagingSnapshot = async () => {
+  const loadStagingSnapshot = async (
+    modeOverride?: 'staging_readonly' | 'staging_write_test',
+  ) => {
+    const activeStagingMode: 'staging_readonly' | 'staging_write_test' =
+      modeOverride ?? (operatingMode === 'staging_write_test' ? 'staging_write_test' : 'staging_readonly');
     setBackendState((prev) => ({
       ...prev,
-      mode: 'staging_readonly',
+      mode: activeStagingMode,
       status: 'connecting',
       hostVerified: stagingConfig.hostVerified,
+      writeTestEnabled: stagingConfig.writeTestEnabled,
       errorCode: null,
       errorMessage: null,
     }));
     try {
+      toolsRef.current?.close();extend({});
+      const epoch=stagingSupabaseClient.getSessionEpoch();
       const snap = await stagingSupabaseClient.fetchReadOnlySnapshot(easternDay);
+      if(MANAGED_TOOLS_AVAILABLE && complete(snap)){
+        const tools=toolSession(stagingSupabaseClient,snap,{
+          denied:endLocalSession,
+          directoryChanged(directory){extend(prev=>({...prev,directory}));},
+          imported(){void loadStagingSnapshot(activeStagingMode)},
+          priority(title){setBillDraft(title);setIntakeError(null);setIntakeModalOpen(true);return true}
+        });
+        toolsRef.current=tools;
+        try{
+          const data=await tools.connect();
+          if(toolsRef.current!==tools)return;
+          extend({...data,managed:tools,bridge:tools.bridge});
+        }catch{
+          tools.close();
+          setFeedbackBanner({kind:'warning',text:'Linked records unavailable. Verify recipients manually. Refresh before making changes.'});
+        }
+      }
+      if(stagingSupabaseClient.getSessionEpoch()!==epoch)return;
       setStagingSnapshot(snap);
       setBackendState({
-        mode: 'staging_readonly',
-        status: 'connected_readonly',
+        mode: activeStagingMode,
+        status: activeStagingMode === 'staging_write_test' ? 'connected_write_test' : 'connected_readonly',
         endpointHost: stagingConfig.endpointHost,
         hostVerified: stagingConfig.hostVerified,
+        writeTestEnabled: stagingConfig.writeTestEnabled,
         session: stagingSupabaseClient.getSession(),
         errorCode: null,
         errorMessage: null,
@@ -352,19 +662,19 @@ export default function App() {
       });
     } catch (err) {
       if (err instanceof StagingBackendError && err.code === 'session_superseded') {
-        // Stale in-flight response discarded cleanly after logout or mode switch
         return;
       }
       setStagingSnapshot(null);
       const isTyped = err instanceof StagingBackendError;
       setBackendState((prev) => ({
         ...prev,
-        mode: 'staging_readonly',
+        mode: activeStagingMode,
         status: 'error',
         hostVerified: stagingConfig.hostVerified,
+        writeTestEnabled: stagingConfig.writeTestEnabled,
         session: stagingSupabaseClient.getSession(),
         errorCode: isTyped ? err.code : 'network_error',
-        errorMessage: err instanceof Error ? err.message : 'Failed to load Staging read-only snapshot.',
+        errorMessage: err instanceof Error ? err.message : 'Failed to load Staging snapshot.',
         recordCounts: { tasks: 0, properties: 0, units: 0, renewals: 0, events: 0, sodApprovals: 0 },
         collections: null,
         sodHeadStatus: 'unverified',
@@ -373,19 +683,26 @@ export default function App() {
     }
   };
 
-  const handleSignInStaging = async (email: string, password: string) => {
-    setOperatingMode('staging_readonly');
+  const handleSignInStaging = async (
+    email: string,
+    password: string,
+    targetMode: 'staging_readonly' | 'staging_write_test',
+  ) => {
+    setOperatingMode(targetMode);
+    setPendingServerSodReview(null);
+    stagingWriteTransport.resetSessionCache();
     setBackendState((prev) => ({
       ...prev,
-      mode: 'staging_readonly',
+      mode: targetMode,
       status: 'connecting',
       hostVerified: stagingConfig.hostVerified,
+      writeTestEnabled: stagingConfig.writeTestEnabled,
       errorCode: null,
       errorMessage: null,
     }));
     try {
-      await stagingSupabaseClient.signInStaff(email, password);
-      await loadStagingSnapshot();
+      await stagingSupabaseClient.signInStaffForMode(email, password, targetMode);
+      await loadStagingSnapshot(targetMode);
     } catch (err) {
       if (err instanceof StagingBackendError && err.code === 'session_superseded') {
         return;
@@ -393,10 +710,11 @@ export default function App() {
       setStagingSnapshot(null);
       const isTyped = err instanceof StagingBackendError;
       setBackendState({
-        mode: 'staging_readonly',
+        mode: targetMode,
         status: 'error',
         endpointHost: stagingConfig.endpointHost,
         hostVerified: stagingConfig.hostVerified,
+        writeTestEnabled: stagingConfig.writeTestEnabled,
         session: null,
         errorCode: isTyped ? err.code : 'network_error',
         errorMessage: err instanceof Error ? err.message : 'Staging staff sign-in failed.',
@@ -410,13 +728,19 @@ export default function App() {
   };
 
   const handleSignOutStaging = async () => {
+    if(!allowToolExit())return;
+    if(!purgeDraft(true))return;
+    stagingWriteTransport.resetSessionCache();
+    setPendingServerSodReview(null);
+    toolsRef.current?.close();extend({});setBillDraft('');
     await stagingSupabaseClient.signOutStaff();
     setStagingSnapshot(null);
     setBackendState({
       mode: operatingMode,
-      status: operatingMode === 'staging_readonly' ? 'unauthenticated' : 'demo',
+      status: isStagingMode ? 'unauthenticated' : 'demo',
       endpointHost: stagingConfig.endpointHost,
       hostVerified: stagingConfig.hostVerified,
+      writeTestEnabled: stagingConfig.writeTestEnabled,
       session: null,
       errorCode: null,
       errorMessage: null,
@@ -428,7 +752,7 @@ export default function App() {
     });
   };
 
-  // --- Handlers ---
+  // --- Navigation & Focus-to-Tool Preservation ---
 
   const freezeCurrentTimerIntoTasks = (prev: CommandDeckState, atMs: number): OpsTask[] => {
     if (!prev.activeTaskId || !prev.timerRunning) return prev.tasks;
@@ -436,13 +760,21 @@ export default function App() {
       t.id === prev.activeTaskId
         ? {
             ...t,
-            elapsedSeconds: getEffectiveElapsedSeconds(t.elapsedSeconds, prev.timerRunning, prev.timerStartedAtMs, atMs),
+            elapsedSeconds: getEffectiveElapsedSeconds(
+              t.elapsedSeconds,
+              prev.timerRunning,
+              prev.timerStartedAtMs,
+              atMs,
+            ),
           }
         : t,
     );
   };
 
+  const allowToolExit=()=>!document.querySelector('iframe[data-unsaved=true], .finance[data-unsaved=true]')||
+    confirm('Leaving clears the open tool’s unsaved fields. Cancel to finish or download first. Continue?');
   const handleSelectStage = (stage: ShiftStage) => {
+    if(!allowToolExit())return;
     setMobileNavOpen(false);
     setState((prev) => ({
       ...prev,
@@ -453,6 +785,7 @@ export default function App() {
   };
 
   const handleSelectWorkspaceMode = (mode: WorkspaceMode) => {
+    if(!allowToolExit())return;
     setMobileNavOpen(false);
     setState((prev) => ({
       ...prev,
@@ -462,11 +795,46 @@ export default function App() {
   };
 
   const handleSelectModule = (mod: OpsModuleId) => {
+    if(!allowToolExit())return;
+    selectNoticeUnit(undefined);selectWatch(undefined);
     setMobileNavOpen(false);
+    if (mod !== 'command-deck' && mod !== 'roadmap' && activeTask) {
+      setFocusReturnContext(
+        buildFocusToolReturnContext(
+          activeTask,
+          mod as LinkedToolModule,
+          effectiveElapsedSeconds,
+        ),
+      );
+    }
     setState((prev) => ({
       ...prev,
       activeModule: mod,
     }));
+  };
+
+  const handleReturnToFocusFromTool = () => {
+    if (focusReturnContext) {
+      if(!allowToolExit())return;
+      const current = effectiveTasks.find((t) => t.id === focusReturnContext.taskId);
+      if (current) {
+        try {
+          assertToolActionPreservesActiveTask(focusReturnContext, current);
+        } catch {
+          // Never auto-complete on return
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        activeTaskId: focusReturnContext.taskId,
+        activeModule: 'command-deck',
+        workspaceMode: 'deck',
+        stage: 'focus',
+      }));
+      setFocusReturnContext(null);
+      return;
+    }
+    handleSelectStage('focus');
   };
 
   const handleToggleTimer = () => {
@@ -559,7 +927,7 @@ export default function App() {
         waitingOn: null,
         waitingSinceHours: null,
         blockedReason: null,
-        updatedAt: new Date(atMs).toISOString(),
+        updatedAt: microIsoNow(atMs),
         elapsedSeconds: 0,
         externalLinks: [{ label: 'REI Hub', system: 'REI Hub', url: 'https://app.reihub.net/' }],
         sourceNote: `Urgent interruption from ${incoming.sender}`,
@@ -608,7 +976,7 @@ export default function App() {
         waitingOn: null,
         waitingSinceHours: null,
         blockedReason: null,
-        updatedAt: new Date(atMs).toISOString(),
+        updatedAt: microIsoNow(atMs),
         elapsedSeconds: 0,
         externalLinks: [],
         sourceNote: `Queued from ${incoming.sender} interruption`,
@@ -668,7 +1036,11 @@ export default function App() {
     });
   };
 
-  const advanceToNextTaskId = (tasks: OpsTask[], approvedQueueIds: string[], excludeId: string): string | null => {
+  const advanceToNextTaskId = (
+    tasks: OpsTask[],
+    approvedQueueIds: string[],
+    excludeId: string,
+  ): string | null => {
     const active = sortFocusQueue(tasks, easternDay).filter((t) => t.id !== excludeId);
     for (const qId of approvedQueueIds) {
       if (qId !== excludeId && active.some((t) => t.id === qId)) return qId;
@@ -676,10 +1048,456 @@ export default function App() {
     return active[0]?.id ?? null;
   };
 
-  const handleCompleteTask = (summary: string) => {
-    if (guardStagingWrite('Mark Done')) return;
+  const appendLocalAudit = (entityId: string, eventType: string, summary: string) => {
+    setLocalAuditEvents((prev) => [
+      {
+        id: `evt-local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        entityType: 'task',
+        entityId,
+        eventType,
+        actorId: 'huzy-demo',
+        performer: 'Huzy',
+        occurredAt: microIsoNow(),
+        summary,
+        receiptId: null,
+      },
+      ...prev,
+    ]);
+  };
+
+  // --- Phase 1C-A Reviewed Execution Handlers ---
+
+  const handleOpenInspector = (
+    taskId: string,
+    tab: 'edit' | 'work' | 'history' = 'edit',
+  ) => {
+    setInspectorBanner(null);
+    setInspectorTab(tab);
+    setInspectedTaskId(taskId);
+  };
+
+  const reviewedRefs=useRef(new Set<string>());
+  const saveProposal=async (row:Proposal)=>{
+    if(guardMutationAccess('Review proposal')) throw Error('Refresh your authorized session.');
+    const result=assess(row,[...effectiveTasks,...effectiveArchivedTasks]);
+    if(result.blocked)throw Error(result.blocked);
+    const ref='rentals_'+easternDay.replaceAll('-','')+'_'+row.ref;
+    const scoped=[operatingMode,backendState.session?.userId,ref].join('/');
+    if(reviewedRefs.current.has(scoped))throw Error('Already submitted. Check task history before retrying.');
+    reviewedRefs.current.add(scoped);
+    if(isStagingWriteTest){
+      setIntakeBusy(true);
+      try{
+        const res=await stagingWriteTransport.executeTaskIntakeSave(
+          (session,batch)=>proposalPayload(row,easternDay,session,batch),buildWriteOptions(ref));
+        if(res.status!=='verified'||!res.readbackVerified)throw Error(res.message);
+        await loadStagingSnapshot('staging_write_test');
+        return 'Saved and verified · '+ref;
+      }finally{setIntakeBusy(false)}
+    }
+    const id=row.operation==='update'?row.taskId:crypto.randomUUID();
+    const evidence=row.source+' · '+row.excerpt;
+    const updatedAt=microIsoNow(Date.now());
+    if(row.operation==='update'){
+      setState(prev=>({...prev,tasks:prev.tasks.map(t=>t.id!==id?t:{...t,nextAction:row.nextAction,updatedAt,sourceNote:evidence})}));
+    }else{
+      const task:OpsTask={id,code:'CAP-'+id.slice(0,8),title:row.title,nextAction:row.nextAction,
+        priorityLevel:row.priority,status:row.waiting?'waiting':'pending',workflowModule:'portfolio',propertyLabel:null,unitLabel:null,
+        recipientLabel:null,recordedAmountCents:null,dueDate:row.due??null,followUpDate:row.followUp??null,assignedLabel:null,
+        waitingOn:row.waiting??null,waitingSinceHours:null,blockedReason:row.reason??null,updatedAt,elapsedSeconds:0,
+        externalLinks:[],sourceNote:evidence,sopId:'sop-portfolio-ops'};
+      setState(prev=>({...prev,tasks:[task,...prev.tasks]}));
+    }
+    appendLocalAudit(id,'task_intake_reviewed','Fictional review · '+ref+' · '+row.kind+' · '+row.source);
+    return 'Saved in Synthetic Demo · '+ref;
+  };
+
+  const handleSubmitReviewedIntake = async (submission: IntakeCaptureSubmission) => {
+    if (guardMutationAccess('Reviewed Intake Capture')) return;
+    setIntakeError(null);
+
+    if (isStagingWriteTest) {
+      setIntakeBusy(true);
+      try {
+        const res = await stagingWriteTransport.executeTaskIntakeSave(
+          (sessionId, batchRef) =>
+            buildTaskIntakeCreatePayload({
+              sessionId,
+              batchRef,
+              workDate: easternDay,
+              title: submission.title,
+              nextAction: submission.nextAction,
+              priorityLevel: submission.priorityLevel,
+              assignedLabel: submission.assignedLabel,
+              dueDate: submission.dueDate,
+              followUpDate: submission.followUpDate,
+              waitingOn: submission.waitingOn,
+              blockedReason: submission.blockedReason,
+              sourceKind: submission.sourceKind,
+              sourceLabel: submission.sourceLabel,
+              evidenceExcerpt: submission.evidenceExcerpt,
+            }),
+          buildWriteOptions(submission.requestRef),
+        );
+        if (res.status === 'verified' && res.readbackVerified) {
+          await loadStagingSnapshot('staging_write_test');
+          setIntakeModalOpen(false);setBillDraft('');
+          setFeedbackBanner({
+            kind: 'success',
+            text: res.message,
+          });
+        } else {
+          setIntakeError(res.message);
+          if (res.status === 'unknown_reconcile_required') {
+            setFeedbackBanner({
+              kind: 'warning',
+              text: res.message,
+              needsReconcile: true,
+            });
+          }
+        }
+      } finally {
+        setIntakeBusy(false);
+      }
+      return;
+    }
+
+    // Synthetic Demo local reviewed intake
     const atMs = Date.now();
-    const atIso = new Date(atMs).toISOString();
+    const atIso = microIsoNow(atMs);
+    const newId = `task-cap-${atMs}`;
+    const newCode = `CAP-${String(atMs).slice(-4)}`;
+    const newTask: OpsTask = {
+      id: newId,
+      code: newCode,
+      taskCode: newCode,
+      title: submission.title,
+      nextAction: submission.nextAction ?? 'Review captured evidence and confirm next step',
+      priorityLevel: submission.priorityLevel,
+      status: submission.waitingOn ? 'waiting' : 'pending',
+      workflowModule: 'portfolio',
+      propertyLabel: submission.propertyLabel,
+      unitLabel: submission.unitLabel,
+      recipientLabel: null,
+      recordedAmountCents: null,
+      dueDate: submission.dueDate,
+      followUpDate: submission.followUpDate,
+      assignedLabel: submission.assignedLabel,
+      waitingOn: submission.waitingOn,
+      waitingSinceHours: submission.waitingOn ? 0 : null,
+      blockedReason: submission.blockedReason,
+      updatedAt: atIso,
+      elapsedSeconds: 0,
+      externalLinks: [],
+      sourceNote: `${submission.sourceLabel}: ${submission.evidenceExcerpt}`,
+      sopId: 'sop-portfolio-ops',
+    };
+    setState((prev) => ({
+      ...prev,
+      tasks: [newTask, ...prev.tasks],
+      approvedQueueIds: submission.waitingOn ? prev.approvedQueueIds : [newId, ...prev.approvedQueueIds],
+    }));
+    appendLocalAudit(newId, 'task_intake_reviewed', `Captured ${newCode} (${submission.requestRef})`);
+    setIntakeModalOpen(false);
+    setFeedbackBanner({
+      kind: 'success',
+      text: `Reviewed task ${newCode} captured in Synthetic Demo (${submission.requestRef}).`,
+    });
+  };
+
+  const handleSaveTaskEdit = async (task: OpsTask, patch: V1TaskUpdatePatchInput) => {
+    if (guardMutationAccess('Save Task Edit')) return;
+    setInspectorBanner(null);
+
+    if (isStagingWriteTest) {
+      setInspectorBusy(true);
+      try {
+        const res = await stagingWriteTransport.executeTaskUpdateV1(task, patch, buildWriteOptions());
+        if (res.status === 'verified' && res.readbackVerified) {
+          await loadStagingSnapshot('staging_write_test');
+          setInspectorBanner({ kind: 'success', text: res.message });
+          setFeedbackBanner({ kind: 'success', text: res.message });
+        } else {
+          setInspectorBanner({
+            kind: res.status === 'unknown_reconcile_required' ? 'warning' : 'error',
+            text: res.message,
+          });
+          if (res.status === 'unknown_reconcile_required' || res.errorCode === 'conflict_stale_version') {
+            setFeedbackBanner({
+              kind: 'warning',
+              text: res.message,
+              needsReconcile: true,
+            });
+          }
+        }
+      } finally {
+        setInspectorBusy(false);
+      }
+      return;
+    }
+
+    // Synthetic Demo local reviewed edit via planTaskEdit
+    try {
+      const corePatch = {
+        title: patch.title,
+        status: patch.status,
+        priorityLevel: patch.priorityLevel,
+        dueDate: patch.dueDate,
+        followUpDate: patch.followUpDate,
+        nextAction: patch.nextAction ?? undefined,
+      };
+      const extraChangedFields: string[] = [];
+      if (patch.assignedLabel !== undefined && patch.assignedLabel !== (task.assignedLabel ?? null)) {
+        extraChangedFields.push('assignedLabel');
+      }
+      if (patch.notes !== undefined && patch.notes !== (task.notes ?? null)) {
+        extraChangedFields.push('notes');
+      }
+      let changedFields: string[] = [];
+      try {
+        const planned = planTaskEdit(task, corePatch);
+        changedFields = [...planned.changedFields, ...extraChangedFields];
+      } catch (err) {
+        if (
+          extraChangedFields.length > 0 &&
+          err instanceof Error &&
+          err.message.includes('No task fields changed')
+        ) {
+          changedFields = [...extraChangedFields];
+        } else {
+          throw err;
+        }
+      }
+      const atIso = microIsoNow();
+      setState((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                title: patch.title ?? t.title,
+                status: patch.status ?? t.status,
+                priorityLevel: patch.priorityLevel ?? t.priorityLevel,
+                assignedLabel: patch.assignedLabel !== undefined ? patch.assignedLabel : t.assignedLabel,
+                dueDate: patch.dueDate !== undefined ? patch.dueDate : t.dueDate,
+                followUpDate: patch.followUpDate !== undefined ? patch.followUpDate : t.followUpDate,
+                nextAction: patch.nextAction !== undefined ? (patch.nextAction ?? '') : t.nextAction,
+                notes: patch.notes !== undefined ? patch.notes : t.notes,
+                updatedAt: atIso,
+              }
+            : t,
+        ),
+      }));
+      appendLocalAudit(
+        task.id,
+        'task_updated_from_today',
+        `Updated ${changedFields.length} field(s): ${changedFields.join(', ')}`,
+      );
+      setInspectorBanner({
+        kind: 'success',
+        text: `Saved reviewed edit to ${task.code} (${changedFields.join(', ')}).`,
+      });
+    } catch (err) {
+      setInspectorBanner({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Unable to save task edit.',
+      });
+    }
+  };
+
+  const handleRecordWork = async (submission: RecordWorkSubmission) => {
+    if (guardMutationAccess('Record Work Activity')) return;
+    const task = effectiveTasks.find((t) => t.id === submission.taskId);
+    if (!task) return;
+    setInspectorBanner(null);
+
+    if (isStagingWriteTest) {
+      setInspectorBusy(true);
+      try {
+        const res = await stagingWriteTransport.executeTaskIntakeSave(
+          (sessionId, batchRef) =>
+            buildWorkActivityIntakePayload({
+              sessionId,
+              batchRef,
+              workDate: submission.workDate,
+              task,
+              performer: submission.performer,
+              summary: submission.summary,
+              minutes: submission.minutes,
+              durationBasis: submission.durationBasis,
+              evidenceExcerpt: submission.evidenceExcerpt,
+            }),
+          buildWriteOptions(),
+        );
+        if (res.status === 'verified' && res.readbackVerified) {
+          await loadStagingSnapshot('staging_write_test');
+          setInspectorBanner({ kind: 'success', text: res.message });
+          setFeedbackBanner({ kind: 'success', text: res.message });
+        } else {
+          setInspectorBanner({
+            kind: res.status === 'unknown_reconcile_required' ? 'warning' : 'error',
+            text: res.message,
+          });
+        }
+      } finally {
+        setInspectorBusy(false);
+      }
+      return;
+    }
+
+    // Synthetic Demo local work activity recording (explicit performer attribution!)
+    const atIso = microIsoNow();
+    setState((prev) => ({
+      ...prev,
+      activities: [
+        {
+          id: `act-work-${Date.now()}`,
+          taskId: task.id,
+          taskCode: task.code,
+          performer: submission.performer,
+          workDate: submission.workDate,
+          label: `${[task.propertyLabel, task.unitLabel].filter(Boolean).join(' ') || task.code} · ${task.title}`,
+          summary: submission.summary,
+          minutes: submission.durationBasis === 'not_provided' ? null : submission.minutes,
+          durationBasis: submission.durationBasis,
+          occurredAt: atIso,
+        },
+        ...prev.activities,
+      ],
+    }));
+    appendLocalAudit(
+      task.id,
+      'task_work_recorded',
+      `Recorded work by ${submission.performer} on ${submission.workDate}: ${submission.summary}`,
+    );
+    setInspectorBanner({
+      kind: 'success',
+      text: `Recorded work activity for ${submission.performer} on ${submission.workDate}.`,
+    });
+  };
+
+  const handleArchiveOrRestoreTask = async (
+    task: OpsTask,
+    action: 'archive' | 'restore',
+    reason: string,
+  ) => {
+    if (guardMutationAccess(action === 'archive' ? 'Archive Task' : 'Restore Task')) return;
+    setInspectorBanner(null);
+
+    if (isStagingWriteTest) {
+      setInspectorBusy(true);
+      try {
+        const res = await stagingWriteTransport.executeTaskSetArchived(
+          task,
+          action === 'archive',
+          buildWriteOptions(),
+        );
+        if (res.status === 'verified' && res.readbackVerified) {
+          await loadStagingSnapshot('staging_write_test');
+          setInspectorBanner({ kind: 'success', text: res.message });
+          setFeedbackBanner({ kind: 'success', text: res.message });
+        } else {
+          setInspectorBanner({
+            kind: res.status === 'unknown_reconcile_required' ? 'warning' : 'error',
+            text: res.message,
+          });
+          if (res.status === 'unknown_reconcile_required' || res.errorCode === 'conflict_stale_version') {
+            setFeedbackBanner({
+              kind: 'warning',
+              text: res.message,
+              needsReconcile: true,
+            });
+          }
+        }
+      } finally {
+        setInspectorBusy(false);
+      }
+      return;
+    }
+
+    // Synthetic Demo local archive/restore (preserves saved status and audit history)
+    try {
+      const effectiveReason =
+        reason.trim() || (action === 'archive' ? 'Archived via reviewed Task Inspector' : 'Restored via reviewed Archived view');
+      const planned = planArchiveOrRestoreTask(task, action, effectiveReason);
+      const atIso = microIsoNow();
+      setState((prev) => {
+        const updatedTasks = prev.tasks.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                archived: planned.resultingArchived,
+                archivedAt: planned.resultingArchived ? atIso : null,
+                status: planned.resultingStatus,
+                updatedAt: atIso,
+              }
+            : t,
+        );
+        const nextActive =
+          planned.resultingArchived && prev.activeTaskId === task.id
+            ? advanceToNextTaskId(updatedTasks, prev.approvedQueueIds, task.id)
+            : prev.activeTaskId;
+        return {
+          ...prev,
+          tasks: updatedTasks,
+          activeTaskId: nextActive,
+        };
+      });
+      appendLocalAudit(
+        task.id,
+        action === 'archive' ? 'task_archived' : 'task_restored',
+        `${action === 'archive' ? 'Archived' : 'Restored'} ${task.code} (status preserved: ${planned.resultingStatus}) — ${planned.reason}`,
+      );
+      setInspectorBanner({
+        kind: 'success',
+        text: `${action === 'archive' ? 'Archived' : 'Restored'} ${task.code} while preserving saved status "${planned.resultingStatus}".`,
+      });
+    } catch (err) {
+      setInspectorBanner({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Unable to archive/restore task.',
+      });
+    }
+  };
+
+  const handleCompleteTask = async (summary: string) => {
+    if (guardMutationAccess('Mark Done')) return;
+    if (!activeTask) return;
+
+    if (isStagingWriteTest) {
+      const res = await stagingWriteTransport.executeTaskIntakeSave(
+        (sessionId, batchRef) =>
+          buildFocusActionIntakePayload({
+            sessionId,
+            batchRef,
+            workDate: easternDay,
+            task: activeTask,
+            actionKind: 'complete',
+            performer: 'Huzy',
+            completionSummary: summary,
+          }),
+        buildWriteOptions(),
+      );
+      if (res.status === 'verified' && res.readbackVerified) {
+        const atMs = Date.now();
+        setState((prev) => ({
+          ...prev,
+          undoSnapshot: createUndoSnapshot(activeTask, 'complete', res.auditEventId ?? null, atMs),
+        }));
+        await loadStagingSnapshot('staging_write_test');
+        setFeedbackBanner({ kind: 'success', text: res.message });
+      } else {
+        setFeedbackBanner({
+          kind: res.status === 'unknown_reconcile_required' ? 'warning' : 'error',
+          text: res.message,
+          needsReconcile: res.status === 'unknown_reconcile_required' || res.errorCode === 'conflict_stale_version',
+        });
+      }
+      return;
+    }
+
+    const atMs = Date.now();
+    const atIso = microIsoNow(atMs);
     setState((prev) => {
       const current = prev.tasks.find((t) => t.id === prev.activeTaskId);
       if (!current) return prev;
@@ -699,6 +1517,7 @@ export default function App() {
               status: 'completed' as const,
               elapsedSeconds: finalElapsed,
               updatedAt: atIso,
+              completionSummary: summary,
               eodCompletion: {
                 completedBy: 'Huzy',
                 workDate: easternDay,
@@ -709,9 +1528,11 @@ export default function App() {
           : t,
       );
 
-      const undoSnapshot = createUndoSnapshot(current, 'complete', activityId, atMs);
+      const undoSnapshot = {
+        ...createUndoSnapshot(current, 'complete', activityId, atMs),
+        expectedUpdatedAt: atIso,
+      };
 
-      // If a paused task was waiting underneath an urgent interruption, keep it ready to resume
       const nextActiveId =
         prev.pausedStack.length > 0
           ? prev.pausedStack[0].taskId
@@ -749,10 +1570,43 @@ export default function App() {
     });
   };
 
-  const handleSetWaitingOn = (party: WaitingParty, reason: string) => {
-    if (guardStagingWrite(`Mark Waiting on ${party}`)) return;
+  const handleSetWaitingOn = async (party: WaitingParty, reason: string) => {
+    if (guardMutationAccess(`Mark Waiting on ${party}`)) return;
+    if (!activeTask) return;
+
+    if (isStagingWriteTest) {
+      const res = await stagingWriteTransport.executeTaskIntakeSave(
+        (sessionId, batchRef) =>
+          buildFocusActionIntakePayload({
+            sessionId,
+            batchRef,
+            workDate: easternDay,
+            task: activeTask,
+            actionKind: 'waiting',
+            waitingOn: party,
+            blockedReason: reason,
+          }),
+        buildWriteOptions(),
+      );
+      if (res.status === 'verified' && res.readbackVerified) {
+        setState((prev) => ({
+          ...prev,
+          undoSnapshot: createUndoSnapshot(activeTask, 'waiting', null, Date.now()),
+        }));
+        await loadStagingSnapshot('staging_write_test');
+        setFeedbackBanner({ kind: 'success', text: res.message });
+      } else {
+        setFeedbackBanner({
+          kind: res.status === 'unknown_reconcile_required' ? 'warning' : 'error',
+          text: res.message,
+          needsReconcile: res.status === 'unknown_reconcile_required' || res.errorCode === 'conflict_stale_version',
+        });
+      }
+      return;
+    }
+
     const atMs = Date.now();
-    const atIso = new Date(atMs).toISOString();
+    const atIso = microIsoNow(atMs);
     setState((prev) => {
       const current = prev.tasks.find((t) => t.id === prev.activeTaskId);
       if (!current) return prev;
@@ -781,15 +1635,61 @@ export default function App() {
         activeTaskId: advanceToNextTaskId(updatedTasks, prev.approvedQueueIds, current.id),
         timerRunning: false,
         timerStartedAtMs: null,
-        undoSnapshot: createUndoSnapshot(current, 'waiting', null, atMs),
+        undoSnapshot: {
+          ...createUndoSnapshot(current, 'waiting', null, atMs),
+          expectedUpdatedAt: atIso,
+        },
       };
     });
   };
 
-  const handleDeferTask = () => {
-    if (guardStagingWrite('Defer Task')) return;
+  const handleDeferTask = async (followUpDate: string, note: string) => {
+    if (guardMutationAccess('Defer Task')) return;
+    if (!activeTask) return;
+
+    // Validate with V1 focus action contract (preserves dueDate and saved status!)
+    try {
+      planFocusAction(activeTask, 'defer', { date: followUpDate }, easternDay);
+    } catch (err) {
+      setFeedbackBanner({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Invalid defer date.',
+      });
+      return;
+    }
+
+    if (isStagingWriteTest) {
+      const res = await stagingWriteTransport.executeTaskIntakeSave(
+        (sessionId, batchRef) =>
+          buildFocusActionIntakePayload({
+            sessionId,
+            batchRef,
+            workDate: easternDay,
+            task: activeTask,
+            actionKind: 'defer',
+            deferDate: followUpDate,
+          }),
+        buildWriteOptions(),
+      );
+      if (res.status === 'verified' && res.readbackVerified) {
+        setState((prev) => ({
+          ...prev,
+          undoSnapshot: createUndoSnapshot(activeTask, 'defer', null, Date.now()),
+        }));
+        await loadStagingSnapshot('staging_write_test');
+        setFeedbackBanner({ kind: 'success', text: res.message });
+      } else {
+        setFeedbackBanner({
+          kind: res.status === 'unknown_reconcile_required' ? 'warning' : 'error',
+          text: res.message,
+          needsReconcile: res.status === 'unknown_reconcile_required' || res.errorCode === 'conflict_stale_version',
+        });
+      }
+      return;
+    }
+
     const atMs = Date.now();
-    const atIso = new Date(atMs).toISOString();
+    const atIso = microIsoNow(atMs);
     setState((prev) => {
       const current = prev.tasks.find((t) => t.id === prev.activeTaskId);
       if (!current) return prev;
@@ -803,7 +1703,9 @@ export default function App() {
         t.id === current.id
           ? {
               ...t,
-              status: 'deferred' as const,
+              // V1 parity: defer sets future Eastern followUpDate while preserving dueDate & status!
+              followUpDate,
+              notes: note ? `${t.notes ? `${t.notes}\n` : ''}Deferred to ${followUpDate}: ${note}` : t.notes,
               elapsedSeconds: frozenElapsed,
               updatedAt: atIso,
             }
@@ -815,22 +1717,86 @@ export default function App() {
         activeTaskId: advanceToNextTaskId(updatedTasks, prev.approvedQueueIds, current.id),
         timerRunning: false,
         timerStartedAtMs: null,
-        undoSnapshot: createUndoSnapshot(current, 'defer', null, atMs),
+        undoSnapshot: {
+          ...createUndoSnapshot(current, 'defer', null, atMs),
+          expectedUpdatedAt: atIso,
+        },
       };
     });
+    appendLocalAudit(
+      activeTask.id,
+      'task_intake_reviewed',
+      `Deferred follow-up to ${followUpDate} (due date & status preserved)`,
+    );
   };
 
-  const handleUndoLastAction = () => {
+  const handleUndoLastAction = async () => {
+    const snap = state.undoSnapshot;
+    if (!snap) return;
+    if (Date.now() >= snap.expiresAtMs) {
+      setState((prev) => ({ ...prev, undoSnapshot: null }));
+      setFeedbackBanner({
+        kind: 'warning',
+        text: 'The 120-second Undo window expired. Use Inspect / Edit to make a reviewed change.',
+      });
+      return;
+    }
+
+    if (isStagingWriteTest) {
+      if (guardMutationAccess('120-Second Undo')) return;
+      const latestTask = effectiveTasks.find((t) => t.id === snap.taskId);
+      if (!latestTask) return;
+      const res = await stagingWriteTransport.executeTaskIntakeSave(
+        (sessionId, batchRef) =>
+          buildFocusActionIntakePayload({
+            sessionId,
+            batchRef,
+            workDate: easternDay,
+            task: latestTask,
+            actionKind: 'undo',
+            undoTarget: {
+              previousStatus: snap.previousTask.status,
+              previousWaitingOn: snap.previousTask.waitingOn,
+              previousBlockedReason: snap.previousTask.blockedReason,
+              previousFollowUpDate: snap.previousTask.followUpDate ?? null,
+              reversingKind: snap.actionKind,
+            },
+          }),
+        buildWriteOptions(),
+      );
+      if (res.status === 'verified' && res.readbackVerified) {
+        setState((prev) => ({ ...prev, undoSnapshot: null, activeTaskId: snap.taskId }));
+        await loadStagingSnapshot('staging_write_test');
+        setFeedbackBanner({ kind: 'success', text: res.message });
+      } else {
+        setFeedbackBanner({
+          kind: 'warning',
+          text: res.message,
+          needsReconcile: true,
+        });
+      }
+      return;
+    }
+
+    const latestLocal = state.tasks.find((t) => t.id === snap.taskId) ?? null;
+    if (latestLocal) {
+      const check = validateUndoConcurrency(latestLocal, snap, Date.now());
+      if (!check.ok) {
+        setFeedbackBanner({ kind: 'warning', text: check.reason });
+        return;
+      }
+    }
+
     setState((prev) => {
-      const snap = prev.undoSnapshot;
-      if (!snap || Date.now() >= snap.expiresAtMs) return { ...prev, undoSnapshot: null };
+      const s = prev.undoSnapshot;
+      if (!s || Date.now() >= s.expiresAtMs) return { ...prev, undoSnapshot: null };
       return {
         ...prev,
-        tasks: prev.tasks.map((t) => (t.id === snap.taskId ? snap.previousTask : t)),
-        activities: snap.addedActivityId
-          ? prev.activities.filter((a) => a.id !== snap.addedActivityId)
+        tasks: prev.tasks.map((t) => (t.id === s.taskId ? s.previousTask : t)),
+        activities: s.addedActivityId
+          ? prev.activities.filter((a) => a.id !== s.addedActivityId)
           : prev.activities,
-        activeTaskId: snap.taskId,
+        activeTaskId: s.taskId,
         timerRunning: false,
         timerStartedAtMs: null,
         undoSnapshot: null,
@@ -841,17 +1807,25 @@ export default function App() {
   const handleNextTask = () => {
     if (!activeTask) return;
     const next = nextTwoTasks[0];
-    if (next) handleSwitchToTask(next.id, 'Moved to next queued task');
+    if (next) {
+      if (isStagingMode) {
+        setState((prev) => ({ ...prev, activeTaskId: next.id }));
+      } else {
+        handleSwitchToTask(next.id, 'Moved to next queued task');
+      }
+    }
   };
 
   const handleApproveIntake = (proposalId: string, mode: 'merge' | 'create') => {
-    const atIso = new Date().toISOString();
+    const atIso = microIsoNow();
     setState((prev) => {
       const prop = prev.intakeProposals.find((p) => p.id === proposalId);
       if (!prop) return prev;
 
       const updatedProposals = prev.intakeProposals.map((p) =>
-        p.id === proposalId ? { ...p, status: mode === 'merge' ? ('merged' as const) : ('approved' as const) } : p,
+        p.id === proposalId
+          ? { ...p, status: mode === 'merge' ? ('merged' as const) : ('approved' as const) }
+          : p,
       );
 
       if (mode === 'merge' && prop.matchedTaskId) {
@@ -942,28 +1916,129 @@ export default function App() {
     }));
   };
 
-  const handleApproveSodAndFocus = () => {
-    if (guardStagingWrite('Approve SOD')) return;
+  // --- Reviewed SOD Prepare -> Review -> Approve Flow ---
+
+  const handleOpenSodOrFocus = () => {
+    if (effectiveSodApproval) {
+      handleSelectStage('focus');
+      return;
+    }
+    if (guardMutationAccess('Approve SOD')) return;
+    setSodError(null);
+    setPendingServerSodReview(null);
+    setSodModalOpen(true);
+  };
+
+  const handlePrepareServerSodReview = async (params: {
+    greeting: 'normal' | 'weekend';
+    extras: string;
+    selectedTasks: OpsTask[];
+    draftText: string;
+  }) => {
+    if (guardMutationAccess('Prepare SOD Review')) return;
+    setSodError(null);
+    setSodBusy(true);
+    try {
+      const draft = buildMorningPlanDraftV1({
+        workDate: easternDay,
+        revision: (effectiveSodApproval?.revision ?? 0) + 1,
+        text: params.draftText,
+        selectedTasks: params.selectedTasks,
+        greeting: params.greeting,
+        extras: params.extras,
+        constants: SOD_RECURRING_CONSTANTS.map((c) => ({ id: c.id, text: c.text })),
+        planId: effectiveSodApproval?.planId,
+      });
+      const res = await stagingWriteTransport.prepareAndReviewMorningPlan({
+        draft,
+        expectedApprovalId: effectiveSodApproval?.eventId ?? null,
+        options: buildWriteOptions(generateSafeBatchRef('sod')),
+      });
+      if (res.status === 'verified' && res.receipt) {
+        setPendingServerSodReview(res.receipt);
+      } else {
+        setSodError(res.message);
+      }
+    } catch (err) {
+      setSodError(err instanceof Error ? err.message : 'Unable to prepare SOD review.');
+    } finally {
+      setSodBusy(false);
+    }
+  };
+
+  const handleConfirmSodApproval = async (params: {
+    greeting: 'normal' | 'weekend';
+    extras: string;
+    selectedTasks: OpsTask[];
+    draftText: string;
+    confirmationInput: string;
+  }) => {
+    if (guardMutationAccess('Approve SOD')) return;
+    setSodError(null);
+
+    if (isStagingWriteTest) {
+      if (!pendingServerSodReview) {
+        setSodError('Prepare the server SOD review first before approving.');
+        return;
+      }
+      setSodBusy(true);
+      try {
+        const res = await stagingWriteTransport.approveMorningPlan({
+          review: pendingServerSodReview,
+          workDate: easternDay,
+          confirmationInput: params.confirmationInput,
+          options: buildWriteOptions(),
+        });
+        if (res.status === 'verified' && res.readbackVerified) {
+          await loadStagingSnapshot('staging_write_test');
+          setPendingServerSodReview(null);
+          setSodModalOpen(false);
+          setFeedbackBanner({ kind: 'success', text: res.message });
+          handleSelectStage('focus');
+        } else {
+          setSodError(res.message);
+          if (res.status === 'unknown_reconcile_required' || res.errorCode === 'conflict_stale_version') {
+            setFeedbackBanner({ kind: 'warning', text: res.message, needsReconcile: true });
+          }
+        }
+      } finally {
+        setSodBusy(false);
+      }
+      return;
+    }
+
+    // Synthetic Demo local reviewed SOD approval
     setState((prev) => {
       const reviewedCount = prev.intakeProposals.filter((p) => p.status !== 'pending_review').length;
-      const proof = buildSodApprovalProof({
-        workDate: easternDay,
-        approvedQueueIds: prev.approvedQueueIds,
-        intakeReviewedCount: reviewedCount,
-      });
+      const proof = {
+        ...buildSodApprovalProof({
+          workDate: easternDay,
+          approvedQueueIds: params.selectedTasks.map(t=>t.id),
+          intakeReviewedCount: reviewedCount,
+        }),
+        planText: params.draftText,
+        revision: (prev.sodApproval?.revision ?? 0) + 1,
+      };
       const firstActive =
-        prev.activeTaskId && prev.tasks.some((t) => t.id === prev.activeTaskId && isTaskActive(t) && !hasRecordedDependency(t))
+        prev.activeTaskId &&
+        prev.tasks.some((t) => t.id === prev.activeTaskId && isTaskActive(t) && !hasRecordedDependency(t))
           ? prev.activeTaskId
           : orderedFocusQueue[0]?.id ?? null;
 
       return {
         ...prev,
+        approvedQueueIds: params.selectedTasks.map(t=>t.id),
         sodApproval: proof,
         activeTaskId: firstActive,
         activeModule: 'command-deck',
         workspaceMode: 'deck',
         stage: 'focus',
       };
+    });
+    setSodModalOpen(false);
+    setFeedbackBanner({
+      kind: 'success',
+      text: `SOD plan for ${easternDay} reviewed and approved natively.`,
     });
   };
 
@@ -995,7 +2070,7 @@ export default function App() {
   };
 
   const handleRecordModuleProgress = (note: string) => {
-    const atIso = new Date().toISOString();
+    const atIso = microIsoNow();
     setState((prev) => ({
       ...prev,
       activities: [
@@ -1017,7 +2092,10 @@ export default function App() {
   };
 
   const handleResetDemo = () => {
-    clearPersistedDeckState();
+    if (PRIVATE_STAGING_PREVIEW && isStagingMode) return;
+    if (!PRIVATE_STAGING_PREVIEW) clearPersistedDeckState();
+    setLocalAuditEvents([]);
+    setFeedbackBanner(null);
     setState(createInitialSyntheticDemoState(new Date()));
   };
 
@@ -1099,22 +2177,28 @@ export default function App() {
           onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
         />
 
-        {/* Subtle Staging Read-Only Strip & Write-Guard Feedback */}
+        {/* Staging Connected Strip */}
         {isStagingConnected && backendState.session && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 bg-emerald-500/8 px-6 py-2 text-xs text-emerald-200">
             <div className="flex flex-wrap items-center gap-2">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span>
-                <strong>Staging Read-Only</strong> ({backendState.endpointHost}) · {backendState.session.email} ({backendState.session.staffRole}) ·{' '}
-                {backendState.recordCounts.tasks} tasks · {backendState.recordCounts.properties} properties ·{' '}
-                {backendState.recordCounts.units} units · {backendState.recordCounts.renewals} renewals · SOD: {backendState.sodHeadStatus}
+                <strong>{isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}</strong> (
+                {backendState.endpointHost}) · {backendState.session.email} ({backendState.session.staffRole})
+                · {backendState.recordCounts.tasks} tasks · {backendState.recordCounts.properties} properties
+                · {backendState.recordCounts.units} units · {backendState.recordCounts.renewals} renewals ·
+                SOD: {backendState.sodHeadStatus}
               </span>
-              {backendState.collections &&
-                Object.values(backendState.collections).some((c) => c.truncated || c.status === 'permission_denied' || c.status === 'unavailable') && (
-                  <span className="font-mono-tabular text-[11px] text-amber-300">
-                    (Partial/degraded collection — inspect connection)
-                  </span>
-                )}
+              {snapshotIsPartial && (
+                <span className="font-mono-tabular text-[11px] text-amber-300">
+                  (Partial/degraded collection — writes blocked until complete snapshot)
+                </span>
+              )}
+              {isStagingWriteTest && !roleAllowsWriteTest && (
+                <span className="font-mono-tabular text-[11px] text-amber-300">
+                  (Viewer role — writes denied)
+                </span>
+              )}
             </div>
             <button
               type="button"
@@ -1126,19 +2210,46 @@ export default function App() {
           </div>
         )}
 
-        {readOnlyNotice && (
+        {/* Execution / Guard / Reconciliation Feedback Strip */}
+        {feedbackBanner && (
           <div
             role="status"
-            className="flex items-center justify-between gap-3 border-b border-amber-500/30 bg-amber-500/10 px-6 py-2 text-xs text-amber-200"
+            data-testid="execution-feedback-banner"
+            className={`flex flex-wrap items-center justify-between gap-3 border-b px-6 py-2 text-xs ${
+              feedbackBanner.kind === 'success'
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                : feedbackBanner.kind === 'error'
+                  ? 'border-rose-500/30 bg-rose-500/10 text-rose-200'
+                  : 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+            }`}
           >
-            <span>{readOnlyNotice}</span>
-            <button
-              type="button"
-              onClick={() => setReadOnlyNotice(null)}
-              className="text-amber-300 hover:text-white"
-            >
-              Dismiss
-            </button>
+            <div className="flex items-center gap-2">
+              {feedbackBanner.kind === 'success' ? (
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{feedbackBanner.text}</span>
+            </div>
+            <div className="flex items-center gap-3">
+              {feedbackBanner.needsReconcile && isStagingMode && (
+                <button
+                  type="button"
+                  onClick={() => void loadStagingSnapshot()}
+                  className="inline-flex items-center gap-1 rounded border border-amber-400/40 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-500/20"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Refresh &amp; Reconcile
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setFeedbackBanner(null)}
+                className="text-slate-300 hover:text-white"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
 
@@ -1151,26 +2262,63 @@ export default function App() {
             />
           ) : showStagingGate ? (
             <StagingGateView
+              operatingMode={isStagingWriteTest ? 'staging_write_test' : 'staging_readonly'}
               backendState={backendState}
               stagingConfig={stagingConfig}
               onSignInStaging={handleSignInStaging}
-              onRetrySnapshot={loadStagingSnapshot}
-              onSwitchToDemo={() => handleSelectOperatingMode('synthetic_demo')}
+              onRetrySnapshot={() => loadStagingSnapshot()}
+              onSwitchToDemo={() => void handleSelectOperatingMode('synthetic_demo')}
               onOpenParityAudit={() => handleSelectModule('roadmap')}
             />
           ) : state.activeModule !== 'command-deck' ? (
             <LinkedModuleShell
               moduleId={state.activeModule as LinkedToolModule}
+              finance={finance}
+              onFinance={(id) => { finance.selected = id; handleSelectModule('finance'); }}
+              onNotice={(id) => {
+                handleSelectModule('notices');
+                selectNoticeUnit(id);
+              }}
+              source={
+                isStagingMode
+                  ? {
+                      watchId,
+                      selectedUnit: noticeUnit,
+                      version: stagingSnapshot?.fetchedAt,
+                      tasks: stagingSnapshot?.tasks,
+                      cases: stagingSnapshot?.cases,
+                      storageKey: backendState.session?.userId
+                        ? 'ops.notices.staging.' + backendState.session.userId
+                        : '',
+                      directory: stagingSnapshot,
+                      ...extensions,
+                      partial: snapshotIsPartial,
+                    }
+                  : {
+                      storageKey: 'ops.notices.demo',
+                      demo: true,
+                      bridge,
+                      references: [],
+                      journal,
+                      tasks: state.tasks,
+                      watchId,
+                      cases: demoCases(state.renewals),
+                      directory,
+                      update: updateDirectory,
+                      selectedUnit: noticeUnit,
+                    }
+              }
               boundTask={activeTask}
-              onReturnToFocus={() => handleSelectStage('focus')}
+              onReturnToFocus={handleReturnToFocusFromTool}
               onRecordModuleProgress={(note) => {
-                if (guardStagingWrite('Record Module Checkpoint')) return;
+                if (guardMutationAccess('Record Module Checkpoint')) return;
                 handleRecordModuleProgress(note);
               }}
             />
           ) : state.workspaceMode === 'full-list' ? (
             <FullListView
               tasks={effectiveTasks}
+              archivedTasks={effectiveArchivedTasks}
               approvedQueueIds={state.approvedQueueIds}
               activeTaskId={activeTask?.id ?? null}
               onFocusTask={(id) => {
@@ -1186,15 +2334,19 @@ export default function App() {
                 }
                 handleSwitchToTask(id, 'Focused from Full List');
               }}
+              onInspectTask={(id) => handleOpenInspector(id, 'edit')}
+              onRestoreTask={(task) =>
+                void handleArchiveOrRestoreTask(task, 'restore', 'Restored from Full List')
+              }
               onBulkAddToQueue={(ids) => {
-                if (guardStagingWrite('Bulk Queue Update')) return;
+                if (guardMutationAccess('Bulk Queue Update')) return;
                 setState((prev) => ({
                   ...prev,
                   approvedQueueIds: Array.from(new Set([...ids, ...prev.approvedQueueIds])),
                 }));
               }}
               onBulkSetWaiting={(ids, party) => {
-                if (guardStagingWrite(`Bulk Waiting on ${party}`)) return;
+                if (guardMutationAccess(`Bulk Waiting on ${party}`)) return;
                 setState((prev) => ({
                   ...prev,
                   tasks: prev.tasks.map((t) =>
@@ -1211,12 +2363,10 @@ export default function App() {
                 }));
               }}
               onBulkDefer={(ids) => {
-                if (guardStagingWrite('Bulk Defer')) return;
+                if (guardMutationAccess('Bulk Defer')) return;
                 setState((prev) => ({
                   ...prev,
-                  tasks: prev.tasks.map((t) =>
-                    ids.includes(t.id) ? { ...t, status: 'deferred' } : t,
-                  ),
+                  tasks: prev.tasks.map((t) => (ids.includes(t.id) ? { ...t, status: 'deferred' } : t)),
                 }));
               }}
               onReturnToDeck={() => handleSelectWorkspaceMode('deck')}
@@ -1246,17 +2396,24 @@ export default function App() {
               intakeProposals={effectiveIntakeProposals}
               renewals={effectiveRenewals}
               sodApproval={effectiveSodApproval}
+              canWrite={canWriteInCurrentMode}
+              onOpenIntakeCapture={() => {
+                if (guardMutationAccess('Capture / Intake')) return;
+                setIntakeError(null);
+                setIntakeModalOpen(true);
+              }}
+              onInspectTask={(id) => handleOpenInspector(id, 'edit')}
               onApproveIntake={(id, mode) => {
-                if (guardStagingWrite('Approve Intake')) return;
+                if (guardMutationAccess('Approve Intake')) return;
                 handleApproveIntake(id, mode);
               }}
               onParkIntake={handleParkIntake}
               onDismissIntake={(id) => {
-                if (guardStagingWrite('Dismiss Intake')) return;
+                if (guardMutationAccess('Dismiss Intake')) return;
                 handleDismissIntake(id);
               }}
               onToggleQueueMembership={(taskId) => {
-                if (guardStagingWrite('Modify SOD Queue')) return;
+                if (guardMutationAccess('Modify SOD Queue')) return;
                 setState((prev) => ({
                   ...prev,
                   approvedQueueIds: prev.approvedQueueIds.includes(taskId)
@@ -1278,12 +2435,18 @@ export default function App() {
                 handleSwitchToTask(id, 'Focused directly from Scan');
               }}
               onResolveWaiting={(taskId) => {
-                if (guardStagingWrite('Clear Waiting Status')) return;
+                if (guardMutationAccess('Clear Waiting Status')) return;
                 setState((prev) => ({
                   ...prev,
                   tasks: prev.tasks.map((t) =>
                     t.id === taskId
-                      ? { ...t, status: 'pending', waitingOn: null, waitingSinceHours: null, blockedReason: null }
+                      ? {
+                          ...t,
+                          status: 'pending',
+                          waitingOn: null,
+                          waitingSinceHours: null,
+                          blockedReason: null,
+                        }
                       : t,
                   ),
                   approvedQueueIds: prev.approvedQueueIds.includes(taskId)
@@ -1291,18 +2454,22 @@ export default function App() {
                     : [taskId, ...prev.approvedQueueIds],
                 }));
               }}
-              onOpenModuleForTask={(mod, taskId) => {
+              onOpenModuleForTask={(mod, taskId, caseId) => {
+                selectWatch(caseId);
+                setFocusReturnContext(null);
                 setState((prev) => ({
                   ...prev,
                   activeTaskId: taskId ?? prev.activeTaskId,
                   activeModule: mod,
                 }));
               }}
-              onApproveSodAndFocus={handleApproveSodAndFocus}
+              onApproveSodAndFocus={handleOpenSodOrFocus}
             />
           ) : state.stage === 'focus' ? (
             <FocusStage
+              knowledgeManaged={isStagingMode}
               nowMs={nowMs}
+              easternDay={easternDay}
               activeTask={activeTask}
               effectiveElapsedSeconds={effectiveElapsedSeconds}
               timerRunning={state.timerRunning}
@@ -1312,12 +2479,12 @@ export default function App() {
               nextTwoTasks={nextTwoTasks}
               completedTonightCount={metrics.completedTonightCount}
               shiftStreak={state.shiftStreak}
-              undoSnapshot={isStagingMode ? null : state.undoSnapshot}
+              undoSnapshot={isStagingReadOnly ? null : state.undoSnapshot}
               onToggleTimer={handleToggleTimer}
               onChangeFocusBlock={(mins) => setState((prev) => ({ ...prev, focusBlockMinutes: mins }))}
-              onCompleteTask={handleCompleteTask}
-              onSetWaitingOn={handleSetWaitingOn}
-              onDeferTask={handleDeferTask}
+              onCompleteTask={(summary) => void handleCompleteTask(summary)}
+              onSetWaitingOn={(party, reason) => void handleSetWaitingOn(party, reason)}
+              onDeferTask={(followUpDate, note) => void handleDeferTask(followUpDate, note)}
               onParkCurrent={() => setParkItOpen(true)}
               onNextTask={handleNextTask}
               onSwitchToTask={(id) => {
@@ -1331,9 +2498,10 @@ export default function App() {
               onQueueInterruption={handleQueueInterruption}
               onParkInterruption={handleParkInterruption}
               onResumePaused={handleResumePaused}
-              onUndoLastAction={handleUndoLastAction}
+              onUndoLastAction={() => void handleUndoLastAction()}
               onOpenLinkedModule={handleSelectModule}
               onOpenDebrief={() => handleSelectStage('debrief')}
+              onInspectTask={(id, tab) => handleOpenInspector(id, tab ?? 'edit')}
             />
           ) : (
             <DebriefStage
@@ -1384,6 +2552,8 @@ export default function App() {
       />
 
       <ParkItModal
+        key={[operatingMode, backendState.session?.userId].join('-')}
+        memoryOnly={PRIVATE_STAGING_PREVIEW}
         open={parkItOpen}
         activeTaskCode={activeTask?.code ?? null}
         parkedItems={state.parkedItems}
@@ -1398,10 +2568,54 @@ export default function App() {
         backendState={backendState}
         stagingConfig={stagingConfig}
         onClose={() => setBackendModalOpen(false)}
-        onSelectMode={handleSelectOperatingMode}
+        onSelectMode={(mode) => void handleSelectOperatingMode(mode)}
         onSignInStaging={handleSignInStaging}
-        onRefreshStaging={loadStagingSnapshot}
+        onRefreshStaging={() => loadStagingSnapshot()}
         onSignOutStaging={handleSignOutStaging}
+      />
+
+      {/* Phase 1C-A Reviewed Execution Overlays */}
+      <IntakeReviewModal saveProposal={saveProposal} key={[operatingMode,backendState.session?.userId,billDraft,intakeModalOpen].join("-")} reminder={billDraft}
+        open={intakeModalOpen}
+        easternDay={easternDay}
+        existingTasks={[...effectiveTasks,...effectiveArchivedTasks]}
+        isStagingWriteTest={isStagingWriteTest}
+        busy={intakeBusy}
+        errorMessage={intakeError}
+        onClose={() => {setBillDraft('');setIntakeModalOpen(false)}}
+        onSubmitReviewedIntake={handleSubmitReviewedIntake}
+      />
+
+      <SodReviewModal key={[operatingMode,backendState.session?.userId,sodModalOpen,easternDay].join('-')}
+        open={sodModalOpen}
+        easternDay={easternDay}
+        tasks={effectiveTasks}
+        approvedQueueIds={state.approvedQueueIds}
+        existingSodApproval={effectiveSodApproval}
+        isStagingWriteTest={isStagingWriteTest}
+        pendingServerReview={pendingServerSodReview}
+        busy={sodBusy}
+        errorMessage={sodError}
+        onClose={() => setSodModalOpen(false)}
+        onPrepareServerReview={handlePrepareServerSodReview}
+        onConfirmApprove={handleConfirmSodApproval}
+      />
+
+      <TaskInspectorDrawer
+        open={Boolean(inspectedTask)}
+        initialTab={inspectorTab}
+        task={inspectedTask}
+        easternDay={easternDay}
+        activities={effectiveActivities}
+        auditEvents={effectiveAuditEvents}
+        isReadOnly={!canWriteInCurrentMode}
+        isStagingWriteTest={isStagingWriteTest}
+        busy={inspectorBusy}
+        statusBanner={inspectorBanner}
+        onClose={() => setInspectedTaskId(null)}
+        onSaveEdit={handleSaveTaskEdit}
+        onRecordWork={handleRecordWork}
+        onArchiveOrRestore={handleArchiveOrRestoreTask}
       />
     </div>
   );

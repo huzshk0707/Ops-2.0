@@ -1,0 +1,107 @@
+do $oa5$
+declare
+  relation regclass;
+  r record;
+  prior jsonb := '{}';
+  digest text;
+  link text;
+  permitted text[] := array['ops_directory_snapshot','ops_bill_reminders','ops_lease_references','ops_tool_review','ops_renewal_history','snapshot'];
+begin
+  perform set_config('search_path','pg_catalog',true);
+  perform set_config('lock_timeout','5s',true);
+  if current_user <> 'postgres' or not exists(select from pg_roles where rolname=current_user and rolbypassrls)
+     or not has_table_privilege(current_user,'auth.sessions','SELECT')
+     or not has_table_privilege(current_user,'auth.sessions','UPDATE')
+     or exists(select from unnest(array['anon','authenticated']) u where has_schema_privilege(u,'public','CREATE'))
+     or (select array_agg(version::text||'_'||name order by version) from supabase_migrations.schema_migrations)
+        is distinct from array['20261207193908_v2_staging_readonly_foundation','20261213055130_phase1c_reviewed_execution_staging']
+     or to_regnamespace('ops_directory') is not null or to_regnamespace('ops_bill_private') is not null
+     or to_regclass('public.lease_reference_documents') is not null
+     or (select count(*) from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p'))<>6
+  then raise exception 'Stop: unexpected installation state or owner' using errcode='55000'; end if;
+  perform id,user_id,not_after,oauth_client_id from auth.sessions limit 0;
+
+  -- Hash the same 19 routines as the accepted Phase 1C disposable baseline, under pg_catalog.
+  select encode(sha256(convert_to(string_agg(p.oid::regprocedure::text||':'||prosecdef::text||':'||
+    coalesce(proconfig::text,'')||':'||prosrc,E'\n' order by p.oid::regprocedure::text collate "C"),'UTF8')),'hex')
+  into digest from pg_proc p where pronamespace in ('public'::regnamespace,'ops_task_private'::regnamespace,
+      'ops_intake_private'::regnamespace,'ops_plan_private'::regnamespace)
+    and (pronamespace<>'public'::regnamespace or proname in ('ops_task_guard_parent','ops_touch_updated_at',
+       'ops_stamp_event_attribution','ops_task_update_v1','ops_task_set_archived','ops_task_intake','ops_morning_plan'));
+  if digest is distinct from '0a6fd0be5d6798889751b613f0186b35498d532e7e4932186dc7f092c421cdc1'
+     or exists(select from pg_proc where pronamespace in ('public'::regnamespace,'ops_task_private'::regnamespace,
+       'ops_intake_private'::regnamespace,'ops_plan_private'::regnamespace)
+       and (pronamespace<>'public'::regnamespace or left(proname,4)='ops_')
+       and (proowner<>'postgres'::regrole or has_function_privilege('anon',oid,'EXECUTE')
+        or has_function_privilege('authenticated',oid,'EXECUTE') is distinct from
+          (proname in ('morning_plan','ops_morning_plan','ops_task_intake','ops_task_set_archived','ops_task_update_v1','run','set_archived','update_v1'))))
+  then raise exception 'Stop: Phase 1C routine drift' using errcode='55000'; end if;
+
+  lock table public.staff_memberships,public.properties,public.units,public.renewal_cases,
+    public.ops_tasks,public.ops_events,ops_intake_private.sessions,ops_intake_private.items,
+    ops_intake_private.receipts,ops_plan_private.plan_requests in share row exclusive mode;
+  if (select count(*) from public.staff_memberships)<>2
+     or (select count(*) from public.staff_memberships where is_active and role='viewer')<>2
+     or (select count(*) from public.ops_tasks)<>4 or (select count(*) from public.ops_events)<>4
+     or (select count(*) from public.properties)<>2 or (select count(*) from public.units)<>2
+     or (select count(*) from public.renewal_cases)<>1
+     or exists(select task_code from public.ops_tasks where task_code is not null group by task_code having count(*)>1)
+  then raise exception 'Stop: reconcile counts, roles or duplicate codes' using errcode='55000'; end if;
+
+  foreach relation in array array['public.ops_tasks'::regclass,'public.renewal_cases'::regclass] loop
+    foreach link in array array['lease_id','tenancy_id'] loop
+      if not exists(select from pg_constraint c where c.conrelid=relation and c.contype='c' and c.convalidated
+        and pg_get_expr(c.conbin,c.conrelid)=format('(%I IS NULL)',link))
+      then raise exception 'Stop: missing null-only check'; end if;
+    end loop;
+  end loop;
+  foreach relation in array array['public.staff_memberships'::regclass,'public.properties'::regclass,
+    'public.units'::regclass,'public.renewal_cases'::regclass,'public.ops_tasks'::regclass,'public.ops_events'::regclass,
+    'ops_intake_private.sessions'::regclass,'ops_intake_private.items'::regclass,
+    'ops_intake_private.receipts'::regclass,'ops_plan_private.plan_requests'::regclass] loop
+    if not exists(select from pg_class where oid=relation and relowner='postgres'::regrole and relrowsecurity)
+       or has_any_column_privilege('anon',relation,'SELECT')
+       or has_table_privilege('authenticated',relation,'SELECT') is distinct from (relation::text like 'public.%')
+       or exists(select from unnest(array['anon','authenticated']) u where
+          has_any_column_privilege(u,relation,'INSERT,UPDATE,REFERENCES') or has_table_privilege(u,relation,'TRIGGER,TRUNCATE,DELETE'))
+    then raise exception 'Stop: foundation permissions on %',relation; end if;
+    execute format('select encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t))::text,''[]''),''UTF8'')),''hex'') from %s t',relation) into digest;
+    prior:=prior||jsonb_build_object(relation::text,digest);
+  end loop;
+-- INSERT UNITS
+
+  for r in select * from jsonb_each_text(prior) loop
+    execute format('select encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t))::text,''[]''),''UTF8'')),''hex'') from %s t',r.key::regclass) into digest;
+    if digest is distinct from r.value then raise exception 'Stop: existing data changed in %',r.key; end if;
+  end loop;
+  if exists(select from pg_namespace n cross join unnest(array['anon','authenticated']) u
+    where n.nspname in ('ops_directory','ops_bill_private','ops_intake_private','ops_task_private','ops_plan_private')
+    and has_schema_privilege(u,n.oid,'USAGE,CREATE'))
+  then raise exception 'Stop: private schema exposure'; end if;
+  foreach relation in array array['ops_directory.property_addressees'::regclass,'ops_directory.property_aliases'::regclass,
+    'ops_directory.unit_aliases'::regclass,'ops_directory.people'::regclass,'ops_directory.tenancies'::regclass,
+    'ops_directory.tenancy_people'::regclass,'ops_directory.leases'::regclass,'ops_directory.lease_signatures'::regclass,
+    'ops_directory.rent_schedules'::regclass,'ops_directory.bookings'::regclass,'ops_directory.tool_receipts'::regclass,
+    'ops_intake_private.master_backlog_imports'::regclass,'ops_bill_private.rules'::regclass,'ops_bill_private.events'::regclass,
+    'ops_bill_private.occurrences'::regclass,'public.lease_reference_documents'::regclass] loop
+    if not exists(select from pg_class where oid=relation and relrowsecurity and relowner='postgres'::regrole)
+       or exists(select from unnest(array['anon','authenticated']) u where
+         has_any_column_privilege(u,relation,'SELECT,INSERT,UPDATE,REFERENCES') or has_table_privilege(u,relation,'TRIGGER,TRUNCATE,DELETE'))
+    then raise exception 'Stop: unexpected grants on %',relation; end if;
+    execute format('select count(*) from %s',relation) into digest;
+    if digest<>'0' then raise exception 'Stop: unexpected records'; end if;
+  end loop;
+  if (select count(*) from pg_proc where (pronamespace='public'::regnamespace and proname in
+       ('ops_directory_snapshot','ops_bill_reminders','ops_lease_references','ops_tool_review','ops_renewal_history',
+        'save_property','ops_record_renewal','ops_master_backlog_import','ops_bill_reminder_record'))
+       or pronamespace='ops_bill_private'::regnamespace
+       or (pronamespace='ops_intake_private'::regnamespace and proname='master_backlog_import'))<>12
+     or exists(select from pg_proc where pronamespace in ('public'::regnamespace,'ops_bill_private'::regnamespace,'ops_intake_private'::regnamespace)
+       and proname=any(permitted || array['save_property','ops_record_renewal','ops_master_backlog_import','ops_bill_reminder_record','record','master_backlog_import'])
+       and (proowner<>'postgres'::regrole or proconfig is distinct from array['search_path=""']
+          or has_function_privilege('anon',oid,'EXECUTE')
+          or has_function_privilege('authenticated',oid,'EXECUTE') is distinct from (proname=any(permitted))))
+  then raise exception 'Stop: unexpected tool RPC boundary'; end if;
+  perform pg_notify('pgrst','reload schema');
+end
+$oa5$;

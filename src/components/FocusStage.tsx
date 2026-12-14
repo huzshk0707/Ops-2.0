@@ -5,8 +5,10 @@ import {
   Bell,
   CalendarClock,
   Check,
+  ClipboardList,
   Clock,
   Copy,
+  Edit3,
   ExternalLink,
   History,
   Inbox,
@@ -31,10 +33,13 @@ import type {
   WaitingParty,
 } from '../types/ops';
 import { SopRail } from './SopRail';
+import { BRAIN_MODULES } from '../services/brainRead';
 
 interface FocusStageProps {
   nowMs: number;
+  easternDay: string;
   activeTask: OpsTask | null;
+  knowledgeManaged?: boolean;
   effectiveElapsedSeconds: number;
   timerRunning: boolean;
   focusBlockMinutes: number;
@@ -48,7 +53,7 @@ interface FocusStageProps {
   onChangeFocusBlock: (mins: number) => void;
   onCompleteTask: (summary: string) => void;
   onSetWaitingOn: (party: WaitingParty, reason: string) => void;
-  onDeferTask: () => void;
+  onDeferTask: (followUpDate: string, note: string) => void;
   onParkCurrent: () => void;
   onNextTask: () => void;
   onSwitchToTask: (taskId: string) => void;
@@ -59,6 +64,7 @@ interface FocusStageProps {
   onUndoLastAction: () => void;
   onOpenLinkedModule: (mod: OpsModuleId) => void;
   onOpenDebrief: () => void;
+  onInspectTask?: (taskId: string, initialTab?: 'edit' | 'work' | 'history') => void;
 }
 
 const WAITING_PARTIES: WaitingParty[] = ['Leslie', 'Garry', 'Tenant', 'Vendor'];
@@ -72,9 +78,17 @@ const MODULE_CTA_LABELS: Record<string, string> = {
   'secure-vault': 'Open in Secure Vault',
 };
 
+function nextIsoDay(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + 1));
+  return dt.toISOString().slice(0, 10);
+}
+
 export function FocusStage({
   nowMs,
+  easternDay,
   activeTask,
+  knowledgeManaged = false,
   effectiveElapsedSeconds,
   timerRunning,
   focusBlockMinutes,
@@ -99,6 +113,7 @@ export function FocusStage({
   onUndoLastAction,
   onOpenLinkedModule,
   onOpenDebrief,
+  onInspectTask,
 }: FocusStageProps) {
   const [timesheetMode, setTimesheetMode] = useState<'START' | 'STOP'>('START');
   const [copiedTimesheet, setCopiedTimesheet] = useState(false);
@@ -106,12 +121,18 @@ export function FocusStage({
   const [waitingReason, setWaitingReason] = useState('');
   const [completeDrawerOpen, setCompleteDrawerOpen] = useState(false);
   const [completionSummary, setCompletionSummary] = useState('');
+  const [deferDrawerOpen, setDeferDrawerOpen] = useState(false);
+  const [deferDate, setDeferDate] = useState(() => nextIsoDay(easternDay));
+  const [deferNote, setDeferNote] = useState('');
+  const [deferError, setDeferError] = useState<string | null>(null);
 
   const undoActive = isUndoAvailable(undoSnapshot, nowMs);
   const undoSecondsLeft = undoSnapshot
     ? Math.max(0, Math.ceil((undoSnapshot.expiresAtMs - nowMs) / 1000))
     : 0;
 
+  const guidanceModule = BRAIN_MODULES.find(module => module === activeTask?.rawWorkflowKey)
+    ?? activeTask?.workflowModule ?? 'unavailable';
   const sop = useMemo(() => getSopById(activeTask?.sopId), [activeTask?.sopId]);
   const missingFlags = useMemo(
     () => (activeTask ? detectMissingFieldFlags(activeTask) : []),
@@ -448,6 +469,29 @@ export function FocusStage({
                     <ExternalLink className="h-3.5 w-3.5 text-[#38BDF8]" />
                   </button>
 
+                  {onInspectTask && (
+                    <>
+                      <button
+                        type="button"
+                        data-testid="focus-inspect-edit-btn"
+                        onClick={() => onInspectTask(activeTask.id, 'edit')}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-700/90 bg-[#0A111D] px-3 text-xs font-medium text-slate-200 hover:border-[#38BDF8]/40 hover:text-white whitespace-nowrap"
+                      >
+                        <Edit3 className="h-3.5 w-3.5 text-slate-400" />
+                        <span>Inspect / Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="focus-record-work-btn"
+                        onClick={() => onInspectTask(activeTask.id, 'work')}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-700/90 bg-[#0A111D] px-3 text-xs font-medium text-slate-200 hover:border-[#38BDF8]/40 hover:text-white whitespace-nowrap"
+                      >
+                        <ClipboardList className="h-3.5 w-3.5 text-slate-400" />
+                        <span>Record Work</span>
+                      </button>
+                    </>
+                  )}
+
                   {activeTask.externalLinks.map((link) => (
                     <a
                       key={link.label}
@@ -590,6 +634,80 @@ export function FocusStage({
               </div>
             )}
 
+            {/* Inline Defer Picker (V1 parity: sets future Eastern follow_up_date, preserves due_date & status) */}
+            {deferDrawerOpen && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!deferDate || deferDate <= easternDay) {
+                    setDeferError(`Follow-up date must be after today (${easternDay} ET).`);
+                    return;
+                  }
+                  setDeferError(null);
+                  onDeferTask(deferDate, deferNote.trim());
+                  setDeferNote('');
+                  setDeferDrawerOpen(false);
+                }}
+                className="rounded-xl border border-[#38BDF8]/30 bg-[#091322] p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-200">
+                    Defer follow-up (preserves due date &amp; saved status · 120s Undo protected)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDeferDrawerOpen(false)}
+                    className="text-slate-400 hover:text-slate-200"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                {deferError && (
+                  <p role="alert" className="text-xs text-amber-300">
+                    {deferError}
+                  </p>
+                )}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="focus-defer-date" className="block text-[11px] text-slate-400 mb-1">
+                      Follow-Up Date (Eastern, after {easternDay})
+                    </label>
+                    <input
+                      id="focus-defer-date"
+                      type="date"
+                      required
+                      min={nextIsoDay(easternDay)}
+                      value={deferDate}
+                      onChange={(e) => setDeferDate(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-[#060B13] px-3 py-2 font-mono-tabular text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="focus-defer-note" className="block text-[11px] text-slate-400 mb-1">
+                      Optional Defer Note
+                    </label>
+                    <input
+                      id="focus-defer-note"
+                      type="text"
+                      value={deferNote}
+                      onChange={(e) => setDeferNote(e.target.value)}
+                      placeholder="e.g., Recheck after Monday bank post"
+                      className="w-full rounded-lg border border-slate-700 bg-[#060B13] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#38BDF8] px-4 text-xs font-semibold text-[#041320] hover:bg-[#5CC3FA]"
+                  >
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Confirm Defer to {deferDate}
+                  </button>
+                </div>
+              </form>
+            )}
+
             {/* Action Bar: Exactly ONE Primary Arc Cyan Button + Quiet Secondary Controls */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-5">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -597,6 +715,7 @@ export function FocusStage({
                   type="button"
                   onClick={() => {
                     setWaitingPickerOpen(false);
+                    setDeferDrawerOpen(false);
                     setCompleteDrawerOpen((v) => !v);
                   }}
                   className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#38BDF8] px-6 text-sm font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] whitespace-nowrap shrink-0"
@@ -609,6 +728,7 @@ export function FocusStage({
                   type="button"
                   onClick={() => {
                     setCompleteDrawerOpen(false);
+                    setDeferDrawerOpen(false);
                     setWaitingPickerOpen((v) => !v);
                   }}
                   className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-700/90 px-4 text-xs font-medium text-slate-200 hover:border-slate-600 hover:text-white whitespace-nowrap shrink-0"
@@ -619,7 +739,13 @@ export function FocusStage({
 
                 <button
                   type="button"
-                  onClick={onDeferTask}
+                  onClick={() => {
+                    setCompleteDrawerOpen(false);
+                    setWaitingPickerOpen(false);
+                    setDeferDate(nextIsoDay(easternDay));
+                    setDeferError(null);
+                    setDeferDrawerOpen((v) => !v);
+                  }}
                   className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-700/90 px-4 text-xs font-medium text-slate-300 hover:border-slate-600 hover:text-white whitespace-nowrap shrink-0"
                 >
                   <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
@@ -679,7 +805,7 @@ export function FocusStage({
         </div>
 
         {/* Right Column: Pinned Versioned Oaktown Brain SOP Rail */}
-        <SopRail sop={sop} />
+        <SopRail sop={sop} managed={knowledgeManaged} moduleId={guidanceModule} taskId={activeTask?.id} />
       </div>
     </section>
   );

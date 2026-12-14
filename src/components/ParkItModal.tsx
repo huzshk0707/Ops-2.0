@@ -4,6 +4,7 @@ import type { ParkedItem } from '../types/ops';
 
 interface ParkItModalProps {
   open: boolean;
+  memoryOnly?: boolean;
   activeTaskCode: string | null;
   parkedItems: ParkedItem[];
   onClose: () => void;
@@ -13,6 +14,7 @@ interface ParkItModalProps {
 
 export function ParkItModal({
   open,
+  memoryOnly = false,
   activeTaskCode,
   parkedItems,
   onClose,
@@ -64,7 +66,8 @@ export function ParkItModal({
               Drop it here and stay in Focus
             </h2>
             <p className="mt-1 text-xs text-slate-400">
-              Persists across reloads in local preview storage and surfaces automatically in Debrief.
+              {memoryOnly ? 'Visible in Debrief until you reload, switch modes or sign out.'
+                : 'Persists across reloads in local preview storage and surfaces automatically in Debrief.'}
             </p>
           </div>
           <button
@@ -92,7 +95,7 @@ export function ParkItModal({
           />
           <div className="flex items-center justify-between gap-3">
             <span className="text-[11px] text-slate-400">
-              {text.trim() ? 'Unsaved draft — press Enter to save' : 'Saved items persist across refreshes'}
+              {text.trim() ? 'Unsaved draft — press Enter to save' : memoryOnly ? 'This session only' : 'Saved items persist across refreshes'}
             </span>
             <button
               type="submit"
@@ -107,7 +110,7 @@ export function ParkItModal({
         <div className="mt-6 border-t border-slate-800 pt-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Open parked items ({openItems.length})</span>
-            <span>Local preview cache</span>
+            <span>{memoryOnly ? 'Session notes' : 'Local preview cache'}</span>
           </div>
           {openItems.length === 0 ? (
             <p className="mt-3 text-xs text-slate-500">Nothing parked right now.</p>

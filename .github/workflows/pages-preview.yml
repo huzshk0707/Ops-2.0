@@ -24,6 +24,7 @@ jobs:
       VITE_SUPABASE_LIVE_ANON_KEY: ''
       VITE_SUPABASE_STAGING_URL: ''
       VITE_SUPABASE_STAGING_ANON_KEY: ''
+      VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED: 'false'
       OAKTOWN_BRAIN_SYNC_ACTIVE: 'false'
     steps:
       - uses: actions/checkout@v4
