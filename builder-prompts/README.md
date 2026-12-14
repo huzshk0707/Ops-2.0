@@ -4,7 +4,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 ## Current assignment
 
-**Consolidated main — application PRs #3–#12 merged.** [Read merge checkpoint](consolidated-main-checkpoint.md). Main 7c37743 exactly matches accepted Phase 6C tree. Main CI and synthetic Pages publication started; verify results. PR #2 stays open. Managed acceptance, private finance connection and production activation remain separately gated. No new builder assignment authorized.
+**Consolidated main — application PRs #3–#12 merged.** [Read merge checkpoint](consolidated-main-checkpoint.md). Main 7c37743 exactly matches accepted Phase 6C tree. Main CI passed (220/220) and synthetic Pages publication succeeded; verified from hosted jobs. PR #2 stays open. Managed acceptance, private finance connection and production activation remain separately gated. No new builder assignment authorized.
 
 ## Prompt history
 
@@ -31,7 +31,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Phase 6C | [phase-6c-financial-schedule.md](phase-6c-financial-schedule.md) | Development accepted after corrections |
 | Phase 6C review | [phase-6c-review-corrections.md](phase-6c-review-corrections.md) | Completed; hosted CI and correction review passed |
 | Phase 6C acceptance | [phase-6c-acceptance.md](phase-6c-acceptance.md) | Development accepted; managed gates remain |
-| Main consolidation | [consolidated-main-checkpoint.md](consolidated-main-checkpoint.md) | Current: application merged; managed and publication verification pending |
+| Main consolidation | [consolidated-main-checkpoint.md](consolidated-main-checkpoint.md) | Current: application merged; CI and synthetic publication verified; managed acceptance pending |
 
 ## Builder workflow
 
