@@ -1,3 +1,7 @@
+# Managed workday · active claim · Codex · managed/native-connection
+
+**NEXT STEP** — Complete launch archive, reviewed intake and remaining managed contracts on #13 at f4492f4a1d746ab0358e9a7dfbe2e140a5439fe7. Synthetic development only.
+
 # Managed connection · implementation review
 
 Codex · 2026-12-14 · claim released · branch `managed/native-connection` from main `7c377437825070f82a5ad91eacd575818c0cda3a`. Verified implementation `9b696685afffa4b0f92552b11990160fdd40f962` with document-serving follow-up `da85800ca23c8e226dabcee3f5260fd2c3ea83aa` on [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13). Registry PR #2 at `e3644154bd0d313fc2bc83727d986064676ffa6f`.
