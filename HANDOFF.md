@@ -1,3 +1,13 @@
+# Operational connection · ready for operator review
+
+Codex · claim released · [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) · managed/native-connection continued from efd510b1d183a479909f7e8f2ece33ffed371cc0 against [PR #2 priorities](https://github.com/huzshk0707/Ops-2.0/blob/e4d7da5f951d890c015ad5e125780b41474b79f7/builder-prompts/operational-launch-priorities.md). Implementation 63a99d40186081c6bdddc47f0a3fba284568494b. Check the PR head for the handoff and final CI.
+
+**NEXT STEP** — ChatGPT and the authorized operator review the [one launch checklist](docs/MANAGED-LAUNCH.md), [checksums](docs/sql/managed/SHA256SUMS) and [connector procedure](docs/CHATGPT-WORKDAY.md). Verify recovery, deployed V1 compatibility, real crosswalks and connector eligibility before approval. Only the operator can install, import, switch the connector and authorize opening. Retain the existing financial implementation.
+
+- Private V1 contacts and rents, linked obligations, admin-reviewed shared imports, time-based Boss greeting and pending-only MCP intake. Original OAuth resource and staff login retained. Direct delivery needs actual host support, consent and separate activation. Paste/file remains available. Launch archive and reversal retain history. No automatic backlog.
+- Local synthetic checks passed during development. Typecheck, guards, 199 application tests, build and bundle isolation. Disposable PostgreSQL 16 with pinned V1, signed MCP transport and Chromium passed four managed and eight workday groups including the approved empty board, duplicate and rejection handling, updates, uncertainty, canonical corrections, rollback and SOD. Hosted CI exercises the complete scoped suite.
+- No production access, remote migration, live import, launch, activation, deployment or merge. Previous entries below are historical.
+
 # Managed launch · implementation for review
 
 Codex · 2026-12-14 · claim released · [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) · branch `managed/native-connection` from main `7c377437825070f82a5ad91eacd575818c0cda3a`. Continued `f4492f4a1d746ab0358e9a7dfbe2e140a5439fe7` against registry `be2281f85838a23fcd4729e923cf7bfbe581a879`. Latest locally verified implementation `dd04ac060b1d218c9fc6eb0e95cf28e194fb45c0`. See the PR for final documentation SHA and hosted results.

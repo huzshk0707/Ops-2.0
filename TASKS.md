@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Planner review of the [consolidated private launch packet](docs/MANAGED-LAUNCH.md) and [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13). Verify backup restoration and V1 compatibility, review permissions and reconcile the private sources before one acceptance and a separately authorized reversible opening. No live operations authorized.
+- **NEXT STEP** — ChatGPT/operator review of the [pending-only connector](docs/CHATGPT-WORKDAY.md), [consolidated private launch packet](docs/MANAGED-LAUNCH.md) and [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13). Verify backup restoration and V1 compatibility, review permissions and reconcile the private sources before one acceptance and a separately authorized reversible opening. No live operations authorized.
 
 ---
 
