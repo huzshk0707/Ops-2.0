@@ -56,16 +56,16 @@ export function formatDualClocks(at: Date = new Date()): DualClockReading {
     new Intl.DateTimeFormat('en-US', {
       timeZone: INDIA_ZONE,
       hour: '2-digit',
-      hour12: false,
+      hourCycle: 'h23',
     }).format(at),
   );
 
   const shiftGreeting =
     istHour >= 18 || istHour < 5
-      ? 'Good evening — Night Shift'
+      ? 'Good evening, Boss'
       : istHour < 12
-        ? 'Good morning — Shift Wrap'
-        : 'Good afternoon — Pre-Shift';
+        ? 'Good morning, Boss'
+        : 'Good afternoon, Boss';
 
   return {
     eastern: {

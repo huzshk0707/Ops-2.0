@@ -81,6 +81,13 @@ const projections = {
 export function statement(confirmed: boolean, managed = false) {
   const columns = Object.entries({
     ...projections,
+    ...(managed
+      ? {
+          people: 'id,display_name,email,phone,contact_verification from public.people',
+          rents:
+            'id,lease_id,amount_usd::text,billing_period,effective_from,effective_to,rent_kind,verification_status from public.rent_schedules',
+        }
+      : {}),
     ...(confirmed
       ? {
           addressees:

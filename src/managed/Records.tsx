@@ -98,6 +98,27 @@ export function Records({
                   {item.kind} · {item.ref} · {item.facts.status}
                 </strong>
                 <p>{item.facts.summary}</p>
+                {(['amountCents', 'rentCents', 'balanceCents'] as const).map((key) => {
+                  const n = item.facts[key];
+                  return typeof n === 'number' && Number.isSafeInteger(n) ? (
+                    <p key={key}>
+                      {{ amountCents: 'Amount', rentCents: 'Rent', balanceCents: 'Balance' }[key]} · USD{' '}
+                      {(n / 100).toFixed(2)}
+                    </p>
+                  ) : null;
+                })}
+                <p>
+                  {[
+                    item.unitId &&
+                      (directory.units.find((u) => u.id === item.unitId)?.unitLabel || item.unitId),
+                    item.facts.start,
+                    item.facts.end,
+                    item.facts.due && 'Due ' + item.facts.due,
+                    item.facts.followUp && 'Follow up ' + item.facts.followUp,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
                 <p>
                   {item.asOf} · v{item.revision}
                 </p>

@@ -21,6 +21,16 @@ export interface Directory {
     phone?: string | null;
     contact_verification?: string;
   }[];
+  rents?: {
+    id: string;
+    lease_id: string;
+    amount_usd: string;
+    billing_period: string;
+    effective_from: string | null;
+    effective_to: string | null;
+    rent_kind: string;
+    verification_status: string;
+  }[];
   leases?: {
     unit_id: string;
     tenancy_id: string | null;

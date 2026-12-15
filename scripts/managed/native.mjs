@@ -107,6 +107,16 @@ export function native(key, send = fetch, workday = false) {
       same(raw.staff);
       const { tasks, cases, directory, references, bills } = await readV1(current, async () => raw);
       const index = (rows) => new Map(rows.map((r) => [r.id, r]));
+      const leases = index(directory.leases);
+      requireOk(
+        Array.isArray(raw.rents) &&
+          raw.rents.length <= 5000 &&
+          index(raw.rents).size === raw.rents.length &&
+          raw.rents.every(
+            (r) => uuid.test(r.id) && leases.has(r.lease_id) && /^\d+\.\d{2}$/.test(r.amount_usd),
+          ),
+      );
+      directory.rents = raw.rents;
       const properties = index(directory.properties),
         units = index(directory.units);
       requireOk(

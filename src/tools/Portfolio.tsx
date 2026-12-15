@@ -313,6 +313,21 @@ export function Portfolio({
               {!row.leases.length && !row.bookings.length && (
                 <p>No linked lease or booking supplied. Verify occupancy separately.</p>
               )}
+              {source.native &&
+                d.tenancies
+                  ?.filter((t) => t.unit_id === row.u?.id && !row.leases.some((l) => l.tenancy_id === t.id))
+                  .map((t) => (
+                    <details key={t.id}>
+                      <summary>Tenancy · {t.status}</summary>
+                      {contacts(d, t.id).map((person) => (
+                        <p key={person.id}>
+                          {[person.display_name, person.contact_verification, person.phone, person.email]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      ))}
+                    </details>
+                  ))}
               {row.leases.map((l, i) => (
                 <details key={i}>
                   <summary>
@@ -323,6 +338,15 @@ export function Portfolio({
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
+                  {d.rents
+                    ?.filter((r) => r.lease_id === l.id)
+                    .map((r) => (
+                      <p key={r.id}>
+                        Rent · USD {r.amount_usd} · {r.billing_period} · {r.rent_kind} ·{' '}
+                        {r.effective_from ?? 'Start unknown'} – {r.effective_to ?? 'End unknown'} ·{' '}
+                        {r.verification_status}
+                      </p>
+                    ))}
                   {contacts(d, l.tenancy_id).map((person) => (
                     <p key={person.id}>
                       {[person.display_name, person.contact_verification, person.phone, person.email]

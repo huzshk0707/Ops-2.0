@@ -1,3 +1,5 @@
+import { importTest } from './import-test.mjs';
+import { connector } from './connector-test.mjs';
 import { chromium } from 'playwright';
 import { serve, origin, verifyWork } from './launch.mjs';
 import { buildWorkActivityIntakePayload } from '../../src/services/v1WriteTransport.ts';
@@ -44,8 +46,10 @@ async function rpc(name, values = [], j = claims) {
   const c = await connect();
   try {
     await c.query(
-      (name === 'ops_workday' || name === 'ops_morning_plan' ? 'begin;' : 'begin read only;') +
-        'set local role authenticated',
+      name === 'ops_proposal_delivery' && j.role === 'oaktown_task_agent'
+        ? 'begin;set local role oaktown_task_agent'
+        : (name === 'ops_workday' || name === 'ops_morning_plan' ? 'begin;' : 'begin read only;') +
+            'set local role authenticated',
     );
     await c.query(
       "select set_config('request.jwt.claims',$1,true),set_config('request.jwt.claim.sub',$2,true)",
@@ -83,6 +87,8 @@ try {
   await install('01_native');
   await install('04_workday');
   await install('05_sources');
+  await install('06_delivery');
+  await install('07_canonical');
   await assert.rejects(prepare('open'));
   await q(
     "insert into ops_managed.reviewers(actor,expires,opening,tasks) values($1,now()+interval '30 minutes',true,true)",
@@ -187,6 +193,7 @@ try {
   page.setDefaultTimeout(6500);
   await page.route('**/*', (r) => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
   const button = (name) => page.getByRole('button', { name, exact: true });
+  let send;
   const items = ['First', 'Second', 'Third'].map((v, i) => ({
     ...proposal,
     ref: 'Browser' + i,
@@ -199,22 +206,57 @@ try {
     await page.getByLabel('Password').fill('test');
     await button('Sign in').click();
     await page.getByText('Private · Reviewed access').waitFor();
+    const discard = { ...proposal, ref: 'Reject1', title: 'Fictional rejected instruction' };
+    const direct = {
+      ...proposal,
+      kind: 'voice',
+      priority: 1,
+      ref: 'Direct1',
+      title: 'Fictional voice instruction',
+    };
+    send = await connector(q, rpc, claims, discard);
+    const pair = await Promise.all([send(direct), send(direct)]);
+    assert.deepEqual(pair[0], pair[1]);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.getByText(/ChatGPT · 2 pending approval/).click();
+    await button('New task · ' + discard.title + ' · ' + discard.ref).click();
+    const staleProposal = await prepare('proposal', {
+      delivery: (await send(discard, true)).id,
+      ref: discard.ref,
+      payload: proposalPayload(discard, day, null, 'RejectedCase'),
+    });
+    await button('Reject delivery').click();
+    await page.getByText(/ChatGPT · 1 pending approval/).waitFor();
+    assert.equal((await send(discard)).status, 'rejected');
+    await assert.rejects(approve(staleProposal), { code: '42501' });
+    await assert.rejects(prepare('proposal', { ...body, ref: discard.ref }));
+    assert.equal(await count(), 0);
+    await button('New task · ' + direct.title + ' · ' + direct.ref).click();
+    await page.getByLabel('Proposed title').fill(items[0].title);
+    await button('Review for approval').click();
+    await button('Approve proposal').click();
+    await page
+      .getByText(/Verified ·/)
+      .first()
+      .waitFor();
+    assert.equal((await send(direct)).status, 'approved');
+    assert.equal(await count(), 1);
     await page.getByTestId('open-intake-capture-btn').click();
     await button('Review ChatGPT proposals').click();
     assert.equal(await button('Load fictional example').count(), 0);
     await page
       .getByLabel('Paste proposal JSON')
-      .fill(JSON.stringify({ schema: 'oaktown.rentals-proposals.v1', day, items }));
+      .fill(JSON.stringify({ schema: 'oaktown.rentals-proposals.v1', day, items: items.slice(1) }));
     await page.getByText(/New task · Third private review/).click();
     await button('Reject proposal').click();
-    assert.equal(await count(), 0);
-    for (const [i, item] of items.slice(0, 2).entries()) {
+    assert.equal(await count(), 1);
+    for (const [i, item] of items.slice(1, 2).entries()) {
       await page.getByText('New task · ' + item.title).click();
       await page.locator('fieldset.ns input[type=checkbox]:visible').check();
       await button('Save this proposal').click();
       await button('Approve proposal').click();
       await page.getByText('Saved and verified · ' + item.ref).waitFor();
-      assert.equal(await count(), i + 1);
+      assert.equal(await count(), i + 2);
     }
     await button('Close capture intake dialog').click();
     await page.getByTestId('approve-sod-primary-btn').click();
@@ -503,7 +545,18 @@ try {
     nextAction: 'Confirm sample',
   };
   const updateBody = { ref: update.ref, payload: proposalPayload(update, day, null, 'UpdateCase') };
-  const changeTask = await approve(await prepare('proposal', updateBody));
+  const { priority: omitted, ...instruction } = update;
+  const delivery = (await send(instruction)).id;
+  const request = { ...updateBody, delivery };
+  const altered = structuredClone(request);
+  altered.payload.export.sources[0].label = 'Replaced evidence';
+  await assert.rejects(prepare('proposal', altered), { code: '42501' });
+  const ready = await prepare('proposal', request);
+  await q("update ops_managed.delivery_grants set expires=now()-interval '1 minute'");
+  await assert.rejects(approve(ready), { code: '42501' });
+  await q("update ops_managed.delivery_grants set expires=now()+interval '10 minutes'");
+  const changeTask = await approve(ready);
+  assert.equal((await send(instruction, true)).status, 'approved');
   await assert.rejects(approve(await prepare('proposal', { ...updateBody, ref: 'ChangedRef' })));
   const archiveBody = {
     id: changeTask.id,
@@ -554,6 +607,7 @@ try {
     await auditBrowser.close();
     await after();
   }
+  await importTest({ q, work, prepare, approve, day, session });
   await archive(await prepare('restore'));
   assert.equal(await count(), start.body.board.length + 4);
   assert.deepEqual(

@@ -4,6 +4,7 @@ import App from '../App';
 import { NativeGuidance } from '../components/SopRail';
 import type { KnowledgeResult } from '../services/brainRead';
 import type { Book, Access } from '../finance/register';
+import { Pending, type Delivery } from './Pending';
 import { Records } from './Records';
 import { ReviewDialog, Workday, type Work, type Commands, type Ticket } from './Workday';
 import { propertyRequest } from '../tools/directoryContract';
@@ -50,11 +51,18 @@ function Private() {
     }
   }
   const [data, show] = useState<Data>();
+  const [inbox, setInbox] = useState<Delivery[]>([]);
+  const generation = useRef(0);
+  function updateInbox(rows: Delivery[] = []) {
+    generation.current++;
+    setInbox(rows);
+  }
   const [stale, mark] = useState(false);
   const [busy, wait] = useState(false);
   const [message, say] = useState('');
   function clear() {
     key.current = '';
+    updateInbox();
     decide(false);
     current.current = undefined;
     report('');
@@ -94,6 +102,7 @@ function Private() {
       const next = await call<Data>('snapshot');
       if (next.deadline <= Date.now()) throw Error();
       mark(false);
+      updateInbox(next.work?.inbox);
       current.current = next;
       show(next);
       report('');
@@ -108,11 +117,20 @@ function Private() {
     if (!data) return;
     const before = key.current;
     const check = () => {
+      const epoch = generation.current;
       if (before === key.current)
-        void call<{ stale: boolean }>('check')
-          .then((r) => mark(r.stale))
+        void call<{ stale: boolean; inbox?: Delivery[] }>('check')
+          .then((r) => {
+            if (epoch === generation.current) {
+              mark(r.stale);
+              updateInbox(r.inbox);
+            }
+          })
           .catch(() => {
-            if (before === key.current) logout();
+            if (before === key.current) {
+              logout();
+              say('Connection unavailable. Sign in again to reload verified records.');
+            }
           });
     };
     const timer = setInterval(check, 30000);
@@ -192,6 +210,7 @@ function Private() {
         { ticket, approved: !recover, confirmation },
       );
       current.current = { ...current.current!, ...next };
+      updateInbox(next.work?.inbox);
       show(current.current);
       report(
         'Verified · ' +
@@ -311,16 +330,37 @@ function Private() {
           commands,
           controls:
             work && directory ? (
-              <Workday
-                work={work}
-                directory={directory}
-                commands={commands}
-                read={workCall}
-                status={status}
-                recover={async (id) => {
-                  await finish(id, undefined, true);
-                }}
-              />
+              <>
+                {work.tasks && (
+                  <Pending
+                    inbox={inbox}
+                    day={work.day}
+                    tasks={[...snapshot.tasks, ...snapshot.archivedTasks]}
+                    commands={commands}
+                    stale={stale}
+                    reject={async (id) => {
+                      // A lost response is resolved only by reading the decision.
+                      await workCall('reject', { id, confirmation: 'REJECT ' + id }).catch(() => undefined);
+                      const saved = await workCall<{ id: string; decision: string }>('decision', { id });
+                      if (saved.id !== id || saved.decision !== 'rejected')
+                        throw Error('Rejection unverified. Refresh records.');
+                      generation.current++;
+                      setInbox((list) => list.filter((row) => row.id !== id));
+                      report('Proposal rejected.');
+                    }}
+                  />
+                )}
+                <Workday
+                  work={work}
+                  directory={directory}
+                  commands={commands}
+                  read={workCall}
+                  status={status}
+                  recover={async (id) => {
+                    await finish(id, undefined, true);
+                  }}
+                />
+              </>
             ) : null,
           stale,
           session,

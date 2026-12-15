@@ -195,7 +195,9 @@ export async function serve(signIn, connect, writes = false, exports = true, loo
       switch (operation) {
         case 'check':
           result = { stale: !(await session.fresh(here.stamp)) };
-          if (session.work && !isDeepStrictEqual(workScope(await session.work('state')), here.scope)) {
+          const state = await session.work?.('state');
+          result.inbox = state?.inbox;
+          if (session.work && !isDeepStrictEqual(workScope(state), here.scope)) {
             await close().catch(() => {});
             return res.writeHead(401).end();
           }
@@ -214,7 +216,16 @@ export async function serve(signIn, connect, writes = false, exports = true, loo
             session.work &&
               here.stamp &&
               !here.saving &&
-              ['context', 'register', 'prepare', 'confirm', 'cancel', 'recover'].includes(action),
+              [
+                'context',
+                'register',
+                'prepare',
+                'confirm',
+                'cancel',
+                'recover',
+                'reject',
+                'decision',
+              ].includes(action),
           );
           if (action === 'prepare' || action === 'confirm') requireOk(await session.fresh(here.stamp));
           if (action !== 'confirm' && action !== 'recover') {

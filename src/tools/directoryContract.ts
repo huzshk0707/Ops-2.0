@@ -8,7 +8,7 @@ import {
 import type { Directory } from '../notices/directory';
 import { normalize, type Form } from './propertyModel';
 
-type Snapshot = Required<Omit<Directory, 'properties' | 'units' | 'aliases'>> & {
+type Snapshot = Required<Omit<Directory, 'properties' | 'units' | 'aliases' | 'rents'>> & {
   properties: RawSupabasePropertyRow[];
   units: RawSupabaseUnitRow[];
   propertyAliases: { property_id: string; alias: string }[];

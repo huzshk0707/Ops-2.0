@@ -37,7 +37,7 @@ declare rel text; n bigint; t regclass;
 begin
  perform ops_managed.identity();
  foreach rel in array array['properties','units','property_aliases','unit_aliases','people','tenancies',
- 'tenancy_people','leases','bookings','renewal_cases','ops_tasks','ops_events','lease_reference_documents','staff_memberships'] loop
+ 'tenancy_people','leases','rent_schedules','bookings','renewal_cases','ops_tasks','ops_events','lease_reference_documents','staff_memberships'] loop
  t:=('public.'||rel)::regclass;
  if not (select relrowsecurity from pg_class where oid=t)
  or not has_table_privilege('authenticated',t,'SELECT')
@@ -68,7 +68,7 @@ with identity as (select current_setting('request.jwt.claims',true)::jsonb j)
 'unitAliases',(select coalesce(jsonb_agg(r order by id),'[]'::jsonb)
       from (select id,unit_id,alias from public.unit_aliases order by id limit 5001) r),
 'people',(select coalesce(jsonb_agg(r order by id),'[]'::jsonb)
-      from (select id,display_name from public.people order by id limit 5001) r),
+      from (select id,display_name,email,phone,contact_verification from public.people order by id limit 5001) r),
 'tenancies',(select coalesce(jsonb_agg(r order by id),'[]'::jsonb)
       from (select id,unit_id,case when move_in_date > (now() at time zone 'America/New_York')::date
     or move_out_date <= (now() at time zone 'America/New_York')::date then 'unknown' else status end status
@@ -97,6 +97,8 @@ with identity as (select current_setting('request.jwt.claims',true)::jsonb j)
     from public.ops_events where entity_type='renewal_case' and event_type='renewal_progress_updated' order by occurred_at desc,id desc limit 1001) r),
 'references',(select coalesce(jsonb_agg(r order by id),'[]'::jsonb)
       from (select id,source_name,page_count,sha256,received_at,drive_file_id from public.lease_reference_documents order by id limit 5001) r),
+'rents',(select coalesce(jsonb_agg(r order by id),'[]'::jsonb)
+      from (select id,lease_id,amount_usd::text,billing_period,effective_from,effective_to,rent_kind,verification_status from public.rent_schedules order by id limit 5001) r),
 'addressees','[]'::jsonb,
       'bills',(select jsonb_build_object(
         'rules',(select coalesce(jsonb_agg(r),'[]') from jsonb_to_recordset(b->'rules')
@@ -125,6 +127,7 @@ with identity as (select current_setting('request.jwt.claims',true)::jsonb j)
  'tenancies',jsonb_array_length(data->'tenancies'),
  'tenancy_people',jsonb_array_length(data->'parties'),
  'leases',jsonb_array_length(data->'leases'),
+ 'rent_schedules',jsonb_array_length(data->'rents'),
  'bookings',jsonb_array_length(data->'bookings'),
  'renewal_cases',jsonb_array_length(data->'cases'),
  'ops_tasks',jsonb_array_length(data->'tasks'),

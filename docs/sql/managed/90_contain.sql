@@ -3,6 +3,10 @@ begin;
 set local lock_timeout='5s';
 do $$
 begin
+ if to_regprocedure('public.ops_proposal_delivery(text,jsonb)') is not null then
+   revoke execute on function public.ops_proposal_delivery(text,jsonb) from oaktown_task_agent;
+   update ops_managed.delivery_grants set expires=clock_timestamp();
+ end if;
  if to_regprocedure('public.ops_workday(text,jsonb)') is not null then
    revoke execute on function public.ops_workday(text,jsonb) from authenticated;
    update ops_managed.reviewers set expires=clock_timestamp();

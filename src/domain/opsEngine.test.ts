@@ -175,3 +175,18 @@ test('SOD review proof, timesheet formatting, 3-item slicer, dual clocks, and Ga
   assert.doesNotMatch(serialized, /\bGary\b/);
   assert.match(serialized, /\bGarry\b/);
 });
+
+test('Boss greeting follows the shift clock in India through midnight', () => {
+  for (const [hour, daypart] of [
+    [0, 'evening'],
+    [4, 'evening'],
+    [5, 'morning'],
+    [11, 'morning'],
+    [12, 'afternoon'],
+    [17, 'afternoon'],
+    [18, 'evening'],
+  ] as const) {
+    const at = new Date(Date.UTC(2026, 11, 14, hour, -330));
+    assert.equal(formatDualClocks(at).india.shiftGreeting, 'Good ' + daypart + ', Boss');
+  }
+});

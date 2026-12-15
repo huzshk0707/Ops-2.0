@@ -5,7 +5,7 @@ set local lock_timeout='3s';
 create table ops_managed.reviewers (
  actor uuid primary key references auth.users, expires timestamptz not null,
  opening boolean not null default false, tasks boolean not null default false,
- operations boolean not null default false, sources boolean not null default false,
+ operations boolean not null default false, sources boolean not null default false, canonical boolean not null default false,
  context_read boolean not null default false, context_properties uuid[] not null default '{}', performer text,
  check(performer is null or length(btrim(performer)) between 1 and 100)
 );
@@ -128,6 +128,17 @@ begin
  select * into strict l from ops_managed.launch for update;
  opened:=l.ticket is not null and l.restored is null;
  ready:=g.performer is not null and ops_managed.performer_ready();
+ if action in ('reject','decision') then
+   if not opened or not g.tasks then raise insufficient_privilege;end if;
+   if action='reject' then
+     if p->>'confirmation' is distinct from 'REJECT '||(p->>'id') then raise insufficient_privilege;end if;
+     update ops_managed.deliveries set decision='rejected',decided=clock_timestamp()
+     where id=(p->>'id')::uuid and actor=v_actor and decision is null;
+   end if;
+   select jsonb_build_object('id',id,'decision',decision,'ticket',ticket) into strict r
+   from ops_managed.deliveries where id=(p->>'id')::uuid and actor=v_actor;
+   return r;
+ end if;
  if action='context' then
   if not g.context_read or not coalesce((p->>'property')::uuid=any(g.context_properties),false) then raise insufficient_privilege;end if;
   return ops_managed.context((p->>'property')::uuid);
@@ -143,6 +154,10 @@ begin
       and applied>(select applied from ops_managed.tickets where id=l.ticket)) then head:=null;end if;
   end if;
   return jsonb_build_object('opening',g.opening and who->>'role'='admin','opened',opened,'tasks',opened and g.tasks,'sources',g.sources,
+   'canonical',g.canonical and g.sources and who->>'role'='admin',
+   'inbox',case when opened and g.tasks then (select coalesce(jsonb_agg(jsonb_build_object(
+     'id',id,'item',item,'received',received) order by received,id),'[]') from ops_managed.deliveries
+     where actor=v_actor and decision is null) else '[]'::jsonb end,
    'operations',g.operations,'context',g.context_read,
    'permissions',encode(sha256(convert_to(to_jsonb(g)::text,'UTF8')),'hex'),'head',head,'day',d,'previous',case when opened and g.tasks then ops_agent_private.plan_latest(d) end,'performer',case when ready then g.performer end,
    'cutoff',l.ticket,'links',(select coalesce(jsonb_object_agg(t.id,x.lease_id),'{}')
@@ -166,6 +181,12 @@ begin
     or (k in ('bill','property','renewal') and not g.operations)
     or (k='sources' and not (g.sources or g.operations)) then raise insufficient_privilege;end if;
    if v_ticket.receipt is null then raise invalid_parameter_value;end if;
+   if k='canonical' then
+    if not (g.canonical and g.sources and who->>'role'='admin') then raise insufficient_privilege;end if;
+    if (select count(*) from ops_managed.import_log i where i.ticket=v_ticket.id and
+      i.fingerprint=encode(sha256(convert_to(ops_managed.import_record(i.kind,i.target)::text,'UTF8')),'hex'))
+      <>(v_ticket.receipt->>'saved')::int then raise serialization_failure;end if;
+   end if;
    if k='sources' and (select count(*) from ops_managed.observations o where o.ticket=v_ticket.id
       and exists(select from jsonb_array_elements(b->'rows') where value-'before'=o.data))<>(v_ticket.receipt->>'saved')::int
     then raise serialization_failure;end if;
@@ -194,6 +215,7 @@ begin
    or b#>'{payload,export,activities}' is distinct from '[]'::jsonb
    or b#>'{payload,accept_clears}' is distinct from '[]'::jsonb
    or coalesce(b#>>'{payload,export,proposals,0,changes,status}','pending') not in ('waiting','pending')) then raise invalid_parameter_value;end if;
+  if k='proposal' then perform ops_managed.check_delivery(v_actor,b);end if;
   if k='proposal' and b#>>'{payload,export,proposals,0,operation}'='update' and
     (b#>'{payload,export,proposals,0,changes}')-'next_action'<>'{}' then raise invalid_parameter_value;end if;
   if k='work' and b ? 'lease' then raise invalid_parameter_value;end if;
@@ -208,6 +230,9 @@ begin
     'expected_approval_id',ops_agent_private.plan_latest(d),'plan',b->'plan'));
    b:=public.ops_morning_plan('review',jsonb_build_object('proposal_id',r->'proposal_id'));
   end if;
+ elsif k='canonical' then
+  if not (g.canonical and g.sources and who->>'role'='admin') then raise insufficient_privilege;end if;
+  if action='prepare' then b:=ops_managed.canonical_preview(b->'rows');end if;
  elsif k='sources' then
   if not g.sources and not g.operations then raise insufficient_privilege;end if;
   if not g.sources and exists(select from jsonb_array_elements(b->'rows') where coalesce(value->>'kind','') not in ('maintenance','listing','lead','application')) then raise insufficient_privilege;end if;
@@ -241,6 +266,11 @@ begin
  elsif k in ('proposal','focus','work') then
   lock table public.ops_tasks in share row exclusive mode;
   outcome:=ops_managed.intake(b, g.performer,d,k='work');
+  if k='proposal' and b?'delivery' then
+    update ops_managed.deliveries set decision='approved',decided=clock_timestamp(),ticket=v_ticket.id
+    where actor=v_actor and id=(b->>'delivery')::uuid and decision is null;
+    if not found then raise serialization_failure;end if;
+  end if;
  elsif k='sod' then
   if p->>'confirmation' is distinct from b->>'confirmation' then raise insufficient_privilege;end if;
   r:=public.ops_morning_plan('approve',jsonb_build_object('proposal_id',b->'proposal_id','review_token',b->'review_token',
@@ -256,6 +286,7 @@ begin
  elsif k='archive' then
   if nullif(btrim(b->>'reason'),'') is null or jsonb_typeof(b->'archive') is distinct from 'boolean' then raise invalid_parameter_value;end if;
   outcome:=public.ops_task_set_archived((b->>'id')::uuid,(b->>'version')::timestamptz,(b->>'archive')::boolean);
+ elsif k='canonical' then outcome:=ops_managed.apply_canonical(b,v_ticket.id);
  else outcome:=ops_managed.operation(k,b,v_ticket.id);
  end if;
  perform ops_managed.identity();

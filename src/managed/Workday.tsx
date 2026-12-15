@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { Directory } from '../notices/directory';
 
 export type Work = {
+  inbox?: import('./Pending').Delivery[];
   opening: boolean;
   opened: boolean;
   cutoff: string | null;
@@ -12,6 +13,7 @@ export type Work = {
   operations: boolean;
   context: boolean;
   sources: boolean;
+  canonical?: boolean;
 };
 export type Ticket = {
   ticket: string;
@@ -63,7 +65,7 @@ export function Workday({
     }
   }
   async function preview(kind: string) {
-    const body = kind === 'sources' ? { rows: JSON.parse(raw) } : {};
+    const body = kind === 'sources' || kind === 'canonical' ? { rows: JSON.parse(raw) } : {};
     const t = await commands.prepare(kind, body);
     type('');
     setTicket(t);
@@ -157,6 +159,11 @@ export function Workday({
               <button disabled={!raw} onClick={() => run(() => preview('sources'))}>
                 Check source rows
               </button>
+              {work.canonical && (
+                <button disabled={!raw} onClick={() => run(() => preview('canonical'))}>
+                  Check canonical rows
+                </button>
+              )}
             </details>
           )}
           <details>
@@ -189,6 +196,9 @@ export function Workday({
                 ? ticket.body.board!.length + ' tasks · ' + ticket.kind + ' shared board'
                 : ticket.body.rows?.length + ' ready · ' + ticket.body.pending?.length + ' pending'}
             </h2>
+            {ticket.kind === 'canonical' && (
+              <p>Changes shared V1 records. Compare each UUID, source and previous value before approval.</p>
+            )}
             {exact && <p>Source obligations stay open. Verify each affected task and its version.</p>}
             <pre className="max-h-[45vh] overflow-auto whitespace-pre-wrap break-all">
               {JSON.stringify(ticket.body, null, 2)}
@@ -228,7 +238,8 @@ export function Workday({
 export function ReviewDialog({ ticket, decide }: { ticket: Ticket; decide: (yes: boolean) => void }) {
   const body = ticket.body;
   const payload = body.payload as
-    { export?: { proposals?: { changes: unknown }[]; activities?: { summary: string }[] } } | undefined;
+    | { export?: { proposals?: { changes: unknown }[]; activities?: { summary: string }[] } }
+    | undefined;
   const change =
     payload?.export?.proposals?.[0]?.changes ??
     payload?.export?.activities?.[0] ??
