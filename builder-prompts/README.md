@@ -6,6 +6,8 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 
 **Consolidated managed real-data connection.** [Read active assignment](managed-real-data-connection.md). Owner authorized connection preparation; base merged main 7c377437825070f82a5ad91eacd575818c0cda3a. Existing V1 database is reused in place. One managed runtime/connection PR, no new features, no production mutations or data imports by builder. Private operator activation remains reviewed separately. **Owner launch clarification:** [Fresh task board and reviewed ChatGPT intake](managed-task-opening.md) is part of the same assignment.
 
+**Latest owner priority:** [Visual acceptance and immediate operational connection](operational-launch-priorities.md). This narrows the remaining assignment; direct ChatGPT pending intake is the intended daily workflow, paste/import is fallback only.
+
 ## Prompt history
 
 | Assignment | File | Status |
@@ -34,6 +36,7 @@ This branch and its dedicated draft PR are a permanent coordination archive, not
 | Main consolidation | [consolidated-main-checkpoint.md](consolidated-main-checkpoint.md) | Application merged; CI and synthetic publication verified |
 | Managed connection | [managed-real-data-connection.md](managed-real-data-connection.md) | Current: private runtime and consolidated operator handoff |
 | Launch task opening | [managed-task-opening.md](managed-task-opening.md) | Required: zero active tasks at cutover; reviewed new intake |
+| Operational launch priorities | [operational-launch-priorities.md](operational-launch-priorities.md) | Current owner direction: UI approved; real data and direct task intake first |
 
 ## Builder workflow
 
