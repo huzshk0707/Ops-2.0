@@ -11,7 +11,7 @@ test('private handoff keeps the Eastern shift across midnight and supplies a val
   ]) {
     const prompt = workdayPrompt(easternDay, new Date(instant));
     assert.match(prompt, /2026-12-13 19:00 through 2026-12-14 05:00/);
-    const raw = prompt.split('\n').find(line => line.startsWith('{'));
+    const raw = prompt.split('\n').find((line) => line.startsWith('{'));
     assert.ok(raw);
     assert.deepEqual(parsePacket(raw, easternDay), example(easternDay));
   }
@@ -81,4 +81,34 @@ test('5A proposal lookup accepts the displayed code as well as the persisted cod
   for (const value of [displayed.id, displayed.code, displayed.taskCode])
     assert.deepEqual(lookup([displayed], value), [displayed]);
   assert.deepEqual(lookup([displayed], 'CAP-TES'), []);
+});
+
+test('private proposals require verified parent IDs and retain exact source text and links', () => {
+  const propertyId = crypto.randomUUID(),
+    unitId = crypto.randomUUID();
+  const tenancyId = crypto.randomUUID(),
+    leaseId = crypto.randomUUID();
+  const linked = { ...row, propertyId, unitId, tenancyId, leaseId, description: 'Review sample' };
+  const packet = (items: unknown[]) => JSON.stringify({ ...base, items });
+  const raw = packet([linked]);
+  assert.throws(() => parsePacket(raw, day));
+  for (const change of [
+    { unitId: undefined },
+    { propertyId: null },
+    { tenancyId: 'unknown' },
+    { workflow: 'maintenance' },
+    { approved: true },
+  ]) {
+    assert.throws(() => parsePacket(packet([{ ...linked, ...change }]), day, true));
+  }
+  const [parsed] = parsePacket(raw, day, true).items;
+  const wire = proposalPayload(parsed, day, crypto.randomUUID(), 'Linked');
+  assert.equal(wire.export.sources[0].evidence_excerpt, linked.excerpt);
+  assert.deepEqual(wire.export.proposals[0].context, {
+    workflow_key: 'renewal',
+    property_id: propertyId,
+    unit_id: unitId,
+    tenancy_id: tenancyId,
+  });
+  assert.throws(() => parsePacket(packet([linked, { ...linked, ref: linked.ref.toUpperCase() }]), day, true));
 });

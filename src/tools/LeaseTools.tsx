@@ -55,6 +55,7 @@ export function LeaseTools({
   const linkedCase = (taskId?: string) => cases.find((r) => taskId && r.linkedTask === taskId)?.id;
   const snapshot = {
     demo: !!source.demo,
+    native: !!source.native,
     actor: source.demo ? actor : source.storageKey.split('.').at(-1),
     properties: d.properties.map((p) => ({
       id: p.id,
@@ -104,7 +105,7 @@ export function LeaseTools({
               bridge?: NoticeSource['bridge'],
             ) => void;
           };
-          frame.openWorkspace(snapshot, initial, source.journal ?? [], source.managed?.bridge);
+          frame.openWorkspace(snapshot, initial, source.journal ?? [], source.managed?.bridge ?? (source.native ? source.bridge : undefined));
         }}
       />
     </div>

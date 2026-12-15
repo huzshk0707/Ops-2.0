@@ -3,18 +3,40 @@ import { directoryItems, type Directory } from '../notices/directory';
 import { contacts, draft, fields, saveDemo, verifyProperty, type Form } from './propertyModel';
 import type { NoticeSource } from '../notices/NoticeStudio';
 
+function Lookup({id,read}:{id:string;read:NonNullable<NoticeSource['lookup']>}) {
+  const [data,show]=useState<Awaited<ReturnType<typeof read>>>();
+  const [status,say]=useState('');
+  useEffect(()=>{
+    if(!data)return;
+    const timer=setTimeout(()=>show(undefined),Math.min(30000,Math.max(0,data.until-Date.now())));
+    return ()=>clearTimeout(timer);
+  },[data]);
+  const result=data && data.until>Date.now() && data.result.property===id ? data.result : null;
+  return <div><button disabled={status==='Checking…'} onClick={async()=>{
+    show(undefined); say('Checking…');
+    try{show(await read(id));say('')}catch{say('Financial lookup unavailable.')}
+  }}>Brain · Financial lookup</button>
+  <span role="status">{status}</span>
+  {result && <div>{result.mortgage} · {result.pending?'Review required':'Reviewed'}
+    {result.loans.map(l=><div key={l.facility}><strong>{l.facility} · {l.group}</strong>
+      {(['lender','scheduledPayment','frequency','outstanding'] as const).map(k=>{
+        const proof=l.evidence[k];
+        return <p key={k}>{k==='scheduledPayment'?'Scheduled payment':k} · {l[k]??'—'} · {proof.state} · {proof.asOf??'Undated'} {proof.sourceRef}</p>
+      })}</div>)}</div>}</div>
+}
+
 function Editor({
   data,
   id,
   save,
   cancel,
-  managed,
+  managed,nativeSave,
 }: {
   data: Directory;
   id?: string;
   save: (result: { id: string; next: Directory; expected: Form }) => void;
   cancel: () => void;
-  managed?: NoticeSource['managed'];
+  managed?: NoticeSource['managed'];nativeSave?:NoticeSource['saveNativeProperty'];
 }) {
   const [initial] = useState(() => ({
     form: draft(data, id),
@@ -34,12 +56,12 @@ function Editor({
           const result = saveDemo(data, id, initial.version, values);
           if (
             confirm(
-              managed
+              nativeSave ? 'Review this change to the private property record?' : managed
                 ? 'Save this reviewed property to Staging? Blank addressee keeps the current entry.'
                 : 'Save this reviewed property in the fictional session? Blank addressee preserves any current entry.',
             )
           )
-            save(managed ? await managed.saveProperty(id, initial.version, values, result.expected) : result);
+            save(nativeSave?await nativeSave(id,initial.version,values,result.expected):managed ? await managed.saveProperty(id, initial.version, values, result.expected) : result);
         } catch (e) {
           report((e as Error).message);
         } finally {
@@ -49,7 +71,7 @@ function Editor({
     >
       <h2>{id ? 'Edit property' : 'Add property'}</h2>
       <div className="ns-grid">
-        {(Object.keys(fields) as (keyof Form)[]).map((k) => (
+        {(Object.keys(fields).filter(k=>!nativeSave||k!=='tenant') as (keyof Form)[]).map((k) => (
           <label key={k}>
             {fields[k]}
             <input
@@ -103,7 +125,7 @@ export function Portfolio({
     if (!pending || !d) return;
     try {
       verifyProperty(d, pending.id, pending.expected);
-      say(source.demo ? 'Saved and verified · fictional session only' : 'Saved and verified in Staging');
+      say(source.demo ? 'Saved and verified · fictional session only' : source.native?'Saved and verified':'Saved and verified in Staging');
     } catch (e) {
       say((e as Error).message);
     }
@@ -165,7 +187,7 @@ export function Portfolio({
       detail.current?.scrollIntoView({ block: 'nearest' });
     });
   }
-  const writable = source.demo ? source.update : source.managed?.bridge.writable;
+  const writable = source.demo ? source.update : source.managed?.bridge.writable||!!source.saveNativeProperty;
   return (
     <div className="ns">
       <div className="ns-row">
@@ -175,14 +197,14 @@ export function Portfolio({
             {d.properties.length} properties · {d.units.length} units / lots ·{' '}
             {source.demo
               ? 'Fictional session'
-              : source.managed
+              : source.native ? writable?'Private · Reviewed edits':'Private · read only' : source.managed
                 ? writable
                   ? 'Staging · reviewed edits'
                   : 'Staging · read only'
                 : 'Read only · linked contacts unavailable'}
           </p>
         </div>
-        {writable && (
+        {writable && !source.native && (
           <button disabled={mode !== 'view'} onClick={() => show('', 'add')}>
             Add property
           </button>
@@ -228,7 +250,7 @@ export function Portfolio({
           {message && <p role="status">{message}</p>}
           {mode !== 'view' && writable ? (
             <Editor
-              managed={source.managed}
+              managed={source.managed} nativeSave={source.saveNativeProperty}
               data={d}
               id={mode === 'edit' ? row?.p.id : undefined}
               cancel={() => edit('view')}
@@ -267,7 +289,7 @@ export function Portfolio({
               <div>
                 Legal landlord · {row.p.landlordEntity || 'Not recorded'}
                 <br />
-                Property addressee · {draft(d, row.p.id).tenant || 'Not recorded'}
+                Property addressee · {source.native?'Verify manually':draft(d, row.p.id).tenant || 'Not recorded'}
               </div>
               <div className="ns-actions">
                 {row.u && (
@@ -275,7 +297,8 @@ export function Portfolio({
                     Review in Notices
                   </button>
                 )}
-                {source.demo && <button onClick={() => onFinance(row.p.id)}>Property profile</button>}
+                {source.lookup && <Lookup key={row.p.id} id={row.p.id} read={source.lookup}/>}
+                {(source.demo || source.profileIds?.includes(row.p.id)) && <button onClick={() => onFinance(row.p.id)}>Property profile</button>}
                 <button onClick={() => openVault(row.u ? { field: 'unit', lookup: row.u.id }
                   : { field: 'property', lookup: row.p.id })}>Secure records</button>
                 {writable && <button onClick={() => show(row.id, 'edit')}>Edit property</button>}
@@ -285,10 +308,26 @@ export function Portfolio({
                   {row.item.source} · {row.item.tenant || 'Verify manually'}
                 </p>
               )}
+              {source.records?.(row.p.id)}
               <h2>Linked records</h2>
               {!row.leases.length && !row.bookings.length && (
                 <p>No linked lease or booking supplied. Verify occupancy separately.</p>
               )}
+              {source.native &&
+                d.tenancies
+                  ?.filter((t) => t.unit_id === row.u?.id && !row.leases.some((l) => l.tenancy_id === t.id))
+                  .map((t) => (
+                    <details key={t.id}>
+                      <summary>Tenancy · {t.status}</summary>
+                      {contacts(d, t.id).map((person) => (
+                        <p key={person.id}>
+                          {[person.display_name, person.contact_verification, person.phone, person.email]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      ))}
+                    </details>
+                  ))}
               {row.leases.map((l, i) => (
                 <details key={i}>
                   <summary>
@@ -299,6 +338,15 @@ export function Portfolio({
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
+                  {d.rents
+                    ?.filter((r) => r.lease_id === l.id)
+                    .map((r) => (
+                      <p key={r.id}>
+                        Rent · USD {r.amount_usd} · {r.billing_period} · {r.rent_kind} ·{' '}
+                        {r.effective_from ?? 'Start unknown'} – {r.effective_to ?? 'End unknown'} ·{' '}
+                        {r.verification_status}
+                      </p>
+                    ))}
                   {contacts(d, l.tenancy_id).map((person) => (
                     <p key={person.id}>
                       {[person.display_name, person.contact_verification, person.phone, person.email]

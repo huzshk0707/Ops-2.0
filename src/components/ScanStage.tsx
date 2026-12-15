@@ -46,6 +46,7 @@ interface ScanStageProps {
   onJumpToFocusTask: (taskId: string) => void;
   onResolveWaiting: (taskId: string) => void;
   onOpenModuleForTask: (mod: OpsModuleId, taskId: string | null, caseId:string) => void;
+  onRevisePlan?: () => void;
   onApproveSodAndFocus: () => void;
   onOpenIntakeCapture?: () => void;
   onInspectTask?: (taskId: string) => void;
@@ -68,7 +69,7 @@ export function ScanStage({
   onJumpToFocusTask,
   onResolveWaiting,
   onOpenModuleForTask,
-  onApproveSodAndFocus,
+  onRevisePlan,onApproveSodAndFocus,
   onOpenIntakeCapture,
   onInspectTask,
   canWrite = true,
@@ -153,6 +154,7 @@ export function ScanStage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {onRevisePlan&&<button className="text-sm text-sky-300" onClick={onRevisePlan}>Revise SOD</button>}
           {onOpenIntakeCapture && (
             <button
               type="button"

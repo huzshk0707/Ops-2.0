@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Final development acceptance of [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) with the [reviewed baseline and private verification gates](docs/PHASE6C.md) reserved for consolidated acceptance.
+- **NEXT STEP** — ChatGPT/operator review of the [pending-only connector](docs/CHATGPT-WORKDAY.md), [consolidated private launch packet](docs/MANAGED-LAUNCH.md) and [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13). Verify backup restoration and V1 compatibility, review permissions and reconcile the private sources before one acceptance and a separately authorized reversible opening. No live operations authorized.
 
 ---
 
