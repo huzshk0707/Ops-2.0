@@ -1,3 +1,13 @@
+# Move-out walkthrough · isolated mobile companion
+
+Codex · 2026-12-16 · branch `feature/move-out-walkthrough` · owner claim released for review. Base `7c377437825070f82a5ad91eacd575818c0cda3a`. Verified feature files at `6ad1ddb24ff22725f83556acdd28713a537b8a30`. The managed connection branch and existing Command Deck are unchanged.
+
+- `node --test walkthrough/walkthrough.test.mjs` passed 9 of 9 in Node 24. Includes fictional layouts, draft recovery, missing files, simulated Drive recovery, case and size checks, revision checks and owner-only access. `node --check < walkthrough/Code.gs` passed. The public fixture contains only fictional records.
+- The standalone HTML uses device storage. The separate Apps Script adapter requires private configuration and a signed-in owner. No live Drive transfer, real-phone recording, deployment, production writes or merge verified here.
+- **NEXT STEP for this branch** — perform the private [phone acceptance checks](walkthrough/README.md) with non-sensitive sample media. Preserve the existing Form as a fallback. The previous main-branch checkpoint follows.
+
+---
+
 # Phase 6C · Financial Schedule and Property Profile
 
 Codex · 2026-12-14 · claim released · [review corrections](https://github.com/huzshk0707/Ops-2.0/blob/19b688b44fe8adbe22285843c20fa81edf429589/builder-prompts/phase-6c-review-corrections.md) on the existing `phase6c/financial-schedule` draft, starting at `1f71deb791d2c2f72d67333fcf128d354ead7593`. Corrected implementation `77141e845bd497e4d64bae719b43cb33092a291c`. Base remains PR #11 at `8294581445568b50b51c48f88d68482849632c10`.
