@@ -1,0 +1,211 @@
+// Standalone Apps Script. Deploy "Execute as me" and "Only myself" for owner testing.
+// Put configuration ONLY in the private project, never in the source repository.
+const SETTINGS = /*CONFIG*/null/*END_CONFIG*/;
+const AREAS = ['Timestamp','Property Address','Room / Area','Walkthrough Videos & Photos','Damage / Notes','Property Drive Folder','Walkthrough ID','Area ID','Revision','Area state','Finished at','Bedrooms','Bathrooms','Original filenames','Unit','City'];
+const api_ = 'https://www.googleapis.com/';
+function ensure_(test, message) { if (!test) throw new Error(message); }
+function guard_() {
+  const who = Session.getActiveUser().getEmail();
+  ensure_(who && who === Session.getEffectiveUser().getEmail(), 'This is a private owner test.');
+  ensure_(SETTINGS && SETTINGS.sheet && SETTINGS.folder && SETTINGS.units?.length,'Set the private tracker, folder and roster before using this app.');
+}
+function doGet() {
+  guard_();
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Oaktown Walkthroughs')
+    .addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover');
+}
+function walkthroughStart() {
+  guard_();
+  const root=DriveApp.getFolderById(SETTINGS.folder);
+  ensure_(!root.isTrashed(),'The inspection folder is in Trash.');
+  const sheet=SpreadsheetApp.openById(SETTINGS.sheet).getSheetByName('Walkthroughs');
+  const units=SETTINGS.units.map(u=>Object.assign({},u));
+  if(sheet && sheet.getLastRow()>1 && sheet.getRange(1,1,1,AREAS.length).getValues()[0].every((v,i)=>v===AREAS[i])){
+    const known=new Map(units.map(u=>[location_(u),u]));
+    const rows=sheet.getRange(2,1,sheet.getLastRow()-1,AREAS.length).getValues();
+    for(const row of rows){
+      const u=known.get(String(row[1])),bed=row[11],bath=row[12];
+      if(u && String(row[14])===u.unit && Number.isInteger(bed) && bed>=0 && bed<=30 &&
+          typeof bath==='number' && Number.isInteger(bath*2) && bath>=0 && bath<=30)Object.assign(u,{bed,bath});
+    }
+  }
+  return {units};
+}
+function locked_(fn) {
+  const lock=LockService.getScriptLock();
+  lock.waitLock(25000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function key_(k) {
+  ensure_(typeof k==='string' && /^[a-f0-9-]{32,36}$/i.test(k),'Invalid walkthrough identifier.');
+  return k;
+}
+function text_(s,max,optional) {
+  ensure_(typeof s==='string' && s.length<=max && (optional || s.trim()), 'Check the area, property or note.');
+  return s.trim();
+}
+function name_(s) { return s.replace(/[\/\\:*?"<>|\x00-\x1f]/g,'-').trim(); }
+function check_(m) {
+  key_(m.job); key_(m.area);
+  text_(m.address,110); text_(m.unit,38,true); text_(m.city,60,true); text_(m.name,56); text_(m.note,3000,true);
+  ensure_(Number.isInteger(m.bed) && m.bed>=0 && m.bed<=30 && Number.isInteger(m.bath*2) && m.bath>=0 && m.bath<=30,'Check room counts.');
+}
+function location_(m) { return name_(m.address+(m.unit?' - Unit '+m.unit:'')); }
+function place_(m) {
+  const root=DriveApp.getFolderById(SETTINGS.folder);
+  ensure_(!root.isTrashed(),'The inspection folder is in Trash.');
+  const name=location_(m), existing=root.getFoldersByName(name);
+  if(!existing.hasNext())return root.createFolder(name);
+  const folder=existing.next();
+  ensure_(!existing.hasNext(),'More than one folder has this address. Resolve the duplicate before uploading.');
+  return folder;
+}
+function drive_(url,method,headers,body,contentType) {
+  ensure_(url.startsWith(api_+'upload/drive/v3/files?')||url.startsWith(api_+'drive/v3/files/'),'Invalid Drive endpoint.');
+  const options={method,followRedirects:false,muteHttpExceptions:true,headers:Object.assign({},headers,{Authorization:'Bearer '+ScriptApp.getOAuthToken()})};
+  if(body!=null)options.payload=body;
+  if(contentType)options.contentType=contentType;
+  try{return UrlFetchApp.fetch(url,options)}
+  catch(e){throw new Error('Could not reach Drive. Keep the original and retry.')}
+}
+function header_(res,key) {
+  const h=res.getAllHeaders(),k=Object.keys(h).find(k=>k.toLowerCase()===key.toLowerCase());
+  return k?String(h[k]):'';
+}
+function safeResponse_(r) {
+  ensure_([200,201].includes(r.getResponseCode()),'Drive could not complete the request ('+r.getResponseCode()+'). Check access and available storage.');
+  return JSON.parse(r.getContentText());
+}
+function load_(key) {
+  return JSON.parse(PropertiesService.getUserProperties().getProperty('upload.'+key_(key))||'null');
+}
+function store_(key,x) {
+  PropertiesService.getUserProperties().setProperty('upload.'+key_(key),JSON.stringify(x));
+}
+function confirm_(item,x) {
+  ensure_(item.id===x.id && item.trashed!==true && Number(item.size)===x.size && item.parents?.includes(x.folder),'Drive could not verify the file and folder.');
+  ensure_(item.appProperties?.walk===x.job && item.appProperties?.area===x.area && item.appProperties?.clip===x.key,'This clip belongs to another room.');
+  return {id:item.id,size:x.size};
+}
+function fields_(){return 'id,size,parents,appProperties,trashed,description';}
+function lookup_(id) {
+  ensure_(typeof id==='string'&&/^[a-zA-Z0-9_-]{10,155}$/.test(id),'Invalid Drive reference.');
+  const r=drive_(api_+'drive/v3/files/'+id+'?fields='+encodeURIComponent(fields_()),'get',{});
+  return r.getResponseCode()===404?null:safeResponse_(r);
+}
+function reply_(response,x) {
+  const code=response.getResponseCode();
+  if(code===308){
+    const match=header_(response,'Range').match(/(?:bytes=)?0-(\d+)/i);
+    x.next=match?Number(match[1])+1:0;store_(x.key,x);
+    return {next:x.next};
+  }
+  if(code===404||code===410){
+    const item=lookup_(x.id);
+    if(item)return confirm_(item,x);
+    x.url=null;x.next=0;store_(x.key,x);
+    throw new Error('The temporary upload expired. Retry to start from the original.');
+  }
+  const result=confirm_(safeResponse_(response),x);
+  x.done=true;delete x.url;store_(x.key,x);
+  return result;
+}
+function beginMedia(m) {
+  guard_();check_(m);key_(m.key);
+  ensure_(Number.isSafeInteger(m.size) && m.size>0 && m.size<=1073741824,'Select a file up to 1 GB.');
+  const original=text_(m.filename,180);
+  const mime=/^(?:video|image)\/[a-zA-Z0-9.+_-]+$/.test(m.type)?m.type:'application/octet-stream';
+  ensure_(mime!=='application/octet-stream'||/\.(heic|heif|jpeg|jpg|png|webp|gif|avif|mp4|m4v|mov|webm|3gp|mkv|avi)$/i.test(original),'Choose a video or a photo.');
+  return locked_(()=>{
+    let x=load_(m.key);
+    if(x){
+      ensure_(x.job===m.job && x.area===m.area && x.size===m.size && x.label===location_(m) && x.original===original,'File selection changed.');
+      if(x.done)return {id:x.id,size:x.size};
+      if(x.url)return reply_(drive_(x.url,'put',{'Content-Range':'bytes */'+x.size},'',x.mime),x);
+    }else{
+      const folder=place_(m),id=safeResponse_(drive_(api_+'drive/v3/files/generateIds?count=1&space=drive','get',{})).ids[0];
+      const extension=original.match(/\.[a-z0-9]{1,8}$/i)?.[0]||'';
+      const stamp=Utilities.formatDate(new Date(),'America/New_York','yyyy-MM-dd_HHmmss');
+      x={id,key:m.key,job:m.job,area:m.area,size:m.size,folder:folder.getId(),label:location_(m),original,mime,
+         name:name_(m.name)+'_'+stamp+'_'+m.key.slice(0,8)+extension,next:0};
+    }
+    const metadata={id:x.id,name:x.name,description:original,parents:[x.folder],mimeType:x.mime,appProperties:{walk:x.job,area:x.area,clip:x.key}};
+    const r=drive_(api_+'upload/drive/v3/files?uploadType=resumable&fields='+encodeURIComponent(fields_()),'post',
+      {'X-Upload-Content-Type':x.mime,'X-Upload-Content-Length':String(x.size)},JSON.stringify(metadata),'application/json; charset=UTF-8');
+    ensure_(r.getResponseCode()===200,'Drive refused the upload session ('+r.getResponseCode()+'). Check Drive API access.');
+    x.url=header_(r,'Location');
+    ensure_(x.url.startsWith(api_+'upload/drive/v3/files?'),'Missing Drive upload session.');
+    store_(m.key,x);return {next:0};
+  });
+}
+function putMedia(key,offset,base64) {
+  guard_();key_(key);
+  ensure_(typeof base64==='string' && base64.length<=4194304,'Invalid chunk.');
+  return locked_(()=>{
+    const x=load_(key);ensure_(x,'Restart this upload.');
+    if(x.done)return {id:x.id,size:x.size};
+    ensure_(x.url && offset===x.next,'Resume this upload to check the last saved byte.');
+    const data=Utilities.base64Decode(base64),end=offset+data.length;
+    ensure_(data.length>0&&end<=x.size&&(end===x.size||data.length%262144===0),'Invalid transfer range.');
+    return reply_(drive_(x.url,'put',{'Content-Range':'bytes '+offset+'-'+(end-1)+'/'+x.size},data,x.mime),x);
+  });
+}
+function tab_() {
+  const book=SpreadsheetApp.openById(SETTINGS.sheet);
+  let sheet=book.getSheetByName('Walkthroughs');
+  if(!sheet){sheet=book.insertSheet('Walkthroughs');sheet.getRange(1,1,1,AREAS.length).setValues([AREAS]).setBackground('#103f34').setFontColor('white').setFontWeight('bold');sheet.setFrozenRows(1);sheet.setColumnWidths(1,6,220)}
+  ensure_(sheet.getRange(1,1,1,AREAS.length).getValues()[0].every((x,i)=>x===AREAS[i]),'The Walkthroughs headers do not match. No changes made to existing rows.');
+  return sheet;
+}
+function rows_(sheet,job){
+  if(sheet.getLastRow()<2)return [];
+  return sheet.getRange(2,1,sheet.getLastRow()-1,AREAS.length).getValues().map((v,i)=>({row:i+2,v})).filter(a=>a.v[6]===job);
+}
+function safeCell_(s){return /^[\s]*[=+@-]/.test(s)?"'"+s:s;}
+function recordArea(m) {
+  guard_();check_(m);
+  ensure_(typeof m.skipped==='boolean'&&Array.isArray(m.files)&&m.files.length<=10&&(m.skipped?(!m.files.length&&!m.note):m.files.length>0),'Check the room media.');
+  ensure_(Number.isInteger(m.rev)&&m.rev>0,'Missing revision.');
+  return locked_(()=>{
+    const sheet=tab_(),rows=rows_(sheet,m.job),prev=rows.find(a=>a.v[7]===m.area);
+    ensure_(!rows.some(a=>a.v[10]),'This walkthrough is already finished.');
+    ensure_(rows.every(a=>a.v[1]===location_(m)&&String(a.v[14])===m.unit&&String(a.v[15])===m.city),'Wrong unit for this walkthrough.');
+    const folder=place_(m),links=[],names=[];
+    for(const file of m.files){
+      const item=lookup_(file.id);
+      ensure_(item&&Number(item.size)>0,'A file is missing from Drive.');
+      confirm_(item,{id:file.id,job:m.job,area:m.area,key:key_(file.key),size:Number(item.size),folder:folder.getId()});
+      const link='https://drive.google.com/open?id='+item.id;
+      ensure_(!links.includes(link),'Duplicate attachment.');
+      links.push(link);names.push(item.description||'')
+    }
+    const row=[new Date(),location_(m),m.name,links.join(', '),m.note,folder.getUrl(),m.job,m.area,m.rev,m.skipped?'N/A':'Uploaded','',m.bed,m.bath,names.join('\n'),m.unit,m.city];
+    if(prev&&prev.v[8]===m.rev){
+      ensure_([1,2,3,4,9,11,12,14,15].every(i=>String(row[i])===String(prev.v[i])),'A newer version is in the tracker. Check before editing.');
+      return {ok:true};
+    }
+    ensure_(m.rev===(prev?Number(prev.v[8])+1:1),'Room revision changed.');
+    const n=prev?prev.row:sheet.getLastRow()+1;
+    if(n>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),100);
+    sheet.getRange(n,15,1,2).setNumberFormat('@');
+    sheet.getRange(n,2,1,5).setNumberFormat('@');
+    sheet.getRange(n,1,1,row.length).setValues([row.map(x=>typeof x==='string'?safeCell_(x):x)]);
+    SpreadsheetApp.flush();
+    const check=sheet.getRange(n,1,1,row.length).getValues()[0];
+    ensure_([3,6,7,8,9].every(i=>check[i]===row[i]),'The tracker did not confirm this entry.');
+    for(const file of m.files)PropertiesService.getUserProperties().deleteProperty('upload.'+file.key);
+    return {ok:true};
+  });
+}
+function finishWalkthrough(job,items){
+  guard_();key_(job);
+  return locked_(()=>{
+    const sheet=tab_(),rows=rows_(sheet,job);
+    ensure_(Array.isArray(items)&&items.length===rows.length&&rows.some(a=>a.v[9]==='Uploaded')&&
+      rows.every(a=>items.some(i=>i.area===a.v[7]&&i.rev===a.v[8])),'Review each room before finishing.');
+    const missing=rows.filter(a=>!a.v[10]).map(a=>'K'+a.row);
+    if(missing.length)sheet.getRangeList(missing).setValue(new Date());
+    SpreadsheetApp.flush();
+    return {ok:rows_(sheet,job).every(a=>!!a.v[10])};
+  })
+}
