@@ -371,7 +371,7 @@ function help(){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b||busy)return;const {act,id}=b.dataset;
- const actions={newguest:()=>{if(guestBookmark){forceNew=true;layout(inventory[0])}},home:()=>{query=filter='';shown=20;home()},reset:()=>{query=filter='';shown=20;home()},more:()=>{shown+=20;results()},history:historyView,select:()=>selectUnit(id),unit:()=>unitForm(),related:()=>unitForm(session.p),overview:()=>overview(),review,add:addArea,addnamed:()=>insertArea(id),job:()=>overview(state.jobs.find(j=>j.id===id)),room:()=>openRoom(session.rooms.find(r=>r.id===id)),close:()=>$('modal').close(),help,
+ const actions={newguest:()=>{if(guestBookmark){forceNew=true;query=filter='';shown=20;home()}},home:()=>{query=filter='';shown=20;home()},reset:()=>{query=filter='';shown=20;home()},more:()=>{shown+=20;results()},history:historyView,select:()=>selectUnit(id),unit:()=>unitForm(),related:()=>unitForm(session.p),overview:()=>overview(),review,add:addArea,addnamed:()=>insertArea(id),job:()=>overview(state.jobs.find(j=>j.id===id)),room:()=>openRoom(session.rooms.find(r=>r.id===id)),close:()=>$('modal').close(),help,
  filter:()=>modal('Filter by city',`<div class="chips">${button('city','All cities','','','')}${[...new Set(allUnits().map(p=>p.city).filter(Boolean))].sort().map(c=>button('city',c,'','',c)).join('')}</div>`),
  city:()=>{filter=id;shown=20;home()},videos:()=>$('videos').click(),record:()=>$('record').click(),photo:()=>$('photo').click(),
  remove:()=>eraseFile(id),preview:()=>showFile(id),save:()=>finishRoom(),skip:()=>finishRoom(true),finish:complete,export:downloadSummary};
