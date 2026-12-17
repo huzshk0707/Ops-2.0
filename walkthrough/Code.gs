@@ -14,8 +14,9 @@ function guestGate_(token) {
   try { grant=JSON.parse(raw||'null'); } catch (_) {}
   const now=Date.now();
   ensure_(grant && typeof grant.hash==='string' && /^[a-f0-9]{64}$/.test(grant.hash) &&
-    Number.isSafeInteger(grant.expires) && grant.expires>now && grant.expires<=now+259200000 &&
-    typeof grant.job==='string' && /^[a-f0-9]{32}$/.test(grant.job),GUEST_DENIED);
+    ((grant.permanent===true && grant.expires===null && typeof grant.id==='string' && /^[a-f0-9]{32}$/.test(grant.id)) ||
+     (Number.isSafeInteger(grant.expires) && grant.expires>now && grant.expires<=now+259200000 &&
+      typeof grant.job==='string' && /^[a-f0-9]{32}$/.test(grant.job))),GUEST_DENIED);
   const hex=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,token)
     .map(b=>(b&255).toString(16).padStart(2,'0')).join('');
   let different=0;
@@ -23,7 +24,7 @@ function guestGate_(token) {
   ensure_(!different,GUEST_DENIED);
   const unit=SETTINGS?.units?.find(u=>u.id===grant.unitId);
   ensure_(unit && SETTINGS.sheet && SETTINGS.folder,GUEST_DENIED);
-  return {job:grant.job,unit};
+  return grant.permanent===true?{permanent:true,id:grant.id,unit}:{job:grant.job,unit};
 }
 function guard_(token) {
   if(GUEST_MODE)return guestGate_(token);
@@ -42,7 +43,8 @@ function walkthroughStart(token) {
   const grant=guard_(token);
   if(grant){
     const {id,address,unit,city,bed,bath}=grant.unit;
-    return {job:grant.job,units:[{id,address,unit,city,bed,bath}]};
+    const result={units:[{id,address,unit,city,bed,bath}]};
+    return grant.permanent?Object.assign(result,{bookmark:grant.id}):Object.assign(result,{job:grant.job});
   }
   const root=DriveApp.getFolderById(SETTINGS.folder);
   ensure_(!root.isTrashed(),'The inspection folder is in Trash.');
@@ -59,10 +61,40 @@ function walkthroughStart(token) {
   }
   return {units};
 }
+function guestJobs_(grant) {
+  return JSON.parse(PropertiesService.getScriptProperties().getProperty('guestJobs.'+grant.id)||'[]');
+}
+function guestNewInspection(unitId,token) {
+  ensure_(GUEST_MODE,GUEST_DENIED);
+  const grant=guestGate_(token);
+  ensure_(grant.permanent && unitId===grant.unit.id,GUEST_DENIED);
+  return locked_(()=>{
+    const props=PropertiesService.getScriptProperties(), jobs=guestJobs_(grant), now=Date.now(),
+      active=jobs.filter(x=>x[1]>now);
+    ensure_(active.length<30 && active.filter(x=>x[1]-604800000>now-86400000).length<4,'This bookmark has reached its new-inspection limit for now.');
+    for(const [job,end] of jobs)if(end<=now){
+      const usageKey='guestUsage.'+job;
+      const use=JSON.parse(props.getProperty(usageKey)||'null');
+      if(use)for(const file of use.files)PropertiesService.getUserProperties().deleteProperty('upload.'+file[0]);
+      props.deleteProperty(usageKey);
+    }
+    const job=key_(Utilities.getUuid().toLowerCase().replace(/-/g,''));
+    active.push([job,now+604800000]);
+    props.setProperty('guestJobs.'+grant.id,JSON.stringify(active));
+    return {job};
+  });
+}
+function guestJobScope_(grant,job){
+  if(!grant)return grant;
+  if(!grant.permanent){ensure_(job===grant.job,GUEST_DENIED);return grant;}
+  ensure_(guestJobs_(grant).some(x=>x[0]===job && x[1]>Date.now()),GUEST_DENIED);
+  return {job,unit:grant.unit};
+}
 function guestScope_(grant,m){
-  if(!grant)return;
-  const u=grant.unit;
-  ensure_(m.job===grant.job && m.address===u.address && m.unit===u.unit && m.city===u.city,GUEST_DENIED);
+  if(!grant)return grant;
+  const scoped=guestJobScope_(grant,m.job),u=scoped.unit;
+  ensure_(m.address===u.address && m.unit===u.unit && m.city===u.city,GUEST_DENIED);
+  return scoped;
 }
 // Call under the script lock. A retry reuses its reservation, including after tracker confirmation.
 function guestReserve_(grant,m,file){
@@ -164,7 +196,7 @@ function reply_(response,x) {
   return result;
 }
 function beginMedia(m,token) {
-  const grant=guard_(token);check_(m);key_(m.key);guestScope_(grant,m);
+  const auth=guard_(token);check_(m);key_(m.key);const grant=guestScope_(auth,m);
   ensure_(Number.isSafeInteger(m.size) && m.size>0 && m.size<=1073741824,'Select a file up to 1 GB.');
   const original=text_(m.filename,180);
   const mime=/^(?:video|image)\/[a-zA-Z0-9.+_-]+$/.test(m.type)?m.type:'application/octet-stream';
@@ -197,7 +229,7 @@ function putMedia(key,offset,base64,token) {
   ensure_(typeof base64==='string' && base64.length<=4194304,'Invalid chunk.');
   return locked_(()=>{
     const x=load_(key);ensure_(x,'Restart this upload.');
-    if(grant)ensure_(x.job===grant.job && x.label===location_(grant.unit),GUEST_DENIED);
+    if(grant){guestJobScope_(grant,x.job);ensure_(x.label===location_(grant.unit),GUEST_DENIED);}
     if(x.done)return {id:x.id,size:x.size};
     ensure_(x.url && offset===x.next,'Resume this upload to check the last saved byte.');
     const data=Utilities.base64Decode(base64),end=offset+data.length;
@@ -218,7 +250,7 @@ function rows_(sheet,job){
 }
 function safeCell_(s){return /^[\s]*[=+@-]/.test(s)?"'"+s:s;}
 function recordArea(m,token) {
-  const grant=guard_(token);check_(m);guestScope_(grant,m);
+  const auth=guard_(token);check_(m);const grant=guestScope_(auth,m);
   ensure_(typeof m.skipped==='boolean'&&Array.isArray(m.files)&&m.files.length<=10&&(m.skipped?(!m.files.length&&!m.note):m.files.length>0),'Check the room media.');
   ensure_(Number.isInteger(m.rev)&&m.rev>0,'Missing revision.');
   return locked_(()=>{
@@ -255,7 +287,7 @@ function recordArea(m,token) {
 }
 function finishWalkthrough(job,items,token){
   const grant=guard_(token);key_(job);
-  if(grant)ensure_(job===grant.job,GUEST_DENIED);
+  guestJobScope_(grant,job);
   return locked_(()=>{
     const sheet=tab_(),rows=rows_(sheet,job);
     ensure_(Array.isArray(items)&&items.length===rows.length&&rows.some(a=>a.v[9]==='Uploaded')&&
