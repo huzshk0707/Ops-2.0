@@ -4,18 +4,46 @@ const SETTINGS = /*CONFIG*/null/*END_CONFIG*/;
 const AREAS = ['Timestamp','Property Address','Room / Area','Walkthrough Videos & Photos','Damage / Notes','Property Drive Folder','Walkthrough ID','Area ID','Revision','Area state','Finished at','Bedrooms','Bathrooms','Original filenames','Unit','City'];
 const api_ = 'https://www.googleapis.com/';
 function ensure_(test, message) { if (!test) throw new Error(message); }
-function guard_() {
+// Leave false in the owner project. Turn on only in a separate guest project.
+const GUEST_MODE = false;
+const GUEST_DENIED = 'This inspection link is invalid or expired. Ask Oaktown Rentals for a new one.';
+function guestGate_(token) {
+  ensure_(typeof token==='string' && /^[a-f0-9]{64}$/.test(token),GUEST_DENIED);
+  const raw=PropertiesService.getScriptProperties().getProperty('GUEST_LINK');
+  let grant;
+  try { grant=JSON.parse(raw||'null'); } catch (_) {}
+  const now=Date.now();
+  ensure_(grant && typeof grant.hash==='string' && /^[a-f0-9]{64}$/.test(grant.hash) &&
+    Number.isSafeInteger(grant.expires) && grant.expires>now && grant.expires<=now+259200000 &&
+    typeof grant.job==='string' && /^[a-f0-9]{32}$/.test(grant.job),GUEST_DENIED);
+  const hex=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,token)
+    .map(b=>(b&255).toString(16).padStart(2,'0')).join('');
+  let different=0;
+  for(let i=0;i<64;i++)different|=hex.charCodeAt(i)^grant.hash.charCodeAt(i);
+  ensure_(!different,GUEST_DENIED);
+  const unit=SETTINGS?.units?.find(u=>u.id===grant.unitId);
+  ensure_(unit && SETTINGS.sheet && SETTINGS.folder,GUEST_DENIED);
+  return {job:grant.job,unit};
+}
+function guard_(token) {
+  if(GUEST_MODE)return guestGate_(token);
   const who = Session.getActiveUser().getEmail();
   ensure_(who && who === Session.getEffectiveUser().getEmail(), 'This is a private owner test.');
   ensure_(SETTINGS && SETTINGS.sheet && SETTINGS.folder && SETTINGS.units?.length,'Set the private tracker, folder and roster before using this app.');
 }
 function doGet() {
-  guard_();
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Oaktown Walkthroughs')
+  if(!GUEST_MODE)guard_();
+  const page=HtmlService.createHtmlOutputFromFile('Index');
+  if(GUEST_MODE)page.setContent(page.getContent().replace('const guestMode=false;', 'const guestMode=true;'));
+  return page.setTitle('Oaktown Walkthroughs')
     .addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover');
 }
-function walkthroughStart() {
-  guard_();
+function walkthroughStart(token) {
+  const grant=guard_(token);
+  if(grant){
+    const {id,address,unit,city,bed,bath}=grant.unit;
+    return {job:grant.job,units:[{id,address,unit,city,bed,bath}]};
+  }
   const root=DriveApp.getFolderById(SETTINGS.folder);
   ensure_(!root.isTrashed(),'The inspection folder is in Trash.');
   const sheet=SpreadsheetApp.openById(SETTINGS.sheet).getSheetByName('Walkthroughs');
@@ -30,6 +58,31 @@ function walkthroughStart() {
     }
   }
   return {units};
+}
+function guestScope_(grant,m){
+  if(!grant)return;
+  const u=grant.unit;
+  ensure_(m.job===grant.job && m.address===u.address && m.unit===u.unit && m.city===u.city,GUEST_DENIED);
+}
+// Call under the script lock. A retry reuses its reservation, including after tracker confirmation.
+function guestReserve_(grant,m,file){
+  if(!grant)return;
+  const props=PropertiesService.getScriptProperties(), key='guestUsage.'+grant.job;
+  const use=JSON.parse(props.getProperty(key)||'{"areas":[],"files":[]}');
+  if(!use.areas.includes(m.area)){
+    ensure_(use.areas.length<24,'This link allows up to 24 areas.');
+    use.areas.push(m.area);
+  }
+  if(file){
+    const known=use.files.find(x=>x[0]===m.key);
+    if(known)ensure_(known[1]===m.area&&known[2]===m.size,'File selection changed.');
+    else{
+      ensure_(use.files.length<40 && use.files.filter(x=>x[1]===m.area).length<10 &&
+        use.files.reduce((n,x)=>n+x[2],0)+m.size<=3221225472,'This inspection link reached its media limit.');
+      use.files.push([m.key,m.area,m.size]);
+    }
+  }
+  props.setProperty(key,JSON.stringify(use));
 }
 function locked_(fn) {
   const lock=LockService.getScriptLock();
@@ -110,13 +163,14 @@ function reply_(response,x) {
   x.done=true;delete x.url;store_(x.key,x);
   return result;
 }
-function beginMedia(m) {
-  guard_();check_(m);key_(m.key);
+function beginMedia(m,token) {
+  const grant=guard_(token);check_(m);key_(m.key);guestScope_(grant,m);
   ensure_(Number.isSafeInteger(m.size) && m.size>0 && m.size<=1073741824,'Select a file up to 1 GB.');
   const original=text_(m.filename,180);
   const mime=/^(?:video|image)\/[a-zA-Z0-9.+_-]+$/.test(m.type)?m.type:'application/octet-stream';
   ensure_(mime!=='application/octet-stream'||/\.(heic|heif|jpeg|jpg|png|webp|gif|avif|mp4|m4v|mov|webm|3gp|mkv|avi)$/i.test(original),'Choose a video or a photo.');
   return locked_(()=>{
+    guestReserve_(grant,m,true);
     let x=load_(m.key);
     if(x){
       ensure_(x.job===m.job && x.area===m.area && x.size===m.size && x.label===location_(m) && x.original===original,'File selection changed.');
@@ -138,11 +192,12 @@ function beginMedia(m) {
     store_(m.key,x);return {next:0};
   });
 }
-function putMedia(key,offset,base64) {
-  guard_();key_(key);
+function putMedia(key,offset,base64,token) {
+  const grant=guard_(token);key_(key);
   ensure_(typeof base64==='string' && base64.length<=4194304,'Invalid chunk.');
   return locked_(()=>{
     const x=load_(key);ensure_(x,'Restart this upload.');
+    if(grant)ensure_(x.job===grant.job && x.label===location_(grant.unit),GUEST_DENIED);
     if(x.done)return {id:x.id,size:x.size};
     ensure_(x.url && offset===x.next,'Resume this upload to check the last saved byte.');
     const data=Utilities.base64Decode(base64),end=offset+data.length;
@@ -162,11 +217,12 @@ function rows_(sheet,job){
   return sheet.getRange(2,1,sheet.getLastRow()-1,AREAS.length).getValues().map((v,i)=>({row:i+2,v})).filter(a=>a.v[6]===job);
 }
 function safeCell_(s){return /^[\s]*[=+@-]/.test(s)?"'"+s:s;}
-function recordArea(m) {
-  guard_();check_(m);
+function recordArea(m,token) {
+  const grant=guard_(token);check_(m);guestScope_(grant,m);
   ensure_(typeof m.skipped==='boolean'&&Array.isArray(m.files)&&m.files.length<=10&&(m.skipped?(!m.files.length&&!m.note):m.files.length>0),'Check the room media.');
   ensure_(Number.isInteger(m.rev)&&m.rev>0,'Missing revision.');
   return locked_(()=>{
+    guestReserve_(grant,m,false);
     const sheet=tab_(),rows=rows_(sheet,m.job),prev=rows.find(a=>a.v[7]===m.area);
     ensure_(!rows.some(a=>a.v[10]),'This walkthrough is already finished.');
     ensure_(rows.every(a=>a.v[1]===location_(m)&&String(a.v[14])===m.unit&&String(a.v[15])===m.city),'Wrong unit for this walkthrough.');
@@ -197,8 +253,9 @@ function recordArea(m) {
     return {ok:true};
   });
 }
-function finishWalkthrough(job,items){
-  guard_();key_(job);
+function finishWalkthrough(job,items,token){
+  const grant=guard_(token);key_(job);
+  if(grant)ensure_(job===grant.job,GUEST_DENIED);
   return locked_(()=>{
     const sheet=tab_(),rows=rows_(sheet,job);
     ensure_(Array.isArray(items)&&items.length===rows.length&&rows.some(a=>a.v[9]==='Uploaded')&&
