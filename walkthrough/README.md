@@ -42,3 +42,7 @@ Guest scope is one inspection and one unit. The property list and other inspecti
 ### Permanent private bookmark
 
 In the guest project only, set the private grant to `{"hash":"...","permanent":true,"expires":null,"id":"...","unitId":"..."}`. Use a fresh random 32-hex ID instead of the expiring grant's job field. The URL uses the same `#key=` format and does not expire automatically. Only provide it to the intended recipient; a forwarded copy works until the owner removes or replaces the grant. Each new inspection gets a separate server-issued ID and can be edited for seven days. Up to four new inspections per day, at most 30 currently writable, each retaining the same upload limits. The bookmark remains valid for new inspections beyond these draft windows. This one-unit test is not a broader staff rollout; confirm access scope and a signed-out phone media upload first.
+
+### Approved roster on a permanent bookmark
+
+Add `"allUnits":true` to the private permanent grant only when the owner has approved the configured roster for the key holder. Keep `unitId` pointing to the original test unit so any previously opened legacy test inspections still resolve. A new inspection is bound server-side to the selected unit ID, and cannot be retargeted by editing an address or sending another unit's media. Do not put the private roster in source control or change Drive or Sheets sharing. The bare URL still denies access.
