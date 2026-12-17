@@ -10,7 +10,8 @@ const other={id:'other',address:'OTHER TEST PROPERTY',unit:'',city:'Test',bed:1,
 function setup(change={},guest=true){
  const hash=createHash('sha256').update(token).digest('hex');
  const props=new Map([['GUEST_LINK',JSON.stringify({hash,job,unitId:unit.id,expires:Date.now()+60000,...change})]]);
- const ctx=vm.createContext({Utilities:{DigestAlgorithm:{SHA_256:'sha256'},computeDigest:(a,x)=>[...createHash(a).update(x).digest()]},
+ let sequence=0;
+ const ctx=vm.createContext({LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},Utilities:{getUuid:()=>String(++sequence).padStart(32,'0'),DigestAlgorithm:{SHA_256:'sha256'},computeDigest:(a,x)=>[...createHash(a).update(x).digest()]},
    PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>props.set(k,v)})},
    HtmlService:{createHtmlOutputFromFile:()=>({value:'const guestMode=false;',getContent(){return this.value},setContent(v){this.value=v;return this},setTitle(){return this},addMetaTag(){return this}})},
    Session:{getActiveUser:()=>({getEmail:()=>''}),getEffectiveUser:()=>({getEmail:()=>'owner@example.test'})}});
@@ -53,4 +54,20 @@ test('owner configuration stays private even if a guest token is supplied',()=>{
  const {ctx}=setup({},false);
  assert.throws(()=>ctx.walkthroughStart(token),/private owner test/);
  assert.throws(()=>ctx.doGet(),/private owner test/);
+});
+
+test('permanent bookmark makes separate, limited inspections without expiring the bookmark',()=>{
+ const id='f'.repeat(32),{ctx,props}=setup({permanent:true,expires:null,id});
+ const start=JSON.parse(JSON.stringify(ctx.walkthroughStart(token)));
+ assert.deepEqual(start,{bookmark:id,units:[unit]});
+ assert.throws(()=>ctx.guestNewInspection(other.id,token),/invalid or expired/);
+ const first=ctx.guestNewInspection(unit.id,token).job,second=ctx.guestNewInspection(unit.id,token).job;
+ assert.notEqual(first,second);
+ assert.equal(ctx.guestJobScope_(ctx.guestGate_(token),first).job,first);
+ assert.equal(ctx.guestJobScope_(ctx.guestGate_(token),second).job,second);
+ assert.throws(()=>ctx.finishWalkthrough(job,[],token),/invalid or expired/);
+ ctx.guestNewInspection(unit.id,token);ctx.guestNewInspection(unit.id,token);
+ assert.throws(()=>ctx.guestNewInspection(unit.id,token),/limit/);
+ props.delete('GUEST_LINK');
+ assert.throws(()=>ctx.walkthroughStart(token),/invalid or expired/);
 });
