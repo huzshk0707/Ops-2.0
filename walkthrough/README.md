@@ -30,3 +30,11 @@ The app uses the existing spreadsheet and root folder. The first recorded area c
 4. Verify a different account cannot open the app. Leave the original Form available during acceptance.
 
 Files use 3 MiB chunks through Apps Script into private Drive resumable sessions, up to ten files per room and 1 GiB per file. Phone storage, Apps Script quotas and network conditions can limit large transfers. The app reads the server's confirmed byte count on retry. Keep the page open while sending. Device-only testing, mock service tests, and live mobile acceptance are separate checks.
+
+## No-Gmail guest links (separate project only)
+
+Do not change the existing owner deployment or Form. Set up a **separate** Apps Script project with a single verified unit in the private configuration, the approved spreadsheet and folder, and a private script property named `GUEST_LINK`. Set `GUEST_MODE = true` only in that separate project. Keep the GitHub configuration null and guest mode off.
+
+The property value is JSON with `hash` (lower-case SHA-256 hex of a cryptographically random 32-byte token encoded as 64 lowercase hex characters), `job` (a separate random 16-byte value rendered as 32 lowercase hex characters; use a fresh value per inspection), `unitId` (the verified private unit ID), and `expires` (UTC Unix epoch milliseconds; max 72 hours ahead). The owner-only project must never receive this setting. Launch the guest project as the deploying user with anonymous web app access. Send the `/exec#key=<token>` URL privately, never log or commit it, and never send it to staff before signed-out acceptance. Opening the bare URL must load only the shell; guest RPCs must deny it without the token. Remove `GUEST_LINK` to revoke it. The link is a bearer credential: a forwarded copy works until expiration or revocation. Browser drafts are device-specific.
+
+Guest scope is one inspection and one unit. The property list and other inspections are not available. Limits: 24 areas, up to 10 attachments per area and 40 per inspection, up to 1 GiB per file and 3 GiB reserved across the link. The existing tracker and Drive ACLs are not changed. Test real signed-out mobile upload and denial without a valid link before handoff.
