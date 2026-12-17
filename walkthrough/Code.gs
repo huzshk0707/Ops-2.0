@@ -24,7 +24,8 @@ function guestGate_(token) {
   ensure_(!different,GUEST_DENIED);
   const unit=SETTINGS?.units?.find(u=>u.id===grant.unitId);
   ensure_(unit && SETTINGS.sheet && SETTINGS.folder,GUEST_DENIED);
-  return grant.permanent===true?{permanent:true,id:grant.id,unit}:{job:grant.job,unit};
+  // Full roster is explicit and is available only after a valid permanent key.
+  return grant.permanent===true?{permanent:true,id:grant.id,unit,units:grant.allUnits===true?SETTINGS.units:[unit]}:{job:grant.job,unit};
 }
 function guard_(token) {
   if(GUEST_MODE)return guestGate_(token);
@@ -42,8 +43,7 @@ function doGet() {
 function walkthroughStart(token) {
   const grant=guard_(token);
   if(grant){
-    const {id,address,unit,city,bed,bath}=grant.unit;
-    const result={units:[{id,address,unit,city,bed,bath}]};
+    const result={units:(grant.units||[grant.unit]).map(({id,address,unit,city,bed,bath})=>({id,address,unit,city,bed,bath}))};
     return grant.permanent?Object.assign(result,{bookmark:grant.id}):Object.assign(result,{job:grant.job});
   }
   const root=DriveApp.getFolderById(SETTINGS.folder);
@@ -67,7 +67,7 @@ function guestJobs_(grant) {
 function guestNewInspection(unitId,token) {
   ensure_(GUEST_MODE,GUEST_DENIED);
   const grant=guestGate_(token);
-  ensure_(grant.permanent && unitId===grant.unit.id,GUEST_DENIED);
+  ensure_(grant.permanent && typeof unitId==='string' && grant.units.some(u=>u.id===unitId),GUEST_DENIED);
   return locked_(()=>{
     const props=PropertiesService.getScriptProperties(), jobs=guestJobs_(grant), now=Date.now(),
       active=jobs.filter(x=>x[1]>now);
@@ -79,7 +79,7 @@ function guestNewInspection(unitId,token) {
       props.deleteProperty(usageKey);
     }
     const job=key_(Utilities.getUuid().toLowerCase().replace(/-/g,''));
-    active.push([job,now+604800000]);
+    active.push([job,now+604800000,unitId]);
     props.setProperty('guestJobs.'+grant.id,JSON.stringify(active));
     return {job};
   });
@@ -87,8 +87,10 @@ function guestNewInspection(unitId,token) {
 function guestJobScope_(grant,job){
   if(!grant)return grant;
   if(!grant.permanent){ensure_(job===grant.job,GUEST_DENIED);return grant;}
-  ensure_(guestJobs_(grant).some(x=>x[0]===job && x[1]>Date.now()),GUEST_DENIED);
-  return {job,unit:grant.unit};
+  const match=guestJobs_(grant).find(x=>x[0]===job && x[1]>Date.now());
+  const unit=match && grant.units.find(u=>u.id===(match[2]||grant.unit.id));
+  ensure_(unit,GUEST_DENIED);
+  return {job,unit};
 }
 function guestScope_(grant,m){
   if(!grant)return grant;
@@ -229,7 +231,7 @@ function putMedia(key,offset,base64,token) {
   ensure_(typeof base64==='string' && base64.length<=4194304,'Invalid chunk.');
   return locked_(()=>{
     const x=load_(key);ensure_(x,'Restart this upload.');
-    if(grant){guestJobScope_(grant,x.job);ensure_(x.label===location_(grant.unit),GUEST_DENIED);}
+    if(grant){const scoped=guestJobScope_(grant,x.job);ensure_(x.label===location_(scoped.unit),GUEST_DENIED);}
     if(x.done)return {id:x.id,size:x.size};
     ensure_(x.url && offset===x.next,'Resume this upload to check the last saved byte.');
     const data=Utilities.base64Decode(base64),end=offset+data.length;
