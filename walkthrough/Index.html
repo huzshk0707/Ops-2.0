@@ -13,6 +13,7 @@ dialog{border:1px solid var(--line);border-radius:22px;padding:0;width:min(490px
 @media(max-width:650px){.wrap{width:calc(100% - 32px)}.bar{height:66px}.brand{font-size:1.27rem;gap:8px}.brand svg{width:32px;height:37px}.brand small{font-size:.62rem;letter-spacing:2.5px}.nav{gap:4px}.nav button{font-size:.88rem;padding:8px;min-height:43px}.nav .line,.desk{display:none}.nav .round{width:36px}.nav .ic{width:20px}.hero .wrap{min-height:178px;align-items:flex-start}.intro{padding:23px 0 33px}.intro p{font-size:.94rem;margin-top:10px;max-width:52%;line-height:1.36}.intro h1{font-size:clamp(1.85rem,8.2vw,2.25rem);letter-spacing:-1.05px}.caps{font-size:.73rem;letter-spacing:1.3px;margin-bottom:8px}.scene{width:53%;right:-26px;max-height:99px}.tools{gap:8px;margin:17px 0}.search{min-height:52px;padding:0 12px;gap:9px}.tools button{min-height:52px;width:52px;padding:0}.tools button .ic{width:24px}.search input{padding:12px 0}.sectionhead{margin:16px 0 8px}.sectionhead h2,h2{font-size:1.16rem}.sectionhead .textbtn{font-size:.88rem}.listrow{gap:11px;padding:15px 13px}.tile{width:42px;height:42px;border-radius:12px}.tile .ic{width:22px;height:22px}.info strong{font-size:1rem}.sub{font-size:.87rem}.stat{font-size:.81rem;min-width:auto;flex-direction:column;align-items:flex-start;gap:2px}.stat .ic{width:17px;height:19px}.stat span{gap:5px}.chev{width:17px}.tag,.pill{font-size:.76rem}.pad{padding:17px}.stack{gap:14px}.title{font-size:2rem}.actions button{padding:10px 8px;font-size:.94rem}.actions{gap:9px}.back{margin-top:11px;margin-bottom:5px}.note{padding:12px;font-size:.87rem}.roomheading{font-size:1.7rem}.file{gap:9px}.row{gap:9px}.panel{border-radius:16px}main{padding-bottom:54px}.rooms .listrow{gap:11px;padding:12px}.big{font-size:1rem}.sticky{bottom:env(safe-area-inset-bottom)}.pill{padding:4px 8px}.small{font-size:.83rem}.nav .active{background:transparent}dialog{margin:auto auto 0;width:100%;max-width:100%;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
 @media(max-width:380px){.tools{gap:6px}.listrow{gap:8px}.home .listrow .tile{display:none}.stat{margin-left:auto}.hero .wrap{min-height:164px}.intro p{font-size:.86rem}.intro{padding-bottom:20px}.nav button{gap:5px;padding:6px}.brand{font-size:1.18rem}.roomheading{font-size:1.5rem}.actions{grid-template-columns:1fr}.stepper{gap:1px}.stepper output{width:38px}.rooms .info strong{font-size:.94rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body.guest-link [data-act="unit"],body.guest-link [data-act="related"],body.guest-link #newnav{display:none}
 </style>
 </head>
 <body>
@@ -95,7 +96,9 @@ const nextRoom=(s,r)=>{let i=s.rooms.indexOf(r);return [...s.rooms.slice(i+1),..
 const normalize=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
 const localInventory=/*ROSTER*/[{"id":"example3","address":"18 Sample Lane","unit":"A","city":"Demo property","bed":3,"bath":2},{"id":"example2","address":"18 Sample Lane","unit":"B","city":"Demo property","bed":2,"bath":1.5},{"id":"example1","address":"71 Example Court","unit":"","city":"Demo property"}]/*END*/;
 const live=Boolean(window.google?.script?.run);
-const call=(method,...args)=>new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));
+const guestMode=false;
+let guestToken='',guestJob='';
+const call=(method,...args)=>new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args,...(guestMode?[guestToken]:[])));
 let session=null,room=null,inventory=[],filter='',query='',shown=20,screen='home',urls=[],busy=false,toastTimer,db,tabKey='oak-walkthrough-v2-'+(live?'google':localInventory[0]?.id),state={jobs:[],custom:[],layouts:{},page:null},storageOK=true;
 function save(){
  try{localStorage.setItem(tabKey,JSON.stringify(state));storageOK=true}
@@ -160,13 +163,14 @@ function results(){
  $('pages').innerHTML=list.length>shown?`<div class="center" style="margin-top:16px">${button('more','Show more properties','plus')}</div>`:''
 }
 function unitForm(parent){
+ if(guestMode)return;
  modal('Add property or unit',`<form class="stack" id="newunit"><label>Street address<input class="field" required maxlength="110" id="addr" placeholder="Street number and name"></label><label>Unit <span class="sub">Optional</span><input id="unit" class="field" maxlength="38" placeholder="Apartment, floor or suite"></label><label>City and state <span class="sub">Optional</span><input id="city" class="field" maxlength="60"></label><div role="alert" class="sub" id="uerror"></div><button class="solid">Choose rooms</button></form>`);
  if(parent){$('addr').value=parent.address;$('city').value=parent.city;$('unit').focus()}
  $('newunit').onsubmit=e=>{e.preventDefault();let p={address:$('addr').value.trim(),unit:$('unit').value.trim(),city:$('city').value.trim(),id:uid()};
  if(!p.address)return $('uerror').textContent='Enter a street address.';
  let match=allUnits().find(a=>normalize(label(a))===normalize(label(p)));if(!match){state.custom.unshift(p);save()}selectUnit((match||p).id)}
 }
-function selectUnit(id){let p=findUnit(id);if(!p)return;if(pending(id))return overview(pending(id));layout(p)}
+function selectUnit(id){let p=findUnit(id);if(!p)return;if(guestMode){const existing=state.jobs.find(j=>j.id===guestJob);if(existing)return overview(existing)}if(pending(id))return overview(pending(id));layout(p)}
 function layout(p){
  const counts={bed:p.bed??null,bath:p.bath??null};
  let step=(field,title,ico)=>`<div class="row"><div class="flex">${icon(ico)}<strong>${title}</strong></div><div class="stepper"><button data-change="${field}" data-n="-1" aria-label="Fewer ${title}">${icon('minus')}</button><output id="${field}"></output><button data-change="${field}" data-n="1" aria-label="More ${title}">${icon('plus')}</button></div></div>`;
@@ -175,7 +179,7 @@ function layout(p){
  document.querySelectorAll('[data-change]').forEach(b=>b.onclick=()=>{const f=b.dataset.change,n=Number(b.dataset.n);counts[f]=Math.min(30,Math.max(0,counts[f]==null?(n===1?1:0):counts[f]+n*(f==='bath'?.5:1)));refresh()});
  document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>{[counts.bed,counts.bath]=b.dataset.layout.split(',').map(Number);refresh()});refresh();
  $('begin').onclick=()=>{if(pending(p.id))return overview(pending(p.id));state.layouts[p.id]=counts;
- session={id:uid(),p:{...p,...counts},updated:Date.now(),started:Date.now(),rooms:areaNames(counts.bed,counts.bath).map(makeRoom)};
+ session={id:guestMode?guestJob:uid(),p:{...p,...counts},updated:Date.now(),started:Date.now(),rooms:areaNames(counts.bed,counts.bath).map(makeRoom)};
  state.jobs.unshift(session);overview(session)}
 }
 function jobRow(j,resume=false){
@@ -369,10 +373,20 @@ $('modal').addEventListener('close',()=>{$('modal').querySelector('video')?.paus
 for(const name of ['videos','record','photo'])$(name).onchange=e=>take(e.target);
 $('histnav').innerHTML=icon('clock')+'<span>My inspections</span>';$('help').innerHTML=icon('help');
 async function boot(){
- restore();$('histnav').disabled=$('newnav').disabled=true;$('app').innerHTML='<div class="none">Loading properties…</div>';
+ $('histnav').disabled=$('newnav').disabled=true;$('app').innerHTML='<div class="none">Loading properties…</div>';
  try{
- if(live){const init=await call('walkthroughStart');inventory=init.units;if(!inventory?.length)throw Error('Private roster unavailable.')}
- else inventory=localInventory;
+ if(guestMode){
+  if(!live)throw Error('Open the private inspection link in your browser.');
+  const location=await new Promise(resolve=>google.script.url.getLocation(resolve));
+  guestToken=new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('key')||'';
+  if(!/^[a-f0-9]{64}$/.test(guestToken))throw Error('This inspection link is invalid or expired. Ask Oaktown Rentals for a new one.');
+ }
+ if(live){
+  const init=await call('walkthroughStart');inventory=init.units;
+  if(!inventory?.length)throw Error('Private roster unavailable.');
+  if(guestMode){guestJob=init.job;tabKey='oak-walkthrough-guest-v1-'+guestJob;document.body.classList.add('guest-link')}
+ }else inventory=localInventory;
+ restore();
  $('histnav').disabled=$('newnav').disabled=false;
  const j=state.jobs.find(j=>j.id===state.page?.id);
  if(j){session=j;const r=j.rooms.find(a=>a.id===state.page.r);if(j.finished||state.page.review)review();else if(r)openRoom(r);else overview(j)}
