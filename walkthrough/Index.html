@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#103f34"><title>Oaktown Rentals · Walkthroughs</title>
+<style>
+:root{--ink:#142f29;--text:#4b625b;--brand:#105242;--deep:#103f34;--mint:#e6f2eb;--line:#dce5de;--bg:#f6f8f6;--card:#fff;--rust:#904224;--yellow:#fff1d7;--r:18px;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}button,a,label{touch-action:manipulation}button,input,select,textarea{font:inherit;color:inherit}button,a{cursor:pointer;-webkit-tap-highlight-color:transparent}button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;border:0;background:transparent;border-radius:12px;font-weight:620;padding:10px 14px}button:disabled{opacity:.48;cursor:default}button:not(:disabled):active{transform:scale(.985)}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #bc7c27;outline-offset:3px}a{color:var(--brand)}svg{display:block}.ic{flex:none;width:1.35rem;height:1.35rem;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round}.wrap{margin:0 auto;width:min(1040px,calc(100% - 64px))}header{background:var(--deep);color:white}.bar,.row,.brand,.nav,.flex,.stat,.tools,.pill,.tabs{display:flex;align-items:center}.bar,.row{justify-content:space-between;gap:14px}.bar{height:78px}.brand{padding:0;gap:11px;color:#fff;letter-spacing:-.7px;font:600 1.58rem Georgia,serif}.brand svg{width:39px;height:44px}.brand small{display:block;color:#f1d5a0;letter-spacing:3.2px;text-transform:uppercase;text-align:left;font:600 .68rem/1.4 system-ui;letter-spacing:3.2px}.nav{gap:10px}.nav button{color:#e4efe9;font-size:.93rem;white-space:nowrap}.nav .active,.nav button:hover{background:#ffffff1c;color:white}.line{width:1px;height:24px;background:#ffffff3d;margin:0 6px}.nav .round{width:44px;min-height:44px;border-radius:50%;padding:0}
+h1,h2,h3,p{margin:0}h1{font:normal clamp(2.3rem,4.55vw,3.4rem)/1.08 Georgia,serif;letter-spacing:-1.8px}h2{font-size:1.35rem;letter-spacing:-.5px;line-height:1.3}h3{font-size:1.06rem;line-height:1.35}p,.muted{color:var(--text)}.sub{font-size:.92rem;font-weight:450;color:var(--text);line-height:1.4}.hero{background:#dfede3;position:relative;overflow:hidden}.hero .wrap{display:flex;min-height:223px;align-items:center;position:relative}.intro{position:relative;z-index:1;padding:32px 0 41px}.caps{color:var(--brand);font-size:.79rem;font-weight:740;text-transform:uppercase;letter-spacing:1.8px;display:flex;align-items:center;gap:8px;margin-bottom:12px}.caps .ic{width:18px;height:18px}.intro p{margin-top:12px;font-size:1.04rem;color:#385a4e}.scene{position:absolute;bottom:0;right:-45px;width:52%;height:auto;max-height:100%}
+main{padding-bottom:80px}.tools{gap:12px;margin:26px 0}.search{display:flex;align-items:center;gap:13px;flex:1;padding:0 16px;background:#fff;border:1px solid #cedbd3;border-radius:14px;min-width:0;box-shadow:0 2px 4px #122b2210;min-height:57px;color:#58736a}.search input{border:0;background:none;padding:14px 0;flex:1;width:100%;min-width:0;color:var(--ink);outline:none}.search:focus-within,.field:focus{outline:3px solid #8fb5a444;border-color:var(--brand)}input::placeholder,textarea::placeholder{color:#667872;opacity:1}.outline,.solid,.light,.warn{display:inline-flex;text-decoration:none;justify-content:center;align-items:center;border-radius:12px;min-height:50px;padding:12px 18px;font-weight:650;gap:9px}.outline{background:white;border:1px solid #cbd9d1;color:var(--brand)}.solid{background:var(--brand);color:white}.light{background:var(--mint);color:var(--brand)}.warn{background:#fff0e8;color:var(--rust)}.solid:hover{background:#0b4133}.outline:hover,.light:hover{background:#e5f1eb}.tools button{min-height:56px}.sectionhead{margin:24px 0 14px}.sectionhead h2{display:flex;align-items:center;gap:10px}.pill,.tag{display:inline-flex;align-items:center;border-radius:20px;background:#e5ede7;color:#446159;padding:4px 10px;font-size:.82rem;font-weight:650;gap:5px;white-space:nowrap}.pill .ic{width:16px;height:16px}.pill.live{background:#d9f1df;color:#185538}.pill.pending{background:var(--yellow);color:#764a0d}.small{font-size:.88rem}.textbtn{padding:5px;min-height:42px;color:var(--brand);font-size:.94rem}.textbtn:hover{text-decoration:underline}.flex{gap:10px}.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:0 3px 9px #102f2711}.listrow{display:flex;align-items:center;gap:16px;text-align:left;justify-content:flex-start;width:100%;background:white;padding:18px 22px;border-radius:0;font-weight:500;min-height:78px}.listrow+.listrow{border-top:1px solid var(--line)}.listrow:hover{background:#f1f8f3}.tile{display:grid;place-items:center;width:49px;height:49px;background:#e5f1e8;color:#24624c;border-radius:14px;flex:none}.tile .ic{width:25px;height:25px}.tile.block{background:#e7eff5;color:#345c74}.tile.checked{color:white;background:#167050}.info{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere}.info strong{font-size:1.06rem;font-weight:665;display:block;letter-spacing:-.18px}.info .sub{display:block;margin-top:3px}.stat{gap:20px;margin-right:24px;color:#425a52;font-size:.93rem;min-width:190px;justify-content:space-between}.stat span{display:flex;align-items:center;gap:8px}.stat .ic{width:21px;color:#527365}.chev{color:#6f887f}.none{text-align:center;padding:42px 16px}.none p{margin:6px 0 16px}.note{display:flex;align-items:flex-start;gap:10px;border-radius:12px;background:#edf3ee;padding:14px 16px;color:#415f52;font-size:.92rem;line-height:1.45}.note .ic{width:19px}.note.local{background:#fff3dd;color:#714716}.note.error{background:#fbeae3;color:#87381d}.homehint{display:flex;justify-content:center;gap:7px;align-items:center;margin:25px 0 0;font-size:.9rem;color:var(--text)}.homehint .ic{width:17px}.stack{display:grid;gap:16px;min-width:0}.pad{padding:24px}.narrow{max-width:770px}.back{margin:20px 0 10px -6px}.back .ic{width:19px}.title{font-size:clamp(2rem,4vw,2.7rem);letter-spacing:-1px;overflow-wrap:anywhere}.subtitle{margin-top:8px}.meter{height:8px;border-radius:50px;background:#e3ebe6;overflow:hidden}.meter span{display:block;height:100%;background:#248261;border-radius:50px;transition:width .25s}.rooms{display:grid;grid-template-columns:.89fr 1.35fr;align-items:start;gap:24px}.rooms .pad{padding:22px}.rooms .listrow{padding:14px 17px;gap:13px}.rooms .tile,.pad .tile{width:41px;height:41px;border-radius:12px}.rooms .tile .ic{width:22px}.rooms .info strong{font-size:1rem}.wide{width:100%}.field{border:1px solid #c2d2ca;border-radius:12px;padding:13px 14px;width:100%;outline:none;appearance:none;background:white}label{font-weight:630}label .field{display:block;margin-top:7px;font-weight:400}textarea{resize:vertical;min-height:100px}.stepper{display:flex;gap:7px;align-items:center}.stepper button{background:var(--mint);width:44px;height:44px;min-height:44px;padding:6px;color:var(--brand)}.stepper output{font-size:1.15rem;font-weight:650;width:43px;text-align:center}.stepper .ic{width:19px}.break{height:1px;background:var(--line);margin:2px 0}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{font-size:.93rem;border-radius:40px;background:var(--mint);color:var(--brand);padding:9px 15px;min-height:44px}.chips button:hover{background:#d5e7da}
+dialog{border:1px solid var(--line);border-radius:22px;padding:0;width:min(490px,calc(100% - 24px));max-height:92dvh;box-shadow:0 12px 64px #092e2440;color:var(--ink)}dialog::backdrop{background:#0a251e72;backdrop-filter:blur(3px)}.dismiss{padding:6px;min-width:40px;min-height:40px}.dismiss:hover{background:#eef3ef}.big{font-size:1.1rem}.drop{background:#f2f8f3;border:1.6px dashed #91b7a5;display:flex;flex-direction:column;align-items:center;gap:6px;padding:27px 14px;color:var(--brand);border-radius:16px;font-weight:650}.drop:hover{background:#e8f3ec}.drop>.ic{width:39px;height:39px;stroke-width:1.5}.drop span{font-weight:450;font-size:.91rem}.actions{display:grid;gap:12px;grid-template-columns:1fr 1fr}.file{display:flex;align-items:center;gap:12px;border:1px solid var(--line);padding:9px;border-radius:12px}.file .info strong{font-size:.94rem}.file img,.file video,.thumb{height:54px;width:66px;background:#e4eee6;object-fit:cover;border-radius:9px;overflow:hidden}.thumb{position:relative;min-width:66px;padding:0}.thumb .ic{position:absolute;color:#fff;background:#143b32ba;border-radius:50%;padding:5px;width:30px;height:30px}.showmedia{width:100%;max-height:64vh;object-fit:contain;border-radius:12px;background:#142f29}.quiet{font-size:.92rem;color:var(--text);min-height:44px;font-weight:540}.quiet:hover{color:var(--brand);background:var(--mint)}.busy{opacity:.6;pointer-events:none}.sticky{position:sticky;bottom:8px;z-index:2;margin:0 -8px -8px;padding:8px;background:#fffe;border-radius:16px}.toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);text-align:center;max-width:94vw;width:max-content;z-index:10;color:#fff;background:var(--deep);padding:12px 18px;box-shadow:0 3px 14px #14352e22;border-radius:12px;pointer-events:none}.toast:empty,[hidden]{display:none!important}button:disabled:active{transform:none}.center{text-align:center}.doneicon{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:var(--mint);color:var(--brand);margin:auto}.doneicon .ic{width:34px;height:34px}.right{justify-content:flex-end}.split{flex-wrap:wrap}#counter{font-size:.9rem}.statebox{padding:17px 0 0}.recent{margin-top:20px}.recent .listrow{background:#e8f3e9}.pre{white-space:pre-wrap;overflow-wrap:anywhere}.fit{min-width:0;overflow-wrap:anywhere}.meta{display:block;font-size:.86rem;color:#587366;letter-spacing:0;margin-top:3px}
+@media(max-width:865px){.wrap{width:calc(100% - 40px)}.scene{width:48%;right:-20px}.intro p{max-width:365px}.stat{gap:14px;min-width:165px;margin-right:0}.rooms{grid-template-columns:1fr;gap:16px}.rooms .stack{gap:12px}.rooms .pad{padding:18px}.rooms .actions{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.wrap{width:calc(100% - 32px)}.bar{height:66px}.brand{font-size:1.27rem;gap:8px}.brand svg{width:32px;height:37px}.brand small{font-size:.62rem;letter-spacing:2.5px}.nav{gap:4px}.nav button{font-size:.88rem;padding:8px;min-height:43px}.nav .line,.desk{display:none}.nav .round{width:36px}.nav .ic{width:20px}.hero .wrap{min-height:178px;align-items:flex-start}.intro{padding:23px 0 33px}.intro p{font-size:.94rem;margin-top:10px;max-width:52%;line-height:1.36}.intro h1{font-size:clamp(1.85rem,8.2vw,2.25rem);letter-spacing:-1.05px}.caps{font-size:.73rem;letter-spacing:1.3px;margin-bottom:8px}.scene{width:53%;right:-26px;max-height:99px}.tools{gap:8px;margin:17px 0}.search{min-height:52px;padding:0 12px;gap:9px}.tools button{min-height:52px;width:52px;padding:0}.tools button .ic{width:24px}.search input{padding:12px 0}.sectionhead{margin:16px 0 8px}.sectionhead h2,h2{font-size:1.16rem}.sectionhead .textbtn{font-size:.88rem}.listrow{gap:11px;padding:15px 13px}.tile{width:42px;height:42px;border-radius:12px}.tile .ic{width:22px;height:22px}.info strong{font-size:1rem}.sub{font-size:.87rem}.stat{font-size:.81rem;min-width:auto;flex-direction:column;align-items:flex-start;gap:2px}.stat .ic{width:17px;height:19px}.stat span{gap:5px}.chev{width:17px}.tag,.pill{font-size:.76rem}.pad{padding:17px}.stack{gap:14px}.title{font-size:2rem}.actions button{padding:10px 8px;font-size:.94rem}.actions{gap:9px}.back{margin-top:11px;margin-bottom:5px}.note{padding:12px;font-size:.87rem}.roomheading{font-size:1.7rem}.file{gap:9px}.row{gap:9px}.panel{border-radius:16px}main{padding-bottom:54px}.rooms .listrow{gap:11px;padding:12px}.big{font-size:1rem}.sticky{bottom:env(safe-area-inset-bottom)}.pill{padding:4px 8px}.small{font-size:.83rem}.nav .active{background:transparent}dialog{margin:auto auto 0;width:100%;max-width:100%;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+@media(max-width:380px){.tools{gap:6px}.listrow{gap:8px}.home .listrow .tile{display:none}.stat{margin-left:auto}.hero .wrap{min-height:164px}.intro p{font-size:.86rem}.intro{padding-bottom:20px}.nav button{gap:5px;padding:6px}.brand{font-size:1.18rem}.roomheading{font-size:1.5rem}.actions{grid-template-columns:1fr}.stepper{gap:1px}.stepper output{width:38px}.rooms .info strong{font-size:.94rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body.guest-link [data-act="unit"],body.guest-link [data-act="related"],body.single-link #newnav{display:none}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<button class="brand" data-act="home" aria-label="Oaktown Rentals home"><svg viewBox="0 0 48 50" fill="none" aria-hidden="true"><path d="M22 47h5l-1-11 9-10-10 7V16l-2 12-9-8 8 12z" fill="#e6bd76"/><path d="M20 36C8 37 2 30 5 21c0-5 3-9 9-10C17-1 32 0 35 12c8 1 10 8 9 13-1 8-7 12-15 11" stroke="#f3d294" stroke-width="2.2"/><path d="M10 43q14-4 28 0" stroke="#f3d294" stroke-width="2.4" stroke-linecap="round"/></svg><span>Oaktown<small>Rentals</small></span></button>
+<div class="nav"><button data-act="home" class="desk" id="newnav">New inspection</button><button data-act="history" id="histnav"></button><span class="line"></span><button class="round" data-act="help" aria-label="Help" id="help"></button></div></div></header>
+<main id="app"></main>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog><div role="status" id="toast" class="toast"></div>
+<input id="videos" type="file" multiple accept="video/*,image/*,.mov,.heic,.heif,.m4v,.mp4,.webm" hidden>
+<input id="record" type="file" accept="video/*" capture="environment" hidden>
+<input id="photo" type="file" accept="image/*" capture="environment" hidden>
+<template id="illustration">
+<svg aria-hidden="true" class="scene" viewBox="0 0 570 235" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<g id="tree"><path fill="#6d997e" d="M-3 1C-29-1-38-19-25-42C-32-63-17-73-12-74C-10-101 17-105 20-77C33-71 34-54 28-44C47-24 26-1 9 0Z"/><path stroke="#305948" stroke-width="3" stroke-linecap="round" d="M0 32V-68m0 48 19-18M0-35l-14-17M0-47l11-14"/></g>
+<g id="glass"><path fill="#fff9e5" d="M0 0h25v41H0z"/><path fill="#244e48" d="M3 3h19v34H3z"/><path stroke="#fffae7" stroke-width="1.5" d="M12.5 2v36M2 18h21"/><path stroke="#537766" stroke-width="3" d="M-2 41h29"/></g>
+<g id="shrub"><path fill="#45785f" d="M0 0Q-4-17 11-16C15-34 37-29 39-10Q55-16 54 0Z"/><path stroke="#245843" stroke-width="2" d="M8 0q9-13 16 0m-2 0q7-20 15-1"/></g>
+<pattern id="siding" patternUnits="userSpaceOnUse" width="6" height="7"><path stroke="#888c6b" opacity=".32" d="M0 .5h6"/></pattern>
+</defs>
+<circle cx="385" cy="86" r="65" fill="#f7cc7c"/>
+<path d="M10 225Q28 176 61 180Q94 110 157 137C219 108 293 152 345 136C410 84 461 119 480 150Q536 153 565 224Z" fill="#b4d0b8"/>
+<g fill="#fffef0" opacity=".87"><path d="M66 81q0-10 17-11q12-24 34-6q26-4 29 17zM431 50q1-10 14-10q13-23 31-6q24-4 28 16z"/></g>
+<path stroke="#3c6b58" stroke-width="2" stroke-linecap="round" d="M188 28q9-3 14 5q4-8 13-9m-66 20q7-3 11 4q4-6 10-7"/>
+<use href="#tree" transform="translate(100 184) scale(.85)"/><use href="#tree" transform="translate(456 168) scale(1.24)"/><use href="#tree" transform="translate(504 191) scale(.73)"/>
+<path d="M0 235Q26 203 156 202L446 188Q525 188 570 235Z" fill="#95b99a"/>
+<path d="M118 214h309v8H118z" fill="#779b7c"/>
+<path fill="#c57955" d="M331 44h23v65h-23z"/><path fill="#9e563c" d="M327 40h31v8h-31z"/>
+<path d="M142 128h269v81H142z" fill="#f3e5bf"/><path d="M142 128h269v81H142z" fill="url(#siding)"/>
+<path d="M125 137l62-69h165l78 69z" fill="#305b50"/><path d="M178 82h182m-194 13h207m-224 16h244m-254 14h264" stroke="#406c59" stroke-width="2"/>
+<path fill="#193f35" d="M123 134h309v7H123z"/>
+<path d="M161 209V111l73-62 74 62v98z" fill="#faf1d4"/><path d="M161 209V111l73-62 74 62v98z" fill="url(#siding)"/>
+<path d="M142 118l92-81 94 81h-15l-79-66-78 66z" fill="#18453b"/><path d="M152 119l82-69 81 69" stroke="#fff8df" stroke-width="5"/>
+<use href="#glass" transform="translate(219 78) scale(1.18 1)"/>
+<use href="#glass" x="329" y="150"/><use href="#glass" x="365" y="150"/>
+<path fill="#d1c6a4" d="M160 146h148v58H160z"/>
+<use href="#glass" x="178" y="151"/><use href="#glass" x="211" y="151"/>
+<path fill="#fff8df" d="M252 145h37v62h-37z"/><path fill="#b56543" d="M256 149h29v58h-29z"/><path fill="#594f3d" d="M261 154h19v21h-19z"/><circle cx="280" cy="183" r="2" fill="#f8dcab"/>
+<path fill="#386953" d="M134 147l25-23h147l23 23z"/><path d="M133 147h196m-178 1v56m155-56v56" stroke="#fff6de" stroke-width="7"/>
+<path stroke="#f8efd6" stroke-width="4" d="M152 180h89m-77 0v25m15-25v25m16-25v25m16-25v25m15-25v25"/>
+<path fill="#b17456" d="M144 204h272v10H144z"/><path fill="#f7e7bc" d="M247 204h50v5h5v5h6v5h-67v-5h4v-5h2zM248 219l-41 16h98l-4-16z"/>
+<use href="#shrub" transform="translate(72 216) scale(1.17)"/><use href="#shrub" x="136" y="218"/><use href="#shrub" transform="translate(382 219) scale(1.33)"/><use href="#shrub" x="325" y="218"/><use href="#shrub" x="452" y="218"/>
+<path d="M30 235q41-36 111-8q56-16 77 8zm295 0q63-17 122-10q44-24 100 10z" fill="#6b9771"/>
+</svg></template>
+<script>
+
+'use strict';
+const icons={
+ home:'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
+ block:'M5 21V3h14v18M3 21h18M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1M11 21v-3h2v3',
+ clock:'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2',
+ help:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9.5 9a2.5 2.5 0 1 1 4 2l-1.5 1.5V14m0 3h.01',
+ search:'M17 10a7 7 0 1 0-14 0 7 7 0 0 0 14 0Zm-2 5 6 6',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
+ bed:'M3 17V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10M2 19v-5q0-2 2-2h16q2 0 2 2v5M2 17h20M6 12V9h5v3m2 0V9h5v3',
+ bath:'M2 11h20m-19 0 1 5a3 3 0 0 0 3 2h10a3 3 0 0 0 3-2l1-5M5 11V6a3 3 0 0 1 5-2l1 1m-2 2 4-4M7 18l-1 2m11-2 1 2',
+ next:'m9 6 6 6-6 6',back:'m15 6-6 6 6 6',x:'m6 6 12 12M6 18 18 6',check:'m4 12 5 5L20 6',edit:'m14 6 4 4M4 20l5-1L21 7l-4-4L5 15z',
+ clip:'M9 5H6a2 2 0 0 0-2 2v13h16V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zm-1 11 3 3 5-6',
+ sofa:'M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M3 19v-6a2 2 0 1 1 4 0v2h10v-2a2 2 0 1 1 4 0v6H3zm2 0v2m14-2v2',
+ kitchen:'M5 3h14v18H5zM5 10h14M9 6v1m0 6v2',video:'M3 6h12v12H3zm12 4 6-3v10l-6-3',
+ photo:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ upload:'M5 16H4a4 4 0 0 1 0-7 8 8 0 0 1 15-1 4.5 4.5 0 0 1 .5 9H19M12 21V10m-4 4 4-4 4 4',
+ addfile:'M3 4h18v16H3zM3 16l6-6 6 6 3-3 3 3M16 8h.1',door:'M5 21V3h14v18M3 21h18m-6-9h.1',pin:'M19 10q0 5-7 11-7-6-7-11a7 7 0 0 1 14 0m-5 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3', download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+ filter:'M4 7h4m4 0h8M4 17h9m4 0h3M8 5h4v4H8zm5 10h4v4h-4z',phone:'M6 3h12v18H6zm5 15h2'
+};
+const $=id=>document.getElementById(id);
+const icon=(name,cls='')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]||icons.home}"/></svg>`;
+const esc=value=>String(value??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
+const uid=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+const date=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+const label=p=>p.address+(p.unit?' · Unit '+p.unit:'');
+const size=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
+const number=(n,word)=>n+' '+word+(n===1?'':'s');
+const roomIcon=name=>/^bedroom/i.test(name)?'bed':/bath/i.test(name)?'bath':/kitchen/i.test(name)?'kitchen':/living/i.test(name)?'sofa':'door';
+const areaNames=(bed,bath)=>['Living room','Kitchen',...Array.from({length:bed},(_,i)=>'Bedroom '+(i+1)),...Array.from({length:Math.floor(bath)},(_,i)=>'Bathroom '+(i+1)),...(bath%1?['Half bath']:[])];
+const makeRoom=name=>({name,id:uid(),files:[],note:'',status:'pending',rev:0});
+const isDone=r=>['saved','skipped'].includes(r.status);
+const doneCount=s=>s.rooms.filter(isDone).length;
+const mediaCount=s=>s.rooms.reduce((n,r)=>n+r.files.length,0);
+const nextRoom=(s,r)=>{let i=s.rooms.indexOf(r);return [...s.rooms.slice(i+1),...s.rooms.slice(0,i)].find(a=>!isDone(a))};
+const normalize=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+const localInventory=/*ROSTER*/[{"id":"example3","address":"18 Sample Lane","unit":"A","city":"Demo property","bed":3,"bath":2},{"id":"example2","address":"18 Sample Lane","unit":"B","city":"Demo property","bed":2,"bath":1.5},{"id":"example1","address":"71 Example Court","unit":"","city":"Demo property"}]/*END*/;
+const live=Boolean(window.google?.script?.run);
+const guestMode=false;
+let guestToken='',guestJob='',guestBookmark='',forceNew=false;
+const call=(method,...args)=>new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args,...(guestMode?[guestToken]:[])));
+let session=null,room=null,inventory=[],filter='',query='',shown=20,screen='home',urls=[],busy=false,toastTimer,db,tabKey='oak-walkthrough-v2-'+(live?'google':localInventory[0]?.id),state={jobs:[],custom:[],layouts:{},page:null},storageOK=true;
+function save(){
+ try{localStorage.setItem(tabKey,JSON.stringify(state));storageOK=true}
+ catch{storageOK=false;toast('This browser blocked saving. Keep this page open and use another browser for a new walkthrough.')}
+}
+function persist(){if(session)session.updated=Date.now();save()}
+function restore(){try{const raw=localStorage.getItem(tabKey);if(raw)state=JSON.parse(raw)}catch{storageOK=false}}
+function mediaDB(){
+ if(db)return db;
+ db=new Promise((resolve,reject)=>{
+ const req=indexedDB.open(tabKey+'-media',1);
+ req.onupgradeneeded=()=>req.result.createObjectStore('files');
+ req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)
+ });return db
+}
+async function media(op,key,value){
+ const storage=await mediaDB();return new Promise((resolve,reject)=>{
+ const tx=storage.transaction('files',op==='get'?'readonly':'readwrite'),bucket=tx.objectStore('files');
+ const req=op==='put'?bucket.put(value,key):bucket[op](key);
+ tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error);tx.onerror=()=>reject(tx.error)
+ })
+}
+function toast(text){$('toast').textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',3300)}
+function button(action,caption,ico='',style='outline',id=''){
+ return `<button class="${style}" data-act="${action}" data-id="${esc(id)}">${ico?icon(ico):''}${esc(caption)}</button>`
+}
+function modal(title,body){
+ $('modal').innerHTML=`<div class="stack pad"><div class="row"><h2 id="dialogTitle" class="fit">${esc(title)}</h2><button class="dismiss" data-act="close" aria-label="Close">${icon('x')}</button></div>${body}</div>`;
+ if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0
+}
+function note(text,cls=''){return `<div class="note ${cls}">${icon(cls?'phone':'lock')}<span>${esc(text)}</span></div>`}
+function storageNote(){return live?note('Files go to your private Google Drive. Save each room before leaving the page.'):note('Device preview · Files and notes stay in this browser. Use the Google app to upload to Drive.','local')}
+function progress(n,total){return `<div class="meter" role="progressbar" aria-label="Progress" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${total}"><span style="width:${100*n/total}%"></span></div>`}
+function render(view,body,keep=false){
+ if($('modal').open)$('modal').close();
+ urls.forEach(x=>URL.revokeObjectURL(x));urls=[];screen=view;
+ $('newnav').classList.toggle('active',view==='home');$('histnav').classList.toggle('active',view==='history');
+ $('app').innerHTML=body;
+ if(!keep){window.scrollTo(0,0);const h=document.querySelector('main h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true});h.style.outline='none'}}
+}
+function allUnits(){return [...state.custom,...inventory].map(p=>({...p,...state.layouts[p.id]}))}
+function findUnit(id){return allUnits().find(x=>x.id===id)}
+function pending(id){return state.jobs.find(j=>j.p.id===id&&!j.finished)}
+function home(){
+ room=session=null;state.page=null;save();let recent=state.jobs.filter(s=>!s.finished).sort((a,b)=>b.updated-a.updated)[0];
+ render('home',`<div class="hero"><div class="wrap"><div class="intro"><div class="caps">${icon('clip')}Move-out inspection</div><h1>Choose a property</h1><p>Select a home or unit to start your walkthrough.</p></div>${$('illustration').innerHTML}</div></div>
+ <div class="wrap home">${recent?`<div class="recent panel">${jobRow(recent,true)}</div>`:''}
+ <div class="tools"><label class="search">${icon('search')}<input id="search" type="search" aria-label="Search address, unit or city" placeholder="Search address, unit or city" autocomplete="off" value="${esc(query)}"></label><button class="outline" data-act="filter" aria-label="Filter by city">${icon('filter')}<span class="desk">${esc(filter||'All cities')}</span></button></div>
+ ${filter?button('reset','Clear '+filter,'x','light small'):''}
+ <div class="row sectionhead"><h2>Properties <span class="pill" id="counter" aria-live="polite"></span></h2>${button('unit','Add property or unit','plus','textbtn')}</div><div id="results" class="panel"></div><div id="pages"></div>
+ <div class="homehint">${icon(live?'lock':'phone')}${live?'Private Google Drive':'Preview · Saved on this device only'}</div></div>`);
+ $('search').oninput=e=>{query=e.target.value;shown=20;results()};results()
+}
+function results(){
+ const unitQuery=query.match(/(?:#|unit\s+)([a-z0-9]+)/i)?.[1];
+ const words=query.replace(/(?:#|unit\s+)[a-z0-9]+/ig,'').trim().toLowerCase().split(/\s+/).map(normalize).filter(Boolean);
+ const list=allUnits().filter(p=>!unitQuery||normalize(p.unit)===normalize(unitQuery)||normalize(p.unit).startsWith(normalize(unitQuery))).filter(p=>!filter||p.city===filter).filter(p=>words.every(w=>normalize(label(p)+' '+p.city).includes(w)||normalize(p.address+p.unit).includes(w)));
+ list.sort((a,b)=>(Number(!!pending(b.id))-Number(!!pending(a.id)))||(Number(b.bed!=null)-Number(a.bed!=null))||(Number(b.bath===2&&b.bed===3)-Number(a.bath===2&&a.bed===3))||label(a).localeCompare(label(b),'en',{numeric:true}));
+ $('counter').textContent=list.length;
+ $('results').innerHTML=list.slice(0,shown).map(p=>`<button class="listrow" data-act="select" data-id="${esc(p.id)}"><span class="tile ${p.unit?'block':''}">${icon(p.unit?'block':'home')}</span>
+ <span class="info"><strong>${esc(label(p))}</strong><span class="sub">${esc(p.city||'Added on this device')}</span></span>${pending(p.id)?'<span class="pill pending">Resume</span>':p.bed!=null?`<span class="stat"><span>${icon('bed')}${p.bed===0?'Studio':number(p.bed,'bed')}</span><span>${icon('bath')}${number(p.bath,'bath')}</span></span>`:'<span class="sub">Set rooms</span>'}${icon('next','chev')}</button>`).join('')||`<div class="none"><h3>No matching properties</h3><p>Try the street number or add a new unit.</p>${button('reset','Clear search')}</div>`;
+ $('pages').innerHTML=list.length>shown?`<div class="center" style="margin-top:16px">${button('more','Show more properties','plus')}</div>`:''
+}
+function unitForm(parent){
+ if(guestMode)return;
+ modal('Add property or unit',`<form class="stack" id="newunit"><label>Street address<input class="field" required maxlength="110" id="addr" placeholder="Street number and name"></label><label>Unit <span class="sub">Optional</span><input id="unit" class="field" maxlength="38" placeholder="Apartment, floor or suite"></label><label>City and state <span class="sub">Optional</span><input id="city" class="field" maxlength="60"></label><div role="alert" class="sub" id="uerror"></div><button class="solid">Choose rooms</button></form>`);
+ if(parent){$('addr').value=parent.address;$('city').value=parent.city;$('unit').focus()}
+ $('newunit').onsubmit=e=>{e.preventDefault();let p={address:$('addr').value.trim(),unit:$('unit').value.trim(),city:$('city').value.trim(),id:uid()};
+ if(!p.address)return $('uerror').textContent='Enter a street address.';
+ let match=allUnits().find(a=>normalize(label(a))===normalize(label(p)));if(!match){state.custom.unshift(p);save()}selectUnit((match||p).id)}
+}
+function selectUnit(id){let p=findUnit(id);if(!p)return;if(guestMode&&!guestBookmark){const existing=state.jobs.find(j=>j.id===guestJob);if(existing)return overview(existing)}if(!forceNew&&pending(id))return overview(pending(id));layout(p)}
+function layout(p){
+ const counts={bed:p.bed??null,bath:p.bath??null};
+ let step=(field,title,ico)=>`<div class="row"><div class="flex">${icon(ico)}<strong>${title}</strong></div><div class="stepper"><button data-change="${field}" data-n="-1" aria-label="Fewer ${title}">${icon('minus')}</button><output id="${field}"></output><button data-change="${field}" data-n="1" aria-label="More ${title}">${icon('plus')}</button></div></div>`;
+ modal('Confirm rooms',`<div class="fit"><h3>${esc(label(p))}</h3><p>${esc(p.city)}</p></div><div class="break"></div>${step('bed','Bedrooms','bed')}${step('bath','Bathrooms','bath')}<div class="chips">${[['Studio',0,1],['1 / 1',1,1],['2 / 1',2,1],['3 / 1',3,1],['3 / 2',3,2],['4 / 2',4,2]].map(([t,b,a])=>`<button data-layout="${b},${a}" aria-label="${b} bedrooms, ${a} bathrooms">${t}</button>`).join('')}</div><p class="sub">Presets show beds / baths. Bathrooms change by half steps. We’ll remember the layout on this device.</p><div class="break"></div><p id="summary"></p><button class="solid" id="begin">Start walkthrough</button>`);
+ function refresh(){for(const f in counts)$(f).value=counts[f]??'—';$('begin').disabled=Object.values(counts).includes(null);$('summary').textContent=$('begin').disabled?'Set both counts to build the checklist.':areaNames(counts.bed,counts.bath).length+' areas including the living room and kitchen. Add more as you go.'}
+ document.querySelectorAll('[data-change]').forEach(b=>b.onclick=()=>{const f=b.dataset.change,n=Number(b.dataset.n);counts[f]=Math.min(30,Math.max(0,counts[f]==null?(n===1?1:0):counts[f]+n*(f==='bath'?.5:1)));refresh()});
+ document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>{[counts.bed,counts.bath]=b.dataset.layout.split(',').map(Number);refresh()});refresh();
+ $('begin').onclick=async()=>{
+ if(!forceNew&&pending(p.id))return overview(pending(p.id));
+ const start=$('begin');start.disabled=true;
+ try{
+ const newJob=guestBookmark?(await call('guestNewInspection',p.id)).job:guestMode?guestJob:uid();
+ if(!newJob)throw Error('Could not start the inspection.');
+ forceNew=false;state.layouts[p.id]=counts;
+ session={id:newJob,p:{...p,...counts},updated:Date.now(),started:Date.now(),rooms:areaNames(counts.bed,counts.bath).map(makeRoom)};
+ state.jobs.unshift(session);overview(session)
+ }catch(err){$('summary').textContent=err.message;start.disabled=false}
+ }
+}
+function jobRow(j,resume=false){
+ return `<button class="listrow" data-act="job" data-id="${esc(j.id)}"><span class="tile ${j.finished?'checked':''}">${icon(j.finished?'check':'clock')}</span><span class="info"><strong>${resume?'Continue · ':''}${esc(label(j.p))}</strong><span class="sub">${date(j.started)} · ${doneCount(j)}/${j.rooms.length} areas · ${number(mediaCount(j),'file')}</span></span>${!resume?`<span class="pill ${j.finished?'live':'pending'}">${j.finished?'Finished':'In progress'}</span>`:''}${icon('next','chev')}</button>`
+}
+function historyView(){session=room=null;state.page=null;save();render('history',`<div class="wrap narrow">${button('home','Properties','back','textbtn back')}<div class="stack"><h1 class="title">My inspections</h1><p>This browser’s walkthroughs, newest first.</p><div class="panel">${[...state.jobs].sort((a,b)=>b.updated-a.updated).map(s=>jobRow(s)).join('')||'<div class="none"><h3>No inspections yet</h3><p>Choose a property to get started.</p>'+button('home','Choose property','home','solid')+'</div>'}</div>${storageNote()}</div></div>`)}
+function roomRow(r,review=false){
+ let status={saved:live?'Uploaded':'Saved',skipped:'N/A',pending:'To do',draft:'Draft'}[r.status];
+ return `<button class="listrow" data-act="room" data-id="${esc(r.id)}"><span class="tile ${r.status==='saved'?'checked':''}">${icon(r.status==='saved'?'check':roomIcon(r.name))}</span><span class="info"><strong>${esc(r.name)}</strong>${r.files.length||r.note?`<span class="sub">${number(r.files.length,'file')}${r.note?' · Note':''}</span>`:''}${review&&r.note?`<span class="sub pre">${esc(r.note)}</span>`:''}</span><span class="${r.status==='pending'?'sub':'pill '+(r.status==='saved'?'live':r.status==='draft'?'pending':'')}">${status}</span>${icon('next','chev')}</button>`
+}
+function overview(s=session){
+ room=null;session=s;state.page={id:s.id};save();if(s.finished)return review();
+ const n=doneCount(s),total=s.rooms.length,first=s.rooms.find(r=>!isDone(r));
+ render('rooms',`<div class="wrap">${button('home','Properties','back','textbtn back')}<div class="rooms">
+ <div class="stack"><div class="panel pad stack"><div><div class="caps">${icon('clip')}Walkthrough</div><h1 class="title">${esc(label(s.p))}</h1><p class="subtitle">${esc(s.p.city)} · ${number(s.p.bed,'bed')} · ${number(s.p.bath,'bath')}</p></div>
+ <div><div class="row small" style="margin-bottom:8px"><strong>${n} of ${total} areas covered</strong><span>${Math.round(100*n/total)}%</span></div>${progress(n,total)}</div>
+ ${first?button('room',(n?'Continue · ':'Start · ')+first.name,'video','solid wide fit',first.id):button('review','Review walkthrough','clip','solid wide')}
+ </div><div class="desk">${storageNote()}</div></div>
+ <div class="stack"><div class="row"><h2>Rooms &amp; areas</h2>${button('add','Add area','plus','light')}</div>
+ <div class="panel">${s.rooms.map(r=>roomRow(r)).join('')}</div>${first?button('review','Review walkthrough','clip','outline'):''}${guestBookmark?button('newguest','Start a new inspection','plus','quiet'):button('related','Add another unit at this address','block','quiet')}</div>
+ </div></div>`)
+}
+function addArea(){
+ const opts=['Hallway','Exterior','Yard','Shed','Garage','Basement','Laundry room','Dining room','Attic','Bedroom '+(session.rooms.filter(r=>/^Bedroom /.test(r.name)).length+1),'Bathroom '+(session.rooms.filter(r=>/^Bathroom /.test(r.name)).length+1)];
+ modal('Add an area',`<div class="chips">${opts.filter(t=>!session.rooms.some(r=>r.name===t)).map(t=>button('addnamed',t,'','',t)).join('')}</div><div class="break"></div><form id="areaf" class="stack"><label>Custom name<input id="area" class="field" maxlength="56" required placeholder="For example, back porch"></label><p role="alert" class="sub" id="aerror"></p><button class="solid">Add to walkthrough</button></form>`);
+ $('areaf').onsubmit=e=>{e.preventDefault();insertArea($('area').value.trim())}
+}
+function insertArea(name){
+ if(!name||session.rooms.some(r=>r.name.toLowerCase()===name.toLowerCase())){$('aerror').textContent='Enter a new, unique area name.';return}
+ const r=makeRoom(name);session.rooms.push(r);persist();openRoom(r)
+}
+
+
+const tempFiles=new Map();
+const getFile=async f=>tempFiles.get(f.id)||await media('get',f.id).catch(()=>null);
+function draft(){room.status='draft';persist()}
+function openRoom(r,keep=false){
+ room=r;const saved=session.finished;state.page={id:session.id,r:r.id};save();
+ const idx=session.rooms.indexOf(r), captured=r.files.length;
+ render('room',`<div class="wrap narrow">${button(saved?'review':'overview',saved?'Inspection summary':'All rooms','back','textbtn back')}
+ <div class="panel pad stack"><div class="row"><span class="fit sub">${esc(label(session.p))}</span><span class="pill">Area ${idx+1} of ${session.rooms.length}</span></div>
+ <h1 class="title roomheading">${esc(r.name)}</h1>
+ ${!saved?`<p class="sub">Record here, or use your camera app and choose the clip when you return.</p>
+ <button class="drop" data-act="videos">${icon('addfile')}<strong class="big">Choose videos or photos</strong><span>From your camera roll or files</span></button>
+ <div class="actions">${button('record','Record video','video')}${button('photo','Take photo','photo')}</div>`:''}
+ <div id="filelist" class="stack" ${captured?'':'hidden'}>${captured?`<div class="row"><strong>${number(captured,'file')}</strong><span class="sub">${size(r.files.reduce((n,f)=>n+f.size,0))}</span></div>`:''}
+ ${r.files.map(f=>`<div class="file"><button class="thumb" id="t${f.id}" aria-label="Preview ${esc(f.name)}" data-act="preview" data-id="${f.id}">${icon(f.video?'video':'photo')}</button><div class="info"><strong>${esc(f.name)}</strong><span class="sub" id="f${f.id}">${size(f.size)} · ${f.remote?'In Drive':tempFiles.has(f.id)?'Keep page open':r.status==='saved'?'Saved locally':'Selected'}</span></div>${!saved&&!f.remote?`<button class="dismiss" data-act="remove" data-id="${f.id}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button>`:''}</div>`).join('')}</div>
+ ${!saved?`<label>Damage or notes <span class="sub">Optional</span><textarea class="field" id="notes" maxlength="3000" placeholder="Anything to flag? Missing screen, marks on wall…">${esc(r.note)}</textarea></label>`:`<p class="pre">${esc(r.note||'No notes recorded.')}</p>`}
+ <div id="feedback" role="status"></div>
+ ${!saved?`<span class="sub">${live?'Google Drive · Up to 10 files, 1 GB each. Keep this screen open during upload.':'Device preview · No files are sent to Drive. Use a non-sensitive test clip.'}</span>
+ <div class="sticky">${button('save',r.status==='saved'?'Continue to next area':live?'Upload & continue':'Save & continue',live?'upload':'check','solid wide big')}</div>
+ ${!captured&&!r.note?button('skip','Area not present','minus','quiet wide'):''}`:button('review','Return to summary','clip','solid wide')}
+ </div></div>`,keep);
+ if($('notes'))$('notes').oninput=e=>{room.note=e.target.value;draft();const b=document.querySelector('[data-act="save"]');b.lastChild.textContent=live?'Upload & continue':'Save & continue';const k=document.querySelector('[data-act="skip"]');if(k)k.hidden=Boolean(room.note)};
+ for(const f of r.files)previewThumb(f,r)
+}
+async function previewThumb(f,r){
+ let blob=await getFile(f),el=$('t'+f.id);if(!el||room!==r)return;
+ if(!blob){if(!f.remote)$('f'+f.id).textContent='Select this file again';return}
+ const url=URL.createObjectURL(blob);urls.push(url);
+ const m=document.createElement(f.video?'video':'img');m.setAttribute('aria-hidden','true');m.alt='';
+ m.onloadeddata=m.onload=()=>{if(f.video)el.prepend(m);else el.replaceChildren(m)};
+ if(f.video){m.preload='metadata';m.muted=true;m.playsInline=true;m.onloadedmetadata=()=>{if(!m.isConnected)el.prepend(m);m.onloadeddata=null}}
+ m.src=url
+}
+function feedback(msg){if($('feedback'))$('feedback').innerHTML=note(msg,'error')}
+function lock(value){busy=value;for(const e of document.querySelectorAll('header button,main button,main textarea'))e.disabled=value}
+function validateFile(f){
+ if(!f.size)return 'This file is empty.';
+ if(f.size>1073741824)return 'Choose a file no larger than 1 GB.';
+ if(!/^(image|video)\//i.test(f.type)&&!/\.(heic|heif|jpeg|jpg|png|webp|gif|avif|mp4|m4v|mov|webm|3gp|mkv|avi)$/i.test(f.name))return 'Select a photo or video.';
+ return ''
+}
+async function take(input){
+ const files=Array.from(input.files);input.value='';if(!files.length||!room||busy||session.finished)return;
+ if(room.files.length+files.length>10)return feedback('This room can hold 10 files. Select fewer files.');
+ const issues=[];lock(true);$('feedback').textContent='Preparing files…';
+ try{for(const f of files){
+ const err=validateFile(f);
+ if(err){issues.push(f.name+' · '+err);continue}
+ if(room.files.some(o=>o.name===f.name&&o.size===f.size&&o.modified===f.lastModified)){issues.push('Already selected · '+f.name);continue}
+ const item={id:uid(),name:f.name.slice(-180),size:f.size,modified:f.lastModified,type:f.type,video:/^video\//.test(f.type)||/\.(mov|m4v|mp4|webm|3gp|mkv|avi)$/i.test(f.name)};
+ try{await media('put',item.id,f)}catch{if(live){tempFiles.set(item.id,f);issues.push('Temporary selection. Keep this screen open until upload finishes.')}else{issues.push('Device storage unavailable. Free up space or use a browser with local storage enabled.');continue}}
+ room.files.push(item);draft()
+ }}finally{lock(false);openRoom(room,true);if(issues.length)feedback(issues.join(' '))}
+}
+async function showFile(id){
+ const f=room.files.find(x=>x.id===id);if(!f)return;
+ const blob=await getFile(f);let preview='',link='';
+ if(blob){const url=URL.createObjectURL(blob);urls.push(url);
+ preview=f.video?`<video class="showmedia" controls playsinline src="${url}"></video>`:`<img class="showmedia" src="${url}" alt="Photo preview">`;
+ link=`<a class="outline" download="${esc(f.name)}" href="${url}">${icon('download')}Save original</a>`}
+ if(f.remote)link+=`<a target="_blank" rel="noopener" class="solid" href="https://drive.google.com/open?id=${encodeURIComponent(f.remote)}">Open in Drive</a>`;
+ modal(f.name,preview+(link||'<p>This file is missing from this browser. Remove the entry, then choose the original again.</p>'))
+}
+async function eraseFile(id){
+ if(!room.files.some(f=>f.id===id&&!f.remote))return;
+ await media('delete',id).catch(()=>{});tempFiles.delete(id);room.files=room.files.filter(f=>f.id!==id);draft();openRoom(room,true)
+}
+async function encoded(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Could not read the video. Select the original again.'));reader.readAsDataURL(blob)})}
+function meter(n,total,desc){$('feedback').innerHTML=`<div class="stack"><div class="row small"><strong>${esc(desc)}</strong><span>${Math.floor(n/total*100)}%</span></div>${progress(n,total)}</div>`}
+function requestData(s,r){return {job:s.id,area:r.id,address:s.p.address,unit:s.p.unit,city:s.p.city,bed:s.p.bed,bath:s.p.bath,name:r.name,note:r.note}}
+async function uploadFile(s,r,f,blob,onProgress){
+ const meta={...requestData(s,r),key:f.id,size:f.size,type:f.type,filename:f.name};let retries=0,res;
+ while(true){
+  try{
+   res=await call('beginMedia',meta);
+   while(!res.id){
+    if(!Number.isSafeInteger(res.next)||res.next<0||res.next>=blob.size)throw Error('Invalid transfer position.');
+    onProgress(res.next);
+    const part=blob.slice(res.next,Math.min(res.next+3*1024*1024,blob.size));
+    const reply=await call('putMedia',f.id,res.next,await encoded(part));
+    if(!reply.id&&!(reply.next>res.next))throw Error('Upload interrupted.');
+    res=reply;retries=0
+   }
+   if(res.size!==f.size)throw Error('Drive could not confirm the original file size.');
+   f.remote=res.id;persist();onProgress(f.size);return
+  }catch(e){if(++retries>2)throw e;await new Promise(resolve=>setTimeout(resolve,900*retries))}
+ }
+}
+async function finishRoom(skip=false){
+ if(busy||session.finished)return;
+ if(skip&&(room.files.length||room.note))return feedback('Only empty areas can be marked as not present.');
+ if(!skip&&!room.files.length)return feedback('Choose a video or photo first, or mark an empty area as not present.');
+ lock(true);
+ try{
+ const s=session,r=room;
+ if(!skip&&r.status!=='saved'){
+ if(!storageOK)throw Error('Browser storage is unavailable. Enable it before continuing.');
+ const total=r.files.reduce((n,f)=>n+f.size,0);let sent=0;
+ for(const [i,f] of r.files.entries()){
+ if(!f.remote){
+ const blob=await getFile(f);
+ if(!blob||blob.size!==f.size)throw Error('Select the missing file again before continuing.');
+ if(live)await uploadFile(s,r,f,blob,n=>meter(sent+n,total,'Uploading file '+(i+1)+' of '+r.files.length))
+ }
+ sent+=f.size
+ }}
+ if(live&&(skip||r.status!=='saved')){
+ $('feedback').textContent='Confirming the tracker entry…';
+ const receipt=await call('recordArea',{...requestData(s,r),skipped:skip,files:r.files.map(f=>({key:f.id,id:f.remote})),rev:r.rev+1});
+ if(receipt?.ok!==true)throw Error('The tracker did not confirm this room.');
+ r.rev++;for(const f of r.files){tempFiles.delete(f.id);await media('delete',f.id).catch(()=>{})}
+ }
+ r.status=skip?'skipped':'saved';persist();
+ const next=nextRoom(s,r);lock(false);if(next)openRoom(next);else review();
+ toast(skip?'Marked as not present':live?'Room saved to Google Drive and tracker':'Room saved on this device')
+ }catch(err){feedback((err.message||'Could not save this room.')+' Reopen this room or tap the button to retry.')}
+ finally{lock(false)}
+}
+function review(){
+ room=null;const s=session;state.page={id:s.id,review:true};save();
+ let left=s.rooms.length-doneCount(s),valid=mediaCount(s)>0&&!left;
+ render('review',`<div class="wrap narrow">${button(s.finished?'history':'overview',s.finished?'My inspections':'Rooms & areas','back','textbtn back')}
+ <div class="stack"><div class="panel stack pad">
+ ${s.finished?`<div class="doneicon">${icon('check')}</div>`:''}
+ <h1 class="title ${s.finished?'center':''}">${s.finished?'Walkthrough complete':'Review walkthrough'}</h1><div class="fit"><h2>${esc(label(s.p))}</h2><p class="subtitle">${date(s.started)} · ${number(mediaCount(s),'file')} · ${s.rooms.filter(r=>r.status==='skipped').length} marked N/A</p></div>
+ ${s.finished?'':progress(doneCount(s),s.rooms.length)}
+ ${left?`<p>${number(left,'area')} still to review. Select an area below to continue.</p>`:!valid?'<p>You need at least one room with a photo or video.</p>':''}
+ ${live?note(s.finished?'All recorded areas were confirmed by Google Drive and the tracker.':'Recorded files are in Google Drive. Notes are in the inspection tracker.'):storageNote()}
+ </div><div class="panel">${s.rooms.map(r=>roomRow(r,true)).join('')}</div>
+ <div id="feedback" role="status"></div>
+ ${!s.finished?`<button class="solid wide big" data-act="finish" ${valid?'':'disabled'}>${icon('check')}Finish walkthrough</button>`:button('home','Choose another property','home','solid')}
+ ${button('export','Download room summary','download','outline wide')}
+ ${s.finished?'':button('overview','Back to rooms','','quiet')}</div></div>`)
+}
+async function complete(){
+ if(!session.rooms.every(isDone)||!mediaCount(session)||session.finished||busy)return;
+ lock(true);try{
+ if(live){$('feedback').textContent='Confirming all rooms…';let reply=await call('finishWalkthrough',session.id,session.rooms.map(r=>({area:r.id,rev:r.rev})));if(!reply?.ok)throw Error('Tracker did not confirm completion.')}
+ session.finished=Date.now();persist();review()
+ }catch(e){feedback(e.message||'Could not confirm completion. Please try again.')}finally{lock(false)}
+}
+function downloadSummary(){
+ const s=session;
+ const body=['OAKTOWN RENTALS','Move-out inspection',label(s.p),s.p.city,date(s.started),s.finished?'Completed':'In progress',live?'Google Drive':'Device preview · no Drive upload',...s.rooms.map(r=>['',r.name+' — '+r.status,r.note,...r.files.map(f=>f.name+(f.remote?'  https://drive.google.com/open?id='+f.remote:''))].join('\n'))].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/plain'}));a.download='Walkthrough-'+s.id.slice(0,8)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function help(){
+ modal('How walkthroughs work',`<p><strong>Pick a unit.</strong> Check the room counts. Add any extra area as you go.</p><p><strong>Record a clip.</strong> Use your camera app, return to this room, then choose the clip. You can also tap Record video.</p><p><strong>Save each room.</strong> Add notes if needed. Mark rooms that don’t exist as N/A. Use My inspections to pick up where you left off on this device.</p>${storageNote()}<p class="sub">Keep original files until you confirm the full inspection. Clearing site data removes local drafts.</p>${button('close','Got it','','solid')}`)
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b||busy)return;const {act,id}=b.dataset;
+ const actions={newguest:()=>{if(guestBookmark){forceNew=true;query=filter='';shown=20;home()}},home:()=>{query=filter='';shown=20;home()},reset:()=>{query=filter='';shown=20;home()},more:()=>{shown+=20;results()},history:historyView,select:()=>selectUnit(id),unit:()=>unitForm(),related:()=>unitForm(session.p),overview:()=>overview(),review,add:addArea,addnamed:()=>insertArea(id),job:()=>overview(state.jobs.find(j=>j.id===id)),room:()=>openRoom(session.rooms.find(r=>r.id===id)),close:()=>$('modal').close(),help,
+ filter:()=>modal('Filter by city',`<div class="chips">${button('city','All cities','','','')}${[...new Set(allUnits().map(p=>p.city).filter(Boolean))].sort().map(c=>button('city',c,'','',c)).join('')}</div>`),
+ city:()=>{filter=id;shown=20;home()},videos:()=>$('videos').click(),record:()=>$('record').click(),photo:()=>$('photo').click(),
+ remove:()=>eraseFile(id),preview:()=>showFile(id),save:()=>finishRoom(),skip:()=>finishRoom(true),finish:complete,export:downloadSummary};
+ if(actions[act]){e.preventDefault();Promise.resolve(actions[act]()).catch(err=>toast(err.message))}
+});
+$('modal').addEventListener('close',()=>{$('modal').querySelector('video')?.pause()});
+for(const name of ['videos','record','photo'])$(name).onchange=e=>take(e.target);
+$('histnav').innerHTML=icon('clock')+'<span>My inspections</span>';$('help').innerHTML=icon('help');
+async function boot(){
+ $('histnav').disabled=$('newnav').disabled=true;$('app').innerHTML='<div class="none">Loading properties…</div>';
+ try{
+ if(guestMode){
+  if(!live)throw Error('Open the private inspection link in your browser.');
+  const location=await new Promise(resolve=>google.script.url.getLocation(resolve));
+  guestToken=new URLSearchParams(String(location.hash||'').replace(/^#/, '')).get('key')||'';
+  if(!/^[a-f0-9]{64}$/.test(guestToken))throw Error('This inspection link is invalid or expired. Ask Oaktown Rentals for a new one.');
+ }
+ if(live){
+  const init=await call('walkthroughStart');inventory=init.units;
+  if(!inventory?.length)throw Error('Private roster unavailable.');
+  if(guestMode){guestJob=init.job||'';guestBookmark=init.bookmark||'';tabKey='oak-walkthrough-guest-v1-'+(guestBookmark||guestJob);document.body.classList.add('guest-link');if(!guestBookmark)document.body.classList.add('single-link')}
+ }else inventory=localInventory;
+ restore();
+ $('histnav').disabled=$('newnav').disabled=false;
+ const j=state.jobs.find(j=>j.id===state.page?.id);
+ if(j){session=j;const r=j.rooms.find(a=>a.id===state.page.r);if(j.finished||state.page.review)review();else if(r)openRoom(r);else overview(j)}
+ else home()
+ }catch(err){$('app').innerHTML=`<div class="wrap narrow none"><h1 class="title">Can’t open walkthroughs</h1><p>${esc(err.message)}</p><button class="solid" id="retry">Retry</button></div>`;$('retry').onclick=boot}
+}
+boot();
+</script>
+</body></html>
