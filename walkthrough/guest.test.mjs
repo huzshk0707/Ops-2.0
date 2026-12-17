@@ -71,3 +71,14 @@ test('permanent bookmark makes separate, limited inspections without expiring th
  props.delete('GUEST_LINK');
  assert.throws(()=>ctx.walkthroughStart(token),/invalid or expired/);
 });
+
+test('explicit roster scope exposes the authorized roster and locks each inspection to its chosen unit',()=>{
+ const id='f'.repeat(32),{ctx}=setup({permanent:true,expires:null,id,allUnits:true});
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.walkthroughStart(token))).units,[unit,other]);
+ assert.throws(()=>ctx.guestNewInspection('not-in-roster',token),/invalid or expired/);
+ const jobA=ctx.guestNewInspection(unit.id,token).job, jobB=ctx.guestNewInspection(other.id,token).job;
+ assert.equal(ctx.guestJobScope_(ctx.guestGate_(token),jobA).unit.id,unit.id);
+ assert.equal(ctx.guestJobScope_(ctx.guestGate_(token),jobB).unit.id,other.id);
+ assert.throws(()=>ctx.beginMedia({...m,job:jobB},token),/invalid or expired/);
+ assert.throws(()=>ctx.recordArea({...m,job:jobA,address:other.address,unit:other.unit},token),/invalid or expired/);
+});
