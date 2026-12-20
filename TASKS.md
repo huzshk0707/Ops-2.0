@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — The operator’s bot publishes the [standalone paused sign-in page only](docs/HOSTED-OPS.md) and reports its HTTPS URL. [Draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) also includes a separate connected build for later approval. Hold database, archiving and connector changes.
+- **NEXT STEP** — Reconcile the [personal Debrief and scheduling changes](docs/PERSONAL-DEBRIEF.md) with the operator's current Worker source. Preserve the working connector and existing tasks. Review repeating obligations before any future archive.
 
 ---
 
