@@ -1,3 +1,9 @@
+# Priority one · Codex · active claim
+
+Branch `managed/native-connection` on draft #13, base main `7c377437825070f82a5ad91eacd575818c0cda3a`. Last verified head `e595389ea6b649319f4014d8b4919129c6ae72fa`.
+
+**NEXT STEP** — Prepare a separate HTTPS staff entry for the existing Command Deck, Supabase inventory and pending ChatGPT inbox. No changes to the live task board.
+
 # Operational connection · ready for operator review
 
 Codex · claim released · [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) · managed/native-connection continued from efd510b1d183a479909f7e8f2ece33ffed371cc0 against [PR #2 priorities](https://github.com/huzshk0707/Ops-2.0/blob/e4d7da5f951d890c015ad5e125780b41474b79f7/builder-prompts/operational-launch-priorities.md). Implementation 63a99d40186081c6bdddc47f0a3fba284568494b. Check the PR head for the handoff and final CI.
