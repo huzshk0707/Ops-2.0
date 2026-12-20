@@ -1,3 +1,12 @@
+# Personal Debrief and repeating plans · Codex · claim released
+
+Branch `managed/debrief-planning` stacked on draft #13 at `427cb6319a9a097738202b4c062460ced6a29e59`. Latest locally verified implementation `762a9fe1cd9f5e47af705b8bd1783b438595f932`. See the draft for final head and CI.
+
+**NEXT STEP** — Follow the [operator handoff](docs/PERSONAL-DEBRIEF.md) to reconcile with the independently updated Worker before any authorized deployment. Keep existing V2 task editing, ChatGPT and performer access. Plan repeats before any separately approved archive.
+
+- Personal EOD draft edits, notes, plain-text copy and ChatGPT planning copy, explicit save, schedule reminders in Scan, calendar rollover and manual weekly date selection. Optional [08_debrief.sql](docs/sql/managed/08_debrief.sql) persists plans separately from tasks. No production action, migration, merge or archive here.
+- Fictional verification passed. `npm run lint`, `npm run verify:guards`, `npm run build:hosted`, `npm test` (210/210), `git diff --check`, `NOTICE_V1_DIR=/tmp/v1 bash scripts/verify-scoped.sh` with PostgreSQL 17 and pinned V1 d1c01a3. Included 13 checksums, four managed and nine workday groups, scoped compatibility, finance, rollback and concurrency. Chromium verified editing, both clipboard actions, unchanged original work and persistence after refresh. Disposable SQL verified stale revisions, permissions, invalid records, rollover and retention of repeats.
+
 # Hosted Priority One · prepared for the Cloudflare operator
 
 Codex · claim released · [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) · branch `managed/native-connection` against main `7c377437825070f82a5ad91eacd575818c0cda3a`. Latest locally verified implementation `be8b48e1108b4004e3e15c76dbf5ea9b7974ddb8`. See the PR for the handoff SHA and CI.

@@ -33,6 +33,7 @@ import type {
 type ScanTab = 'intake' | 'priority' | 'waiting' | 'renewals';
 
 interface ScanStageProps {
+  personalPlan?: React.ReactNode;
   easternDay: string;
   tasks: OpsTask[];
   approvedQueueIds: string[];
@@ -56,6 +57,7 @@ interface ScanStageProps {
 const WAITING_PARTIES: Array<'All' | WaitingParty> = ['All', 'Leslie', 'Garry', 'Tenant', 'Vendor'];
 
 export function ScanStage({
+  personalPlan,
   easternDay,
   tasks,
   approvedQueueIds,
@@ -184,6 +186,7 @@ export function ScanStage({
         </div>
       </div>
 
+      {personalPlan}
       {/* Native SOD Proof Status Bar */}
       <div className="rounded-xl border border-slate-800/90 bg-[#0A111D] px-4 py-3 text-xs space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-3">

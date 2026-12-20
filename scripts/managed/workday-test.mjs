@@ -48,8 +48,9 @@ async function rpc(name, values = [], j = claims) {
     await c.query(
       name === 'ops_proposal_delivery' && j.role === 'oaktown_task_agent'
         ? 'begin;set local role oaktown_task_agent'
-        : (name === 'ops_workday' || name === 'ops_morning_plan' ? 'begin;' : 'begin read only;') +
-            'set local role authenticated',
+        : (name === 'ops_workday' || name === 'ops_personal_debrief' || name === 'ops_morning_plan'
+            ? 'begin;'
+            : 'begin read only;') + 'set local role authenticated',
     );
     await c.query(
       "select set_config('request.jwt.claims',$1,true),set_config('request.jwt.claim.sub',$2,true)",
@@ -89,6 +90,10 @@ try {
   await install('05_sources');
   await install('06_delivery');
   await install('07_canonical');
+  await install('08_debrief');
+  const debrief = (revision = null, draft = null, key = day, identity = claims) =>
+    rpc('ops_personal_debrief', [key, revision, draft], identity);
+  await assert.rejects(debrief());
   await assert.rejects(prepare('open'));
   await q(
     "insert into ops_managed.reviewers(actor,expires,opening,tasks) values($1,now()+interval '30 minutes',true,true)",
@@ -178,7 +183,13 @@ try {
       if (path === '/auth/v1/logout') return new Response(null, { status: 204 });
       const name = path.split('/').at(-1);
       assert.ok(
-        ['ops_managed_snapshot', 'ops_managed_status', 'ops_managed_stamp', 'ops_workday'].includes(name),
+        [
+          'ops_managed_snapshot',
+          'ops_managed_status',
+          'ops_managed_stamp',
+          'ops_workday',
+          'ops_personal_debrief',
+        ].includes(name),
       );
       return Response.json(await rpc(name, Object.values(JSON.parse(options.body))));
     },
@@ -357,6 +368,25 @@ try {
   );
   await q("update ops_managed.reviewers set performer='Example' where actor=$1", [actor]);
   assert.equal((await work('state')).performer, 'Example');
+  const empty = { notes: '', comments: {}, plans: [] };
+  assert.deepEqual(await debrief(), { day, revision: 0, content: empty });
+  await assert.rejects(debrief(null, null, '1999-01-01'));
+  await assert.rejects(debrief(null, null, day, { ...claims, client_id: 'other' }));
+  await assert.rejects(debrief(0, { ...empty, comments: { foreign: 'outside scope' } }));
+  await assert.rejects(debrief(0, { ...empty, plans: [{ kind: 'other' }] }));
+  const template = { id: crypto.randomUUID(), title: 'Repeat fixture', kind: 'weekly', date: day };
+  const priorDraft = {
+    notes: 'Earlier day only',
+    comments: {},
+    plans: [template, { ...template, id: crypto.randomUUID(), kind: 'once', date: '1999-01-01' }],
+  };
+  await q("insert into ops_managed.debriefs values($1,'Example',$2::date-1,1,$3)", [actor, day, priorDraft]);
+  assert.deepEqual((await debrief()).content, { ...empty, plans: [template] });
+  assert.equal((await debrief(1, empty)).revision, 2);
+  await assert.rejects(debrief(1, priorDraft), { code: '40001' });
+  console.log(
+    '[workday] Debrief rollover, staff gates, foreign activity, invalid plans and stale save passed',
+  );
   task.updatedAt = waiting.version;
   task.status = 'waiting';
   task.waitingOn = 'Vendor';
@@ -595,6 +625,38 @@ try {
     await view.locator('aside button:visible', { hasText: 'Debrief' }).first().click();
     await view.getByText('Personal EOD · Example', { exact: false }).waitFor();
     await view.getByText('Completed in browser', { exact: false }).first().waitFor();
+    await view.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    await view.getByRole('button', { name: 'Edit comment' }).last().click();
+    await view.getByLabel(/Comment for/).fill('Check this again');
+    await view.getByLabel('Closing notes').fill('Fictional closing note');
+    await view.getByPlaceholder('What needs doing?').fill('Daily fictional check');
+    await view.getByLabel('Repeat', { exact: true }).selectOption('daily');
+    await view.getByRole('button', { name: 'Add to plan' }).click();
+    await view.getByRole('button', { name: 'Copy EOD' }).click();
+    const copied = await view.evaluate(() => navigator.clipboard.readText());
+    assert.ok(
+      copied.includes('Check this again') &&
+        copied.includes('Fictional closing note') &&
+        !copied.includes('Daily fictional check'),
+    );
+    await view.getByRole('button', { name: 'Copy for ChatGPT' }).click();
+    assert.ok((await view.evaluate(() => navigator.clipboard.readText())).includes('Daily fictional check'));
+    await view.getByRole('button', { name: 'Save debrief & plan' }).click();
+    await view.getByText('Saved', { exact: true }).first().waitFor();
+    const savedDraft = await debrief();
+    assert.equal(savedDraft.content.plans[0].kind, 'daily');
+    assert.ok(
+      (await work('state')).activities.some((a) =>
+        a.event_metadata.activity.summary.includes('Completed in browser'),
+      ),
+    );
+    assert.ok(Object.values(savedDraft.content.comments).includes('Check this again'));
+    view.once('dialog', (d) => d.accept());
+    await view.getByRole('button', { name: 'Refresh records' }).last().click();
+    await view.locator('aside button:visible', { hasText: 'Debrief' }).first().click();
+    await view.getByText('Check this again', { exact: true }).waitFor();
+    await view.getByText(/Daily fictional check/).first().waitFor();
+    assert.equal(await view.evaluate(() => localStorage.length + sessionStorage.length), 0);
     await view.getByText('Private reviews', { exact: false }).click();
     await view.getByLabel('Property for private review').selectOption(propertyId);
     await view.getByRole('button', { name: 'Review Brain context' }).click();

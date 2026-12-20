@@ -114,6 +114,10 @@ async function api(request, env, operation, send) {
     case 'check':
       result = { stale: !(await session.fresh(context.stamp)), inbox: state?.inbox };
       break;
+    case 'debrief':
+      requireOk(state?.tasks && state.performer);
+      result = await session.debrief(data);
+      break;
     case 'work': {
       const here = { session, stamp: context.stamp };
       result = await handleWork(here, data);

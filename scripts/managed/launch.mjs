@@ -144,6 +144,14 @@ export async function serve(signIn, connect, writes = false, exports = true, loo
             }
           }
           break;
+        case 'debrief':
+          requireOk(
+            here.scope?.tasks &&
+              here.scope.performer &&
+              isDeepStrictEqual(workScope(await session.work('state')), here.scope),
+          );
+          result = await session.debrief(data);
+          break;
         case 'work':
           result = await handleWork(here, data);
           break;
