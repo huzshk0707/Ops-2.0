@@ -214,6 +214,31 @@ export function native(key, send = fetch, workday = false) {
     return {
       claims,
       role: staff.role,
+      async debrief({ day, change }) {
+        current();
+        requireOk(
+          work &&
+            typeof day === 'string' &&
+            (!change ||
+              (Number.isSafeInteger(change.revision) &&
+                change.content &&
+                typeof change.content === 'object')),
+        );
+        const params = {
+          p_day: day,
+          p_revision: change?.revision ?? null,
+          p_content: change?.content ?? null,
+        };
+        const result = await rpc('ops_personal_debrief', params);
+        requireOk(
+          result?.day === day &&
+            Number.isSafeInteger(result.revision) &&
+            result.content?.comments &&
+            typeof result.content.notes === 'string' &&
+            Array.isArray(result.content.plans),
+        );
+        return result;
+      },
       current,
       snapshot,
       verify,

@@ -30,6 +30,7 @@ function fixture(approved = false) {
     sources: false,
     context: false,
     performer: null,
+    activities: [],
     permissions: 'fixture',
     inbox: [],
   };
@@ -81,6 +82,10 @@ function fixture(approved = false) {
         return Response.json(snapshot);
       case 'ops_managed_stamp':
         return Response.json(snapshot.stamp);
+      case 'ops_personal_debrief': {
+        const { p_day, p_revision, p_content } = JSON.parse(options.body);
+        return Response.json({ day: p_day, revision: p_revision + 1, content: p_content });
+      }
       case 'ops_workday': {
         const { action } = JSON.parse(options.body);
         calls.push(action);
@@ -188,4 +193,22 @@ test('inbox changes stay pending, stale reviews cannot save, grant changes requi
   assert.equal((await (await f.post('check')).json()).stale, false);
   f.state.permissions = 'changed';
   assert.equal((await f.post('check')).status, 401);
+});
+
+test('hosted drafts require a verified performer and stay separate from task writes', async () => {
+  const f = fixture(true);
+  const change = { revision: 3, content: { comments: {}, notes: 'Example', plans: [] } };
+  const day = '2026-12-20';
+  await f.login();
+  await f.post('snapshot');
+  assert.equal((await f.post('debrief', { day, change })).status, 403);
+  assert.ok(!f.calls.includes('ops_personal_debrief'));
+  f.state.performer = 'Example';
+  await f.post('snapshot');
+  assert.deepEqual(await (await f.post('debrief', { day, change })).json(), {
+    day,
+    revision: 4,
+    content: change.content,
+  });
+  assert.ok(!f.calls.includes('confirm'));
 });

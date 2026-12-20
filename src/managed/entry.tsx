@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { useRef, useState, useEffect, type ComponentProps } from 'react';
+import { useCallback, useRef, useState, useEffect, type ComponentProps } from 'react';
 import App from '../App';
 import { NativeGuidance } from '../components/SopRail';
 import type { KnowledgeResult } from '../services/brainRead';
@@ -86,6 +86,9 @@ function Private() {
     if (before !== key.current) throw Error('Expired session.');
     return result;
   }
+  const debrief = useCallback<import('./debrief').DebriefIO>(
+    (day, change) => call('debrief', { day, change }), [],
+  );
   function logout() {
     void call('logout').catch(() => {});
     clear();
@@ -326,6 +329,7 @@ function Private() {
       {pending && <ReviewDialog ticket={pending} decide={decide} />}
       <App
         native={{
+          debrief,
           work,
           commands,
           controls:

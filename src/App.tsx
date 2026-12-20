@@ -8,6 +8,7 @@ import { RefreshCw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { BackendModeModal } from './components/BackendModeModal';
 import { BootStage } from './components/BootStage';
 import { CommandPalette } from './components/CommandPalette';
+import { PersonalDebrief, PlanReminder, usePersonalDraft } from './managed/PersonalDebrief';
 import { DebriefStage } from './components/DebriefStage';
 import { FocusStage } from './components/FocusStage';
 import { FullListView } from './components/FullListView';
@@ -98,6 +99,7 @@ function privateDeckState(): CommandDeckState {
 }
 
 type NativeDeck = {
+  debrief?: import('./managed/debrief').DebriefIO;
   work?: import('./managed/Workday').Work;
   commands: import('./managed/Workday').Commands;
   controls: import('react').ReactNode;
@@ -356,6 +358,10 @@ export default function App({native}: {native?:NativeDeck}) {
   ]);
 
   const work = native?.work;
+  const personalDraft = usePersonalDraft(
+    native && work?.tasks && work.performer ? JSON.stringify([native.session.userId, work.performer, work.day]) : '',
+    work?.day ?? '', native?.debrief,
+  );
   const writing = !!work?.tasks && !native?.stale && work.day === easternDay;
   const sodTicket = useRef('');
   useEffect(() => {
@@ -2596,6 +2602,8 @@ export default function App({native}: {native?:NativeDeck}) {
             />
           ) : state.stage === 'scan' ? (
             <ScanStage
+              personalPlan={work?.tasks && work.performer && work.day===easternDay && !native?.stale
+                ? <PlanReminder day={work.day} model={personalDraft} open={()=>handleSelectStage('debrief')}/> : undefined}
               easternDay={easternDay}
               tasks={effectiveTasks}
               approvedQueueIds={state.approvedQueueIds}
@@ -2717,12 +2725,11 @@ export default function App({native}: {native?:NativeDeck}) {
               onInspectTask={(id, tab) => handleOpenInspector(id, tab ?? 'edit')}
             />
           ) : (
-            native&&work?.tasks&&work.performer?<section className="hud-panel overflow-auto rounded-xl p-6">
-              <h2 className="text-xl">Personal EOD · {work.performer} · {work.day} ET</h2>
-              <p>Verified entries since launch · {effectiveActivities.length}</p>
-              {effectiveActivities.map(a=><article className="border-t border-slate-700 py-3" key={a.id}>
-                <strong>{a.label}</strong><p>{a.summary} · {a.minutes===null?'Duration unreported':a.minutes+' min · '+a.durationBasis}</p>
-              </article>)}</section>:native ? <p className="p-6"  role="status">EOD unavailable until performer attribution is verified.</p> : <DebriefStage
+            native && work?.tasks && work.performer ? <PersonalDebrief
+              key={work.day+work.performer}
+              day={work.day} performer={work.performer} entries={effectiveActivities}
+              model={personalDraft} stale={!writing}
+            /> :native ? <p className="p-6"  role="status">EOD unavailable until performer attribution is verified.</p> : <DebriefStage
               easternDay={easternDay}
               tasks={effectiveTasks}
               activities={effectiveActivities}
