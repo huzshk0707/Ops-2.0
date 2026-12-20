@@ -1,0 +1,15 @@
+{
+  "name": "oaktown-ops",
+  "main": "scripts/hosted/worker.mjs",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2026-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "./build/ops-assets",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  }
+}

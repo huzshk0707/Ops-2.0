@@ -76,7 +76,7 @@ function Private() {
       headers: { 'Content-Type': 'application/json', 'x-ops-session': before },
       body: JSON.stringify(body),
       cache: 'no-store',
-      credentials: 'omit',
+      credentials: 'same-origin',
       redirect: 'error',
       signal: AbortSignal.timeout(30000),
     });

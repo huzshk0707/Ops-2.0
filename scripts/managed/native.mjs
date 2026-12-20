@@ -33,7 +33,7 @@ export function native(key, send = fetch, workday = false) {
     if (response.status === 204) return;
     return response.json();
   }
-  async function signIn({ email, password }) {
+  async function signIn({ email, password }, onToken) {
     requireOk(
       typeof email === 'string' &&
         typeof password === 'string' &&
@@ -44,6 +44,11 @@ export function native(key, send = fetch, workday = false) {
       email,
       password,
     });
+    const session = await resume(token);
+    onToken?.(token);
+    return session;
+  }
+  async function resume(token) {
     requireOk(typeof token === 'string' && token.split('.').length === 3);
     const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
     requireOk(
@@ -208,6 +213,7 @@ export function native(key, send = fetch, workday = false) {
     }
     return {
       claims,
+      role: staff.role,
       current,
       snapshot,
       verify,
@@ -223,5 +229,5 @@ export function native(key, send = fetch, workday = false) {
       },
     };
   }
-  return signIn;
+  return Object.assign(signIn, { resume });
 }

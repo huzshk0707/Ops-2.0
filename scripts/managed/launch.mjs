@@ -1,6 +1,8 @@
+import { staffHeaders } from './headers.mjs';
 import { isDeepStrictEqual } from 'node:util';
-import { sameVersion } from '../../src/domain/v1Contracts.ts';
-import { build } from 'vite';
+import { handleWork, workScope } from './work.mjs';
+export { verifyWork } from './work.mjs';
+import { buildStaff } from './build.mjs';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -9,44 +11,6 @@ import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { native, requireOk } from './native.mjs';
 import { register, connection } from './register.mjs';
-
-export function verifyWork({ snapshot, directory, journal, bills, work }, receipt) {
-  const { tasks, archivedTasks, sodApproval, activities } = snapshot;
-  const all = new Map([...tasks, ...archivedTasks].map((t) => [t.id, t]));
-  const changed = (id, v) => requireOk(sameVersion(all.get(id)?.updatedAt, v));
-  if (receipt.rows) {
-    if (work.opened) requireOk(!tasks.length && !sodApproval);
-    for (const row of receipt.rows) {
-      changed(row.id, row.version);
-      requireOk(!!all.get(row.id).archived === work.opened);
-    }
-  } else if (receipt.native) {
-    changed(receipt.id, receipt.version);
-    if (receipt.lease) requireOk((all.get(receipt.id).leaseId ?? work.links[receipt.id]) === receipt.lease);
-    if (receipt.activity) requireOk(activities.some((a) => a.id === receipt.activity));
-  } else if (receipt.task_id) {
-    changed(receipt.task_id, receipt.updated_at);
-    if ('archived_at' in receipt) requireOk(!!all.get(receipt.task_id).archived === !!receipt.archived_at);
-  } else if (receipt.event_id) requireOk(sodApproval?.eventId === receipt.event_id);
-  else if (receipt.rule_id)
-    requireOk(
-      bills.occurrences.some(
-        (o) => o.last_event_id === receipt.last_event_id && o.revision === receipt.revision,
-      ),
-    );
-  else if (receipt.saved) requireOk(receipt.saved === receipt.verified);
-  else if (receipt.updated_at)
-    requireOk(
-      directory.properties.some((r) => r.id === receipt.id && sameVersion(r.updatedAt, receipt.updated_at)),
-    );
-  else requireOk(journal.some((r) => r.id === receipt.id));
-}
-
-function workScope(work) {
-  if (!work) return null;
-  const { tasks, opening, operations, sources, context, performer, permissions } = work;
-  return { tasks, opening, operations, sources, context, performer, permissions };
-}
 
 export const origin = 'http://127.0.0.1:4198';
 const types = {
@@ -67,27 +31,8 @@ const types = {
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
 export async function serve(signIn, connect, writes = false, exports = true, lookup = true) {
-  for (const key of Object.keys(process.env)) if (key.startsWith('VITE_')) delete process.env[key];
   const outDir = mkdtempSync(join(tmpdir(), 'ops-native-'));
-  await build({
-    envDir: false,
-    logLevel: 'error',
-    build: { outDir, emptyOutDir: true, sourcemap: false },
-    plugins: [
-      {
-        name: 'private-entry',
-        transformIndexHtml: {
-          order: 'pre',
-          handler(html) {
-            requireOk(html.includes('/src/main.tsx'));
-            return html
-              .replace('/src/main.tsx', '/src/managed/entry.tsx')
-              .replace(/<link[^>]*fonts\.g[^>]*>/gs, '');
-          },
-        },
-      },
-    ],
-  });
+  await buildStaff(outDir);
   const files = new Map();
   for (const name of readdirSync(outDir, { recursive: true })) {
     const path = '/' + name.split('\\').join('/');
@@ -103,18 +48,7 @@ export async function serve(signIn, connect, writes = false, exports = true, loo
   async function handle(req, res) {
     const h = req.headers,
       path = req.url;
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    const pdfRenderer =
-      path === '/operations/leases.html' || path.startsWith('/operations/vendor/lease-pdf/');
-    res.setHeader(
-      'Content-Security-Policy',
-      "default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'" +
-        (pdfRenderer ? " 'wasm-unsafe-eval'; worker-src 'self'" : "; worker-src 'none'") +
-        "; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
-    );
+    staffHeaders(path, (name, value) => res.setHeader(name, value));
     requireOk(
       req.socket.remoteAddress === '127.0.0.1' &&
         'http://' + h.host === origin &&
@@ -210,46 +144,9 @@ export async function serve(signIn, connect, writes = false, exports = true, loo
             }
           }
           break;
-        case 'work': {
-          const { action, p } = data;
-          requireOk(
-            session.work &&
-              here.stamp &&
-              !here.saving &&
-              [
-                'context',
-                'register',
-                'prepare',
-                'confirm',
-                'cancel',
-                'recover',
-                'reject',
-                'decision',
-              ].includes(action),
-          );
-          if (action === 'prepare' || action === 'confirm') requireOk(await session.fresh(here.stamp));
-          if (action !== 'confirm' && action !== 'recover') {
-            result = await session.work(action, p);
-            break;
-          }
-          requireOk(!here.saving);
-          here.saving = true;
-          try {
-            const saved = action === 'confirm' ? await session.work('confirm', p) : undefined;
-            // Never replay a write on a dropped connection. Both independent
-            // requests use the original staff identity and native RLS snapshot.
-            const receipt = await session.work('receipt', { ticket: p.ticket });
-            requireOk(receipt && (!saved || isDeepStrictEqual(saved, receipt)));
-            const next = await session.snapshot();
-            verifyWork(next, receipt);
-            here.stamp = next.stamp;
-            here.scope = workScope(next.work);
-            result = { receipt, next };
-          } finally {
-            here.saving = false;
-          }
+        case 'work':
+          result = await handleWork(here, data);
           break;
-        }
         case 'guidance':
           result = await session.guidance(data.module);
           break;
