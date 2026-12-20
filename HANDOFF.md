@@ -1,8 +1,13 @@
-# Priority one · Codex · active claim
+# Hosted Priority One · prepared for the Cloudflare operator
 
-Branch `managed/native-connection` on draft #13, base main `7c377437825070f82a5ad91eacd575818c0cda3a`. Last verified head `e595389ea6b649319f4014d8b4919129c6ae72fa`.
+Codex · claim released · [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) · branch `managed/native-connection` against main `7c377437825070f82a5ad91eacd575818c0cda3a`. Latest locally verified implementation `be8b48e1108b4004e3e15c76dbf5ea9b7974ddb8`. See the PR for the handoff SHA and CI.
 
-**NEXT STEP** — Prepare a separate HTTPS staff entry for the existing Command Deck, Supabase inventory and pending ChatGPT inbox. No changes to the live task board.
+**NEXT STEP** — The operator's bot publishes only the [standalone paused sign-in page](docs/HOSTED-OPS.md) from `19bf3052b1bd642d17e084423c6e05ecec1f55ac` and reports the verified address. No authorization for the connected build, SQL, archive or connector switch.
+
+- Operator-reported inventory identifies an existing V1 Admin account and connector, missing managed functions and performer guard, and no proposal action yet. Reuse V1. Check ChatGPT write capability before scheduling an opening. No repeated inventory needed to publish the paused page.
+- Hosted build uses the existing staff entry, snapshot, pending inbox, review and independent receipt checks. Separate browser sessions. Read-only until workday activation and grants. Local launch, finance and the public synthetic preview retain their existing paths.
+- Local only with fictional inputs. `npm run test:hosted` 5/5, `npm run lint`, `npm run verify:guards`, `npm run build:hosted`, `git diff --check` and `wrangler deploy --dry-run --config wrangler.ops.jsonc --outdir build/ops-bundle` passed (Wrangler 4.158.0, 109 assets). `node build/check-runtime.cjs` was a temporary Miniflare rehearsal using mocked Auth and staff status. It exposed an unsupported redirect option, then passed after switching the Worker to manual redirects with non-success responses rejected. No live authentication tested.
+- Cloudflare login was unavailable here. No deployment, production database change, task archiving, ChatGPT change or merge. Earlier entries below are historical.
 
 # Operational connection · ready for operator review
 

@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — ChatGPT/operator review of the [pending-only connector](docs/CHATGPT-WORKDAY.md), [consolidated private launch packet](docs/MANAGED-LAUNCH.md) and [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13). Verify backup restoration and V1 compatibility, review permissions and reconcile the private sources before one acceptance and a separately authorized reversible opening. No live operations authorized.
+- **NEXT STEP** — The operator’s bot publishes the [standalone paused sign-in page only](docs/HOSTED-OPS.md) and reports its HTTPS URL. [Draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) also includes a separate connected build for later approval. Hold database, archiving and connector changes.
 
 ---
 
