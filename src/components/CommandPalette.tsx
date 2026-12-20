@@ -12,7 +12,7 @@ interface CommandPaletteProps {
   onSelectModule: (mod: OpsModuleId) => void;
   onFocusTask: (taskId: string) => void;
   onOpenParkIt: () => void;
-  onSimulateInterruption: () => void;
+  onSimulateInterruption?: () => void;
 }
 
 interface PaletteEntry {
@@ -53,7 +53,7 @@ export function CommandPalette({
       { id: 'st-debrief', group: 'Command Deck', label: '04 · Debrief (Personal EOD)', meta: 'Huzy-attributed EOD & tomorrow queue', run: () => onSelectStage('debrief') },
       { id: 'mode-bulk', group: 'Command Deck', label: 'Full List & Bulk Operations', meta: 'Multi-select & full table view', run: onSelectFullList },
       { id: 'act-park', group: 'Quick Actions', label: 'Park It — Capture distraction', meta: 'Shortcut: P', run: onOpenParkIt },
-      { id: 'act-int', group: 'Quick Actions', label: 'Simulate incoming urgent interruption', meta: 'Test pause & switch flow', run: onSimulateInterruption },
+      ...(onSimulateInterruption ? [{ id: 'act-int', group: 'Quick Actions', label: 'Simulate incoming urgent interruption', meta: 'Test pause & switch flow', run: onSimulateInterruption }] : []),
       { id: 'mod-notices', group: 'Operations (Task-Linked)', label: 'Open Notices', meta: activeTaskCode ? `Bound to ${activeTaskCode}` : 'Unit picker, CSV & Firm Book', run: () => onSelectModule('notices') },
       { id: 'mod-renewals', group: 'Operations (Task-Linked)', label: 'Open Leases & Renewals', meta: activeTaskCode ? `Bound to ${activeTaskCode}` : 'Renewal watch & 5-page PDF', run: () => onSelectModule('renewals') },
       { id: 'mod-newlease', group: 'Operations (Task-Linked)', label: 'Open Prepare New Lease', meta: activeTaskCode ? `Bound to ${activeTaskCode}` : 'Page 8 editor & deposit packet', run: () => onSelectModule('new-lease') },

@@ -36,6 +36,7 @@ import { SopRail } from './SopRail';
 import { BRAIN_MODULES } from '../services/brainRead';
 
 interface FocusStageProps {
+  verifiedPerformer?:string|null;
   nowMs: number;
   easternDay: string;
   activeTask: OpsTask | null;
@@ -84,7 +85,7 @@ function nextIsoDay(isoDate: string): string {
   return dt.toISOString().slice(0, 10);
 }
 
-export function FocusStage({
+export function FocusStage({verifiedPerformer,
   nowMs,
   easternDay,
   activeTask,
@@ -564,7 +565,7 @@ export function FocusStage({
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-slate-200">
-                    Record completion for Huzy’s EOD (120s Undo protected)
+                    {verifiedPerformer===undefined?"Record completion for Huzy’s EOD (120s Undo protected)":verifiedPerformer?"Record completion for "+verifiedPerformer:"Performer verification required"}
                   </span>
                   <button
                     type="button"
@@ -713,6 +714,7 @@ export function FocusStage({
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
+                  disabled={verifiedPerformer===null}
                   onClick={() => {
                     setWaitingPickerOpen(false);
                     setDeferDrawerOpen(false);
@@ -721,7 +723,7 @@ export function FocusStage({
                   className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#38BDF8] px-6 text-sm font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] whitespace-nowrap shrink-0"
                 >
                   <Check className="h-4 w-4" />
-                  <span>Mark Done</span>
+                  <span>{verifiedPerformer===null?'Completion held · verify performer':'Mark Done'}</span>
                 </button>
 
                 <button

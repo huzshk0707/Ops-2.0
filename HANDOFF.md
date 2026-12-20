@@ -1,8 +1,50 @@
+# Hosted Priority One · prepared for the Cloudflare operator
+
+Codex · claim released · [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) · branch `managed/native-connection` against main `7c377437825070f82a5ad91eacd575818c0cda3a`. Latest locally verified implementation `be8b48e1108b4004e3e15c76dbf5ea9b7974ddb8`. See the PR for the handoff SHA and CI.
+
+**NEXT STEP** — The operator's bot publishes only the [standalone paused sign-in page](docs/HOSTED-OPS.md) from `19bf3052b1bd642d17e084423c6e05ecec1f55ac` and reports the verified address. No authorization for the connected build, SQL, archive or connector switch.
+
+- Operator-reported inventory identifies an existing V1 Admin account and connector, missing managed functions and performer guard, and no proposal action yet. Reuse V1. Check ChatGPT write capability before scheduling an opening. No repeated inventory needed to publish the paused page.
+- Hosted build uses the existing staff entry, snapshot, pending inbox, review and independent receipt checks. Separate browser sessions. Read-only until workday activation and grants. Local launch, finance and the public synthetic preview retain their existing paths.
+- Local only with fictional inputs. `npm run test:hosted` 5/5, `npm run lint`, `npm run verify:guards`, `npm run build:hosted`, `git diff --check` and `wrangler deploy --dry-run --config wrangler.ops.jsonc --outdir build/ops-bundle` passed (Wrangler 4.158.0, 109 assets). `node build/check-runtime.cjs` was a temporary Miniflare rehearsal using mocked Auth and staff status. It exposed an unsupported redirect option, then passed after switching the Worker to manual redirects with non-success responses rejected. No live authentication tested.
+- Cloudflare login was unavailable here. No deployment, production database change, task archiving, ChatGPT change or merge. Earlier entries below are historical.
+
+# Operational connection · ready for operator review
+
+Codex · claim released · [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) · managed/native-connection continued from efd510b1d183a479909f7e8f2ece33ffed371cc0 against [PR #2 priorities](https://github.com/huzshk0707/Ops-2.0/blob/e4d7da5f951d890c015ad5e125780b41474b79f7/builder-prompts/operational-launch-priorities.md). Implementation 63a99d40186081c6bdddc47f0a3fba284568494b. Check the PR head for the handoff and final CI.
+
+**NEXT STEP** — ChatGPT and the authorized operator review the [one launch checklist](docs/MANAGED-LAUNCH.md), [checksums](docs/sql/managed/SHA256SUMS) and [connector procedure](docs/CHATGPT-WORKDAY.md). Verify recovery, deployed V1 compatibility, real crosswalks and connector eligibility before approval. Only the operator can install, import, switch the connector and authorize opening. Retain the existing financial implementation.
+
+- Private V1 contacts and rents, linked obligations, admin-reviewed shared imports, time-based Boss greeting and pending-only MCP intake. Original OAuth resource and staff login retained. Direct delivery needs actual host support, consent and separate activation. Paste/file remains available. Launch archive and reversal retain history. No automatic backlog.
+- Local synthetic checks passed during development. Typecheck, guards, 199 application tests, build and bundle isolation. Disposable PostgreSQL 16 with pinned V1, signed MCP transport and Chromium passed four managed and eight workday groups including the approved empty board, duplicate and rejection handling, updates, uncertainty, canonical corrections, rollback and SOD. Hosted CI exercises the complete scoped suite.
+- No production access, remote migration, live import, launch, activation, deployment or merge. Previous entries below are historical.
+
+# Managed launch · implementation for review
+
+Codex · 2026-12-14 · claim released · [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) · branch `managed/native-connection` from main `7c377437825070f82a5ad91eacd575818c0cda3a`. Continued `f4492f4a1d746ab0358e9a7dfbe2e140a5439fe7` against registry `be2281f85838a23fcd4729e923cf7bfbe581a879`. Latest locally verified implementation `dd04ac060b1d218c9fc6eb0e95cf28e194fb45c0`. See the PR for final documentation SHA and hosted results.
+
+**NEXT STEP** — Planner review of the [consolidated launch and rollback checklist](docs/MANAGED-LAUNCH.md), exact [candidate checksums](docs/sql/managed/SHA256SUMS), [finance procedure](docs/MANAGED-CONNECTION.md) and [ChatGPT workflow](docs/CHATGPT-WORKDAY.md). Verify private catalog, grants, capacity and an isolated recovery before authorizing any installation. One consolidated acceptance.
+
+- Private server and Command Deck use time-bound staff reviews with independent receipts, native readbacks and an explicit admin launch archive/reversal. V1 history and source obligations survive. New tasks and SOD require separate confirmations. Protected performer attribution gates completion and personal EOD. Timer and interruption state are session-local.
+- Operational source snapshots are normalized private JSON crosswalk rows linked to V1 identities. History and pending reasons stay separate from native source corrections. Property edits, renewal updates and reminders use scoped reviews. Existing notices and Firm Book keep manual recipient verification. The private register, Excel review/export and scoped financial lookup retain their existing separate gates. Approved staff guidance and allowlisted property context require separate authorization.
+- Local synthetic checks passed at the implementation SHA. `npm run lint`, `npm run verify:guards`, `npm test` (198/198), `npm run build`, `node scripts/phase6c/bundle.mjs`, `node --test /tmp/v1/tests/task-agent-api.test.cjs /tmp/v1/tests/plan-agent-api.test.cjs` (12/12) and `NOTICE_V1_DIR=/tmp/v1 bash scripts/verify-scoped.sh` with disposable PostgreSQL 17 and pinned V1 `d1c01a334e3c0a2b2c272cedc602569ef5002522`. The last command verified 8/8 checksums, four managed groups, six workday groups, six compatibility groups, five financial groups and V1 concurrency/rollback. Browser coverage included 1440, 1920 and 390 widths, server-approved SOD, interruption/resume, performer hold, verified completion, EOD and scoped context. Hosted CI additionally checks V1 document parity, preview isolation and disposable PostgreSQL 16 candidates.
+- Installation and real acceptance remain pending. No real data, production query, remote migration, permission or Auth change, live archive, OAuth activation, Brain sync, deployment or merge. The supported intake route is owner-reviewed paste/file import. Direct delivery is inactive. REI Hub, Secure Records activation and full lease export stay deferred.
+
+# Managed connection · implementation review
+
+Codex · 2026-12-14 · claim released · branch `managed/native-connection` from main `7c377437825070f82a5ad91eacd575818c0cda3a`. Verified implementation `9b696685afffa4b0f92552b11990160fdd40f962` with document-serving follow-up `da85800ca23c8e226dabcee3f5260fd2c3ea83aa` on [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13). Registry PR #2 at `e3644154bd0d313fc2bc83727d986064676ffa6f`.
+
+**NEXT STEP** — Planner review of the [managed connection packet](docs/MANAGED-CONNECTION.md), private catalog and recovery evidence before any installation or activation.
+
+- `npm test` passed 197/197. `npm run lint`, `npm run verify:guards`, `npm run build`, `node scripts/phase6c/bundle.mjs` and `node --import tsx scripts/private-preview.mjs --offline-check` passed.
+- `sha256sum -c docs/sql/managed/SHA256SUMS` passed 6/6. `node --import tsx scripts/managed/test.mjs` passed four groups on the socket-only V1 compatibility fixture with PostgreSQL 16 and Chromium. Hosted reproduction is in `bash scripts/verify-scoped.sh`. It exercises real candidate SQL, restricted database logins, a generated workbook and the private app with fictional Auth and REST transport. Includes private Renewals and byte checks for original document assets, receipt recovery after dropped HTTP response, replay, rollback, role denial, stale data, revocation and containment.
+- Review hosted checks on the draft head. No remote data access, credential changes, migrations, real data imports, activation, deployment or merge. Managed Auth, role grants, real source reconciliation, recovery and operator acceptance are outstanding.
+
 # Phase 6C · Financial Schedule and Property Profile
 
 Codex · 2026-12-14 · claim released · [review corrections](https://github.com/huzshk0707/Ops-2.0/blob/19b688b44fe8adbe22285843c20fa81edf429589/builder-prompts/phase-6c-review-corrections.md) on the existing `phase6c/financial-schedule` draft, starting at `1f71deb791d2c2f72d67333fcf128d354ead7593`. Corrected implementation `77141e845bd497e4d64bae719b43cb33092a291c`. Base remains PR #11 at `8294581445568b50b51c48f88d68482849632c10`.
 
-**NEXT STEP** — Final development acceptance of [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) with the [reviewed baseline and private verification gates](docs/PHASE6C.md) reserved for consolidated acceptance.
+Previous checkpoint — Final development acceptance of [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) with the [reviewed baseline and private verification gates](docs/PHASE6C.md) reserved for consolidated acceptance.
 
 - `node --import tsx --test src/tools/finance.test.ts` passed 14/14 with nine-column, notes, continuation, pending, release, conflict, preservation and round-trip coverage.
 - `node --import tsx scripts/phase6c/database.mjs` passed five groups against a disposable PostgreSQL 16 socket using the pinned V1 compatibility fixture from `scripts/verify-scoped.sh`. Includes an empty register, intentional rollback, replay, scoped lookup, denied access, export, mapped XLSX transaction and containment.

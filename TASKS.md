@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Final development acceptance of [Phase 6C draft #12](https://github.com/huzshk0707/Ops-2.0/pull/12) with the [reviewed baseline and private verification gates](docs/PHASE6C.md) reserved for consolidated acceptance.
+- **NEXT STEP** — The operator’s bot publishes the [standalone paused sign-in page only](docs/HOSTED-OPS.md) and reports its HTTPS URL. [Draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) also includes a separate connected build for later approval. Hold database, archiving and connector changes.
 
 ---
 

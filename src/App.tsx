@@ -63,7 +63,7 @@ import {
 import {
   buildFocusActionIntakePayload,
   buildMorningPlanDraftV1,
-  buildTaskIntakeCreatePayload,
+  buildTaskIntakeCreatePayload,buildTaskUpdateV1Changes,
   buildWorkActivityIntakePayload,
   generateSafeBatchRef,
   stagingWriteTransport,
@@ -97,8 +97,22 @@ function privateDeckState(): CommandDeckState {
   };
 }
 
-export default function App() {
+type NativeDeck = {
+  work?: import('./managed/Workday').Work;
+  commands: import('./managed/Workday').Commands;
+  controls: import('react').ReactNode;
+  stale: boolean;
+  snapshot: StagingReadOnlySnapshot;
+  session: NonNullable<BackendConnectionState['session']>;
+  extensions: Partial<NoticeSource>;
+  finance: import('./finance/Schedule').Session;
+  refresh: () => void;
+  logout: () => void;
+};
+
+export default function App({native}: {native?:NativeDeck}) {
   const [state, setState] = useState<CommandDeckState>(() => {
+    if(native) return {...privateDeckState(),stage:'scan',workspaceMode:'deck',activeModule:'command-deck'};
     const loaded = PRIVATE_STAGING_PREVIEW ? privateDeckState() : loadPersistedDeckState();
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -132,7 +146,7 @@ export default function App() {
 
   // Phase 1C-A Reviewed Execution Modals & Drawers
   const [billDraft, setBillDraft]=useState('');
-  const [extensions,extend]=useState<Partial<NoticeSource>>({});
+  const [extensions,extend]=useState<Partial<NoticeSource>>(native?.extensions ?? {});
   const toolsRef=useRef<Managed|null>(null);
   const [intakeModalOpen, setIntakeModalOpen] = useState(false);
   const [intakeBusy, setIntakeBusy] = useState(false);
@@ -184,7 +198,7 @@ export default function App() {
     },
   );
   const [journal] = useState<unknown[]>([]);
-  const [finance] = useState(() => ({} as import('./finance/Schedule').Session));
+  const [finance] = useState(() => native?.finance ?? ({} as import('./finance/Schedule').Session));
   const [directory, updateDirectory] = useState(demoDirectory);
   const [watchId, selectWatch] = useState<string>();
   const [noticeUnit, selectNoticeUnit] = useState<string>();
@@ -193,10 +207,17 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', warnBeforeReload);
   }, []);
   const [operatingMode, setOperatingMode] = useState<OperatingMode>(
-    PRIVATE_STAGING_PREVIEW ? 'staging_readonly' : 'synthetic_demo',
+    native || PRIVATE_STAGING_PREVIEW ? 'staging_readonly' : 'synthetic_demo',
   );
-  const [stagingSnapshot, setStagingSnapshot] = useState<StagingReadOnlySnapshot | null>(null);
-  const [backendState, setBackendState] = useState<BackendConnectionState>(() => ({
+  const [stagingSnapshot, setStagingSnapshot] = useState<StagingReadOnlySnapshot | null>(native?.snapshot ?? null);
+  const [backendState, setBackendState] = useState<BackendConnectionState>(() => native ? {
+    mode:'staging_readonly', status:'connected_readonly', endpointHost:'Native staff',
+    hostVerified:true,writeTestEnabled:false,session:native.session,errorCode:null,errorMessage:null,
+    lastSyncedAt:native.snapshot.fetchedAt,collections:null,sodHeadStatus:'unverified',sodReadNote:null,
+    recordCounts:{tasks:native.snapshot.tasks.length,properties:native.snapshot.properties.length,
+      units:native.snapshot.units.length,renewals:native.snapshot.renewals.length,
+      events:native.snapshot.auditEvents.length,sodApprovals:0},
+  } : ({
     mode: operatingMode,
     status: PRIVATE_STAGING_PREVIEW ? 'unauthenticated' : 'demo',
     endpointHost: stagingConfig.endpointHost,
@@ -220,7 +241,7 @@ export default function App() {
 
   // Persist synthetic demo shift state across refreshes
   useEffect(() => {
-    if (!PRIVATE_STAGING_PREVIEW) savePersistedDeckState(state);
+    if (!native && !PRIVATE_STAGING_PREVIEW) savePersistedDeckState(state);
   }, [state]);
 
   // Sync Low-Stimulation mode onto document root
@@ -291,7 +312,7 @@ export default function App() {
     setBackendState(prev=>({...prev,status:'unauthenticated',session:null,collections:null,errorMessage:'Session expired or access denied. Sign in again.'}));
   }
   useEffect(()=>{
-    if(!isStagingMode||!backendState.session)return;
+    if(native||!isStagingMode||!backendState.session)return;
     const timer=setTimeout(endLocalSession,Math.max(0,stagingSupabaseClient.expiresAt()-Date.now()));
     return ()=>clearTimeout(timer);
   },[backendState.session,operatingMode]);
@@ -334,14 +355,73 @@ export default function App() {
     snapshotIsPartial,
   ]);
 
+  const work = native?.work;
+  const writing = !!work?.tasks && !native?.stale && work.day === easternDay;
+  const sodTicket = useRef('');
+  useEffect(() => {
+    if (!native) return;
+    const next = native.snapshot;
+    setStagingSnapshot(next);
+    setBackendState((prev) => ({
+      ...prev,
+      lastSyncedAt: next.fetchedAt,
+      sodHeadStatus: next.sodHeadStatus,
+      recordCounts: {
+        ...prev.recordCounts,
+        tasks: next.tasks.length,
+        events: next.auditEvents.length,
+        sodApprovals: Number(!!next.sodApproval),
+      },
+    }));
+    setState((prev) => {
+      if (!native.work?.tasks)
+        return {
+          ...prev,
+          tasks: [],
+          activeTaskId: null,
+          timerRunning: false,
+          timerStartedAtMs: null,
+          pausedStack: [],
+          approvedQueueIds: [],
+          sodApproval: null,
+        };
+      const old = new Map(prev.tasks.map((t) => [t.id, t]));
+      const queue = next.sodApproval?.approvedQueueIds ?? [];
+      const tasks = next.tasks.map((t) => ({ ...t, elapsedSeconds: old.get(t.id)?.elapsedSeconds ?? 0 }));
+      const eligible = sortFocusQueue(tasks, easternDay);
+      const valid = (id: string | null) => eligible.some((t) => t.id === id);
+      const first = queue.find(valid) ?? eligible[0]?.id ?? null;
+      const id =
+        prev.sodApproval?.eventId !== next.sodApproval?.eventId || !valid(prev.activeTaskId)
+          ? first
+          : prev.activeTaskId;
+      const same = !!id && id === prev.activeTaskId;
+      return {
+        ...prev,
+        tasks,
+        activeTaskId: id,
+        approvedQueueIds: queue,
+        sodApproval: next.sodApproval,
+        timerRunning: same && prev.timerRunning,
+        timerStartedAtMs: same ? prev.timerStartedAtMs : null,
+        pausedStack: prev.pausedStack.filter((e) => valid(e.taskId) && e.taskId !== id),
+      };
+    });
+  }, [native?.snapshot]);
   // Data source boundary: NEVER fall back to fictional demo tasks while in any Staging mode.
   const effectiveTasks = useMemo(
-    () => (isStagingMode ? (stagingSnapshot?.tasks ?? []) : state.tasks),
-    [isStagingMode, stagingSnapshot, state.tasks],
+    () => {
+      if (!isStagingMode) return state.tasks;
+      const canonical = stagingSnapshot?.tasks ?? [];
+      if (!work?.tasks) return canonical;
+      const times = new Map(state.tasks.map(t=>[t.id,t.elapsedSeconds]));
+      return canonical.map(t=>({...t,elapsedSeconds:times.get(t.id)??0}));
+    },
+    [isStagingMode, stagingSnapshot, state.tasks,work?.tasks],
   );
   const effectiveArchivedTasks = useMemo(
     () => (isStagingMode ? (stagingSnapshot?.archivedTasks ?? []) : state.tasks.filter((t) => t.archived)),
-    [isStagingMode, stagingSnapshot, state.tasks],
+    [isStagingMode, stagingSnapshot, state.tasks,work?.tasks],
   );
   const effectiveRenewals = useMemo(
     () => (isStagingMode ? (stagingSnapshot?.renewals ?? []) : state.renewals),
@@ -393,7 +473,7 @@ export default function App() {
 
   const orderedFocusQueue = useMemo(() => {
     const activeActionable = sortFocusQueue(effectiveTasks, easternDay);
-    if (isStagingMode) return activeActionable;
+    if (isStagingMode&&!work?.tasks) return activeActionable;
     const prioritized = state.approvedQueueIds
       .map((id) => activeActionable.find((t) => t.id === id))
       .filter((t): t is OpsTask => Boolean(t));
@@ -408,7 +488,7 @@ export default function App() {
 
   const pausedEntries = useMemo(
     () =>
-      (isStagingMode ? [] : state.pausedStack)
+      (isStagingMode&&!work?.tasks ? [] : state.pausedStack)
         .map((entry) => {
           const task = effectiveTasks.find((t) => t.id === entry.taskId);
           return task ? { entry, task } : null;
@@ -460,7 +540,7 @@ export default function App() {
     if (isStagingReadOnly) {
       setFeedbackBanner({
         kind: 'warning',
-        text: `Read-only protection: "${actionLabel}" is disabled while viewing Staging Read-Only (zero database writes).`,
+        text: native ? actionLabel + ' is unavailable in private read-only mode.' : `Read-only protection: "${actionLabel}" is disabled while viewing Staging Read-Only (zero database writes).`,
       });
       return true;
     }
@@ -861,6 +941,10 @@ export default function App() {
   };
 
   const handleSwitchToTask = (targetTaskId: string, reason = 'Switched task manually') => {
+    if(native && !orderedFocusQueue.some(t=>t.id===targetTaskId)){
+      setFeedbackBanner({kind:'warning',text:'Resolve the task dependency or restore the task before focusing.'});
+      return;
+    }
     const atMs = Date.now();
     setState((prev) => {
       const target = prev.tasks.find((t) => t.id === targetTaskId);
@@ -884,7 +968,7 @@ export default function App() {
         activeModule: 'command-deck',
         workspaceMode: 'deck',
         stage: 'focus',
-        approvedQueueIds: prev.approvedQueueIds.includes(targetTaskId)
+        approvedQueueIds: native||prev.approvedQueueIds.includes(targetTaskId)
           ? prev.approvedQueueIds
           : [targetTaskId, ...prev.approvedQueueIds],
       };
@@ -1078,6 +1162,18 @@ export default function App() {
 
   const reviewedRefs=useRef(new Set<string>());
   const saveProposal=async (row:Proposal)=>{
+    if (native && writing) {
+      const check = assess(row, [...effectiveTasks, ...effectiveArchivedTasks]);
+      if (check.blocked) throw Error(check.blocked);
+      const payload = proposalPayload(row, easternDay, crypto.randomUUID(), generateSafeBatchRef('proposal'));
+      await native.commands.review('proposal', {
+        ref: row.ref,
+        payload,
+        description: row.operation === 'create' ? row.description : undefined,
+        lease: row.operation === 'create' ? row.leaseId : undefined,
+      });
+      return 'Saved and verified · ' + row.ref;
+    }
     if(guardMutationAccess('Review proposal')) throw Error('Refresh your authorized session.');
     const result=assess(row,[...effectiveTasks,...effectiveArchivedTasks]);
     if(result.blocked)throw Error(result.blocked);
@@ -1113,6 +1209,28 @@ export default function App() {
   };
 
   const handleSubmitReviewedIntake = async (submission: IntakeCaptureSubmission) => {
+    if (native && writing) {
+      setIntakeBusy(true);
+      setIntakeError(null);
+      try {
+        if (submission.propertyLabel || submission.unitLabel)
+          throw Error('Use the proposal packet with confirmed UUIDs to link a property or unit.');
+        const payload = buildTaskIntakeCreatePayload({
+          ...submission,
+          workDate: easternDay,
+          sessionId: crypto.randomUUID(),
+          batchRef: submission.requestRef,
+        });
+        await native.commands.review('proposal', { ref: submission.requestRef, payload });
+        setIntakeModalOpen(false);
+        setBillDraft('');
+      } catch (e) {
+        setIntakeError((e as Error).message);
+      } finally {
+        setIntakeBusy(false);
+      }
+      return;
+    }
     if (guardMutationAccess('Reviewed Intake Capture')) return;
     setIntakeError(null);
 
@@ -1205,7 +1323,59 @@ export default function App() {
     });
   };
 
+  const reviewed = async (kind: string, body: () => unknown, inspector = false, after?: () => void) => {
+    const banner = inspector ? setInspectorBanner : setFeedbackBanner;
+    if (inspector) setInspectorBusy(true);
+    try {
+      if (!native || !writing) throw Error('Refresh before continuing.');
+      await native.commands.review(kind, body());
+      after?.();
+      banner({ kind: 'success', text: 'Saved and verified against current records.' });
+    } catch (e) {
+      banner({ kind: 'error', text: (e as Error).message });
+    } finally {
+      if (inspector) setInspectorBusy(false);
+    }
+  };
+  function nativeFocus(
+    task: OpsTask,
+    fields: Omit<
+      Parameters<typeof buildFocusActionIntakePayload>[0],
+      'task' | 'sessionId' | 'batchRef' | 'workDate'
+    >,
+  ) {
+    return reviewed(
+      'focus',
+      () => {
+        if (fields.actionKind === 'complete' && !work?.performer)
+          throw Error('Completion is held until performer attribution is verified.');
+        const payload = buildFocusActionIntakePayload({
+          task,
+          sessionId: crypto.randomUUID(),
+          batchRef: generateSafeBatchRef('focus'),
+          workDate: easternDay,
+          ...fields,
+          performer: work?.performer ?? undefined,
+        });
+        return { payload };
+      },
+      false,
+      () => {
+        if (fields.actionKind !== 'defer') return;
+        const next = nextTwoTasks[0]?.id ?? null;
+        setState((prev) => ({
+          ...prev,
+          activeTaskId: next,
+          stage: next ? 'focus' : 'scan',
+          timerRunning: false,
+          timerStartedAtMs: null,
+          pausedStack: prev.pausedStack.filter((entry) => entry.taskId !== next),
+        }));
+      },
+    );
+  }
   const handleSaveTaskEdit = async (task: OpsTask, patch: V1TaskUpdatePatchInput) => {
+    if(writing)return reviewed('edit',()=>({id:task.id,version:task.updatedAt,changes:buildTaskUpdateV1Changes(task,patch)}),true);
     if (guardMutationAccess('Save Task Edit')) return;
     setInspectorBanner(null);
 
@@ -1306,6 +1476,12 @@ export default function App() {
   };
 
   const handleRecordWork = async (submission: RecordWorkSubmission) => {
+    if(writing)return reviewed('work',()=>{
+      const task=effectiveTasks.find(t=>t.id===submission.taskId);
+      if(!task||!work?.performer||work.day!==submission.workDate)throw Error('Verify performer and Eastern date first.');
+      return {id:task.id,version:task.updatedAt,payload:buildWorkActivityIntakePayload({...submission,task,performer:work.performer,
+        sessionId:crypto.randomUUID(),batchRef:generateSafeBatchRef('work')})};
+    },true);
     if (guardMutationAccess('Record Work Activity')) return;
     const task = effectiveTasks.find((t) => t.id === submission.taskId);
     if (!task) return;
@@ -1381,6 +1557,7 @@ export default function App() {
     action: 'archive' | 'restore',
     reason: string,
   ) => {
+    if(writing)return reviewed('archive',()=>({id:task.id,version:task.updatedAt,archive:action==='archive',reason}),true);
     if (guardMutationAccess(action === 'archive' ? 'Archive Task' : 'Restore Task')) return;
     setInspectorBanner(null);
 
@@ -1461,6 +1638,7 @@ export default function App() {
   };
 
   const handleCompleteTask = async (summary: string) => {
+    if(writing&&activeTask)return nativeFocus(activeTask,{actionKind:'complete',completionSummary:summary});
     if (guardMutationAccess('Mark Done')) return;
     if (!activeTask) return;
 
@@ -1571,6 +1749,7 @@ export default function App() {
   };
 
   const handleSetWaitingOn = async (party: WaitingParty, reason: string) => {
+    if(writing&&activeTask)return nativeFocus(activeTask,{actionKind:'waiting',waitingOn:party,blockedReason:reason});
     if (guardMutationAccess(`Mark Waiting on ${party}`)) return;
     if (!activeTask) return;
 
@@ -1644,6 +1823,7 @@ export default function App() {
   };
 
   const handleDeferTask = async (followUpDate: string, note: string) => {
+    if(writing&&activeTask)return nativeFocus(activeTask,{actionKind:'defer',deferDate:followUpDate});
     if (guardMutationAccess('Defer Task')) return;
     if (!activeTask) return;
 
@@ -1808,7 +1988,7 @@ export default function App() {
     if (!activeTask) return;
     const next = nextTwoTasks[0];
     if (next) {
-      if (isStagingMode) {
+      if (isStagingMode&&!work?.tasks) {
         setState((prev) => ({ ...prev, activeTaskId: next.id }));
       } else {
         handleSwitchToTask(next.id, 'Moved to next queued task');
@@ -1923,7 +2103,7 @@ export default function App() {
       handleSelectStage('focus');
       return;
     }
-    if (guardMutationAccess('Approve SOD')) return;
+    if (!writing&&guardMutationAccess('Approve SOD')) return;
     setSodError(null);
     setPendingServerSodReview(null);
     setSodModalOpen(true);
@@ -1935,7 +2115,7 @@ export default function App() {
     selectedTasks: OpsTask[];
     draftText: string;
   }) => {
-    if (guardMutationAccess('Prepare SOD Review')) return;
+    if (!writing&&guardMutationAccess('Prepare SOD Review')) return;
     setSodError(null);
     setSodBusy(true);
     try {
@@ -1949,6 +2129,12 @@ export default function App() {
         constants: SOD_RECURRING_CONSTANTS.map((c) => ({ id: c.id, text: c.text })),
         planId: effectiveSodApproval?.planId,
       });
+      if(native&&writing){
+        const t=await native.commands.prepare('sod',{plan:draft,previous:work?.previous});
+        sodTicket.current=t.ticket;
+        setPendingServerSodReview(t.body as unknown as PlanReviewV1);
+        return;
+      }
       const res = await stagingWriteTransport.prepareAndReviewMorningPlan({
         draft,
         expectedApprovalId: effectiveSodApproval?.eventId ?? null,
@@ -1973,9 +2159,25 @@ export default function App() {
     draftText: string;
     confirmationInput: string;
   }) => {
-    if (guardMutationAccess('Approve SOD')) return;
+    if (!writing&&guardMutationAccess('Approve SOD')) return;
     setSodError(null);
 
+    if (native && writing) {
+      if (!pendingServerSodReview || !sodTicket.current) return;
+      setSodBusy(true);
+      try {
+        await native.commands.approve(sodTicket.current, params.confirmationInput);
+        sodTicket.current = '';
+        setPendingServerSodReview(null);
+        setSodModalOpen(false);
+        handleSelectStage('focus');
+      } catch (e) {
+        setSodError((e as Error).message);
+      } finally {
+        setSodBusy(false);
+      }
+      return;
+    }
     if (isStagingWriteTest) {
       if (!pendingServerSodReview) {
         setSodError('Prepare the server SOD review first before approving.');
@@ -2092,7 +2294,7 @@ export default function App() {
   };
 
   const handleResetDemo = () => {
-    if (PRIVATE_STAGING_PREVIEW && isStagingMode) return;
+    if (native || (PRIVATE_STAGING_PREVIEW && isStagingMode)) return;
     if (!PRIVATE_STAGING_PREVIEW) clearPersistedDeckState();
     setLocalAuditEvents([]);
     setFeedbackBanner(null);
@@ -2116,7 +2318,7 @@ export default function App() {
           onSelectStage={handleSelectStage}
           onSelectFullList={() => handleSelectWorkspaceMode('full-list')}
           onSelectModule={handleSelectModule}
-          onOpenBackendModal={() => setBackendModalOpen(true)}
+          onOpenBackendModal={native?.refresh ?? (() => setBackendModalOpen(true))}
           onResetDemo={handleResetDemo}
         />
       </div>
@@ -2143,7 +2345,7 @@ export default function App() {
               onSelectModule={handleSelectModule}
               onOpenBackendModal={() => {
                 setMobileNavOpen(false);
-                setBackendModalOpen(true);
+                if(native) native.refresh(); else setBackendModalOpen(true);
               }}
               onResetDemo={handleResetDemo}
             />
@@ -2173,7 +2375,7 @@ export default function App() {
           onToggleLowStim={() => setState((prev) => ({ ...prev, lowStim: !prev.lowStim }))}
           onOpenParkIt={() => setParkItOpen(true)}
           onOpenPalette={() => setPaletteOpen(true)}
-          onSimulateInterruption={handleSimulateInterruption}
+          onSimulateInterruption={native ? undefined : handleSimulateInterruption}
           onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
         />
 
@@ -2183,7 +2385,7 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-2">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span>
-                <strong>{isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}</strong> (
+                <strong>{native ? work?'Private · Reviewed access':'Private · Operations read-only' : isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}</strong> (
                 {backendState.endpointHost}) · {backendState.session.email} ({backendState.session.staffRole})
                 · {backendState.recordCounts.tasks} tasks · {backendState.recordCounts.properties} properties
                 · {backendState.recordCounts.units} units · {backendState.recordCounts.renewals} renewals ·
@@ -2202,14 +2404,18 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={() => setBackendModalOpen(true)}
+              onClick={native?.refresh ?? (() => setBackendModalOpen(true))}
               className="font-medium text-emerald-300 hover:underline whitespace-nowrap"
             >
-              Inspect diagnostics
+              {native ? 'Refresh records' : 'Inspect diagnostics'}
             </button>
+            {work&&work.day!==easternDay&&<span role="alert">New Eastern day · refresh records</span>}
+            {native?.stale && <span role="alert" className="text-amber-300">Records changed · Refresh before continuing</span>}
+            {native && <button onClick={native.logout}>Sign out</button>}
           </div>
         )}
 
+        {native?.controls}
         {/* Execution / Guard / Reconciliation Feedback Strip */}
         {feedbackBanner && (
           <div
@@ -2235,7 +2441,7 @@ export default function App() {
               {feedbackBanner.needsReconcile && isStagingMode && (
                 <button
                   type="button"
-                  onClick={() => void loadStagingSnapshot()}
+                  onClick={native?.refresh ?? (() => void loadStagingSnapshot())}
                   className="inline-flex items-center gap-1 rounded border border-amber-400/40 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-500/20"
                 >
                   <RefreshCw className="h-3 w-3" />
@@ -2258,7 +2464,7 @@ export default function App() {
             <RoadmapView
               operatingMode={operatingMode}
               backendState={backendState}
-              onOpenBackendModal={() => setBackendModalOpen(true)}
+              onOpenBackendModal={native?.refresh ?? (() => setBackendModalOpen(true))}
             />
           ) : showStagingGate ? (
             <StagingGateView
@@ -2291,7 +2497,7 @@ export default function App() {
                         ? 'ops.notices.staging.' + backendState.session.userId
                         : '',
                       directory: stagingSnapshot,
-                      ...extensions,
+                      ...(native?.extensions??extensions),
                       partial: snapshotIsPartial,
                     }
                   : {
@@ -2322,7 +2528,7 @@ export default function App() {
               approvedQueueIds={state.approvedQueueIds}
               activeTaskId={activeTask?.id ?? null}
               onFocusTask={(id) => {
-                if (isStagingMode) {
+                if (isStagingMode&&!work?.tasks) {
                   setState((prev) => ({
                     ...prev,
                     activeTaskId: id,
@@ -2396,9 +2602,9 @@ export default function App() {
               intakeProposals={effectiveIntakeProposals}
               renewals={effectiveRenewals}
               sodApproval={effectiveSodApproval}
-              canWrite={canWriteInCurrentMode}
+              canWrite={writing||canWriteInCurrentMode}
               onOpenIntakeCapture={() => {
-                if (guardMutationAccess('Capture / Intake')) return;
+                if (!writing&&guardMutationAccess('Capture / Intake')) return;
                 setIntakeError(null);
                 setIntakeModalOpen(true);
               }}
@@ -2413,7 +2619,8 @@ export default function App() {
                 handleDismissIntake(id);
               }}
               onToggleQueueMembership={(taskId) => {
-                if (guardMutationAccess('Modify SOD Queue')) return;
+                if(writing&&effectiveSodApproval){setSodError(null);setPendingServerSodReview(null);setSodModalOpen(true);return}
+                if (!writing&&guardMutationAccess('Modify SOD Queue')) return;
                 setState((prev) => ({
                   ...prev,
                   approvedQueueIds: prev.approvedQueueIds.includes(taskId)
@@ -2422,7 +2629,7 @@ export default function App() {
                 }));
               }}
               onJumpToFocusTask={(id) => {
-                if (isStagingMode) {
+                if (isStagingMode&&!work?.tasks) {
                   setState((prev) => ({
                     ...prev,
                     activeTaskId: id,
@@ -2435,6 +2642,11 @@ export default function App() {
                 handleSwitchToTask(id, 'Focused directly from Scan');
               }}
               onResolveWaiting={(taskId) => {
+                if(writing){
+                  const t=effectiveTasks.find(t=>t.id===taskId);
+                  if(t)void nativeFocus(t,{actionKind:'undo',undoTarget:{previousStatus:'pending',previousWaitingOn:null,previousBlockedReason:null,previousFollowUpDate:t.followUpDate??null,reversingKind:'waiting'}});
+                  return;
+                }
                 if (guardMutationAccess('Clear Waiting Status')) return;
                 setState((prev) => ({
                   ...prev,
@@ -2463,11 +2675,12 @@ export default function App() {
                   activeModule: mod,
                 }));
               }}
+              onRevisePlan={writing&&effectiveSodApproval?()=>{setSodError(null);setPendingServerSodReview(null);setSodModalOpen(true)}:undefined}
               onApproveSodAndFocus={handleOpenSodOrFocus}
             />
           ) : state.stage === 'focus' ? (
             <FocusStage
-              knowledgeManaged={isStagingMode}
+              verifiedPerformer={native?work?.performer??null:undefined} knowledgeManaged={isStagingMode}
               nowMs={nowMs}
               easternDay={easternDay}
               activeTask={activeTask}
@@ -2488,7 +2701,7 @@ export default function App() {
               onParkCurrent={() => setParkItOpen(true)}
               onNextTask={handleNextTask}
               onSwitchToTask={(id) => {
-                if (isStagingMode) {
+                if (isStagingMode&&!work?.tasks) {
                   setState((prev) => ({ ...prev, activeTaskId: id }));
                   return;
                 }
@@ -2504,7 +2717,12 @@ export default function App() {
               onInspectTask={(id, tab) => handleOpenInspector(id, tab ?? 'edit')}
             />
           ) : (
-            <DebriefStage
+            native&&work?.tasks&&work.performer?<section className="hud-panel overflow-auto rounded-xl p-6">
+              <h2 className="text-xl">Personal EOD · {work.performer} · {work.day} ET</h2>
+              <p>Verified entries since launch · {effectiveActivities.length}</p>
+              {effectiveActivities.map(a=><article className="border-t border-slate-700 py-3" key={a.id}>
+                <strong>{a.label}</strong><p>{a.summary} · {a.minutes===null?'Duration unreported':a.minutes+' min · '+a.durationBasis}</p>
+              </article>)}</section>:native ? <p className="p-6"  role="status">EOD unavailable until performer attribution is verified.</p> : <DebriefStage
               easternDay={easternDay}
               tasks={effectiveTasks}
               activities={effectiveActivities}
@@ -2535,7 +2753,7 @@ export default function App() {
         onSelectFullList={() => handleSelectWorkspaceMode('full-list')}
         onSelectModule={handleSelectModule}
         onFocusTask={(id) => {
-          if (isStagingMode) {
+          if (isStagingMode&&!work?.tasks) {
             setState((prev) => ({
               ...prev,
               activeTaskId: id,
@@ -2548,12 +2766,12 @@ export default function App() {
           handleSwitchToTask(id, 'Focused via Command Palette');
         }}
         onOpenParkIt={() => setParkItOpen(true)}
-        onSimulateInterruption={handleSimulateInterruption}
+        onSimulateInterruption={native ? undefined : handleSimulateInterruption}
       />
 
       <ParkItModal
         key={[operatingMode, backendState.session?.userId].join('-')}
-        memoryOnly={PRIVATE_STAGING_PREVIEW}
+        memoryOnly={!!native || PRIVATE_STAGING_PREVIEW}
         open={parkItOpen}
         activeTaskCode={activeTask?.code ?? null}
         parkedItems={state.parkedItems}
@@ -2562,7 +2780,7 @@ export default function App() {
         onToggleResolved={handleToggleResolveParked}
       />
 
-      <BackendModeModal
+      {!native && <BackendModeModal
         open={backendModalOpen}
         operatingMode={operatingMode}
         backendState={backendState}
@@ -2572,14 +2790,14 @@ export default function App() {
         onSignInStaging={handleSignInStaging}
         onRefreshStaging={() => loadStagingSnapshot()}
         onSignOutStaging={handleSignOutStaging}
-      />
+      />}
 
       {/* Phase 1C-A Reviewed Execution Overlays */}
-      <IntakeReviewModal saveProposal={saveProposal} key={[operatingMode,backendState.session?.userId,billDraft,intakeModalOpen].join("-")} reminder={billDraft}
+      <IntakeReviewModal native={!!native} saveProposal={saveProposal} key={[operatingMode,backendState.session?.userId,billDraft,intakeModalOpen].join("-")} reminder={billDraft}
         open={intakeModalOpen}
         easternDay={easternDay}
         existingTasks={[...effectiveTasks,...effectiveArchivedTasks]}
-        isStagingWriteTest={isStagingWriteTest}
+        isStagingWriteTest={writing||isStagingWriteTest}
         busy={intakeBusy}
         errorMessage={intakeError}
         onClose={() => {setBillDraft('');setIntakeModalOpen(false)}}
@@ -2592,11 +2810,14 @@ export default function App() {
         tasks={effectiveTasks}
         approvedQueueIds={state.approvedQueueIds}
         existingSodApproval={effectiveSodApproval}
-        isStagingWriteTest={isStagingWriteTest}
+        isStagingWriteTest={writing||isStagingWriteTest}
         pendingServerReview={pendingServerSodReview}
         busy={sodBusy}
         errorMessage={sodError}
-        onClose={() => setSodModalOpen(false)}
+        onClose={() => {
+          if(native&&sodTicket.current)void native.commands.cancel(sodTicket.current).catch(()=>{});
+          sodTicket.current='';setSodModalOpen(false);
+        }}
         onPrepareServerReview={handlePrepareServerSodReview}
         onConfirmApprove={handleConfirmSodApproval}
       />
@@ -2608,7 +2829,8 @@ export default function App() {
         easternDay={easternDay}
         activities={effectiveActivities}
         auditEvents={effectiveAuditEvents}
-        isReadOnly={!canWriteInCurrentMode}
+        native={!!native}
+        verifiedPerformer={work?.performer} isReadOnly={!writing&&!canWriteInCurrentMode}
         isStagingWriteTest={isStagingWriteTest}
         busy={inspectorBusy}
         statusBanner={inspectorBanner}

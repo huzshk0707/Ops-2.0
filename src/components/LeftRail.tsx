@@ -222,7 +222,7 @@ export function LeftRail({
             ) : isStagingConnected ? (
               <span className="flex items-center gap-1.5 text-emerald-300 font-medium truncate">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Staging Read-Only</span>
+                <span className="truncate">{backendState.endpointHost==='Native staff'?'Private · Read-only':'Staging Read-Only'}</span>
               </span>
             ) : isStaging ? (
               <span className="flex items-center gap-1.5 text-[#38BDF8] font-medium truncate">
@@ -252,7 +252,7 @@ export function LeftRail({
               className="inline-flex items-center gap-1 text-[11px] font-medium text-[#38BDF8] hover:text-[#7DD3FC] transition-colors whitespace-nowrap"
             >
               <SlidersHorizontal className="h-3 w-3" />
-              Switch mode
+              {backendState.endpointHost==='Native staff'?'Refresh records':'Switch mode'}
             </button>
             {!isStaging && (
               <button

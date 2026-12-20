@@ -15,6 +15,12 @@ export type Proposal = Base &
     | {
         operation: 'create';
         priority: PriorityLevel;
+        propertyId?: string;
+        unitId?: string;
+        tenancyId?: string;
+        leaseId?: string;
+        description?: string;
+        workflow?: 'renewal' | 'listings' | 'maintenance' | 'notices' | 'properties';
         due?: string;
         followUp?: string;
         waiting?: WaitingParty;
@@ -38,7 +44,7 @@ const key = (s: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
-export function parsePacket(raw: string, day: string): Packet {
+export function parsePacket(raw: string, day: string, native = false): Packet {
   requireField(raw.length <= 64000, 'Use a smaller batch.');
   const packet = JSON.parse(raw);
   requireField(
@@ -65,14 +71,19 @@ export function parsePacket(raw: string, day: string): Packet {
       'excerpt',
       'title',
       'nextAction',
+      ...(native && create
+        ? ['propertyId', 'unitId', 'tenancyId', 'leaseId', 'description', 'workflow']
+        : []),
       ...(create ? ['priority', 'due', 'followUp', 'waiting', 'reason'] : ['taskId', 'version']),
     ];
     requireField(Object.keys(row).every((k) => allowed.includes(k)));
     requireField(
-      typeof row.ref === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$/.test(row.ref) && !seen.has(row.ref),
+      typeof row.ref === 'string' &&
+        /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$/.test(row.ref) &&
+        !seen.has(row.ref.toLowerCase()),
       'Use unique proposal references.',
     );
-    seen.add(row.ref);
+    seen.add(row.ref.toLowerCase());
     requireField(
       text(row.source, 120) &&
         text(row.excerpt, 1000) &&
@@ -87,6 +98,24 @@ export function parsePacket(raw: string, day: string): Packet {
       'Keep development work outside Rentals.',
     );
     if (create) {
+      for (const id of [row.propertyId, row.unitId, row.tenancyId, row.leaseId])
+        requireField(
+          id === undefined ||
+            (typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)),
+          'Use confirmed UUIDs only.',
+        );
+      requireField(!row.unitId || row.propertyId, 'Confirm the parent property.');
+      requireField(!(row.tenancyId || row.leaseId) || row.unitId, 'Confirm the unit.');
+      requireField(row.description === undefined || text(row.description, 1000));
+      requireField(
+        row.workflow === undefined ||
+          (row.propertyId &&
+            ['renewal', 'listings', 'maintenance', 'notices', 'properties'].includes(row.workflow)),
+      );
+      requireField(
+        !row.leaseId || !row.workflow || row.workflow === 'renewal',
+        'Lease links use the renewal workflow.',
+      );
       requireField([1, 2, 3].includes(row.priority), 'Confirm the priority.');
       for (const d of [row.due, row.followUp])
         requireField(
@@ -109,7 +138,9 @@ export function parsePacket(raw: string, day: string): Packet {
 }
 export function lookup(tasks: OpsTask[], query: string) {
   const q = key(query);
-  return tasks.filter((t) => q && (t.id === query || t.taskCode === query || t.code === query || key(t.title).includes(q)));
+  return tasks.filter(
+    (t) => q && (t.id === query || t.taskCode === query || t.code === query || key(t.title).includes(q)),
+  );
 }
 export function assess(row: Proposal, tasks: OpsTask[]) {
   if (row.operation === 'create') {
@@ -150,7 +181,16 @@ export function proposalPayload(row: Proposal, day: string, sessionId: string, b
     sourceKind: row.kind,
     sourceLabel: row.source,
     evidenceExcerpt: row.excerpt,
+    ...(row.operation === 'create'
+      ? {
+          propertyId: row.propertyId,
+          unitId: row.unitId,
+          workflowKey: row.leaseId ? ('renewal' as const) : row.workflow,
+        }
+      : {}),
   });
+  if (row.operation === 'create' && row.tenancyId)
+    payload.export.proposals[0].context.tenancy_id = row.tenancyId;
   if (row.operation === 'update') {
     payload.expected_versions = { [row.taskId]: row.version };
     payload.resolutions = {};
@@ -191,8 +231,9 @@ export function approveRow(
   review: string,
   tasks: OpsTask[],
   now = Date.now(),
+  native = false,
 ) {
-  const row = parsePacket(raw, day).items.find((r) => r.ref === ref);
+  const row = parsePacket(raw, day, native).items.find((r) => r.ref === ref);
   requireField(row);
   const proof = JSON.parse(review);
   requireField(

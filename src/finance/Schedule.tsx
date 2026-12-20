@@ -25,7 +25,13 @@ import {
 import type { Preview } from './workbook';
 import './schedule.css';
 
-export type Session = { book?: Book; selected?: string; archives?: Map<string, Uint8Array> };
+type Remote = {
+  access: import('./register').Access;
+  approve: (review:import('./register').Review)=>Promise<Book>;
+  recover: (request:string)=>Promise<Book>;
+  download: (version:number)=>Promise<{name:string;bytes:Uint8Array}>;
+};
+export type Session = { remote?:Remote; pending?:string; book?: Book; selected?: string; archives?: Map<string, Uint8Array> };
 const sections = ['Overview', 'Lease/Tenant', 'Maintenance', 'Finance', 'Activity'];
 const show = (item: Item, k: string) =>
   item.values[k]
@@ -77,7 +83,11 @@ type Props = { session: Session; source: NoticeSource; directory: Directory };
 type View = 'list' | 'profile' | 'edit' | 'import' | 'export' | 'review';
 export default function Schedule({ session, source, directory: d }: Props) {
   const [b, save] = useState(() => session.book ?? exampleBook(d));
-  const [access, role] = useState(() => exampleAccess());
+  const remote=session.remote;
+  const [access, role] = useState(() => remote?.access ?? exampleAccess());
+  const [pending, uncertain]=useState(session.pending);
+  const [ref,receiptRef]=useState('');
+  const inFlight=useRef(false);
   const [selected, select] = useState(session.selected);
   const [view, go] = useState<View>(selected ? 'profile' : 'list');
   const [tab, open] = useState('Overview');
@@ -118,7 +128,7 @@ export default function Schedule({ session, source, directory: d }: Props) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   if (expired || access.expires <= Date.now())
-    return <p role="alert">Financial review expired. Reopen the synthetic schedule.</p>;
+    return <p role="alert">Financial review expired. Refresh your session.</p>;
   const p = b.property.find((x) => x.id === selected),
     canonical = d.properties.find((x) => x.id === selected);
   const name = (id: string) => d.properties.find((x) => x.id === id)?.streetAddress ?? 'Unresolved property';
@@ -222,8 +232,36 @@ export default function Schedule({ session, source, directory: d }: Props) {
     stage(list);
     go('review');
   }
-  function confirm() {
+  async function recover(key:string){
+    check(remote && key,'Enter a receipt reference.');
+    const result=await remote.recover(key);
+    session.book=result;
+    session.pending=undefined;
+    uncertain(undefined);
+    save(result);
+    reset('list');
+    say('Receipt verified · '+key+' · latest v'+result.version);
+  }
+  async function confirm() {
     check(session.book === undefined || session.book === b, 'Schedule changed. Reopen before approval.');
+    if(remote){
+      if(inFlight.current || session.pending) return;
+      inFlight.current=true;
+      session.pending=request;
+      uncertain(request);
+      try {
+        const result=await remote.approve({version:b.version,request,source:reference,reason,changes});
+        session.book=result;
+        save(result);
+        session.pending=undefined;
+        uncertain(undefined);
+        reset('list');
+        say('Receipt verified · '+request+' · latest v'+result.version);
+      }catch{
+        say('Save unverified. Check the receipt or refresh records before another review.');
+      }finally{inFlight.current=false}
+      return;
+    }
     const result = apply(b, access, {
       version: file?.version ?? b.version,
       request,
@@ -241,7 +279,7 @@ export default function Schedule({ session, source, directory: d }: Props) {
   }
   async function download() {
     const { exportLatest } = await import('./workbook');
-    const result = await exportLatest(b, d, access);
+    const result = remote ? await remote.download(b.version) : await exportLatest(b, d, access);
     check(!session.book || session.book === b, 'Schedule changed. Refresh preview.');
     const url = URL.createObjectURL(
       new Blob([new Uint8Array(result.bytes)], {
@@ -340,7 +378,7 @@ export default function Schedule({ session, source, directory: d }: Props) {
       <header className="bar">
         <div>
           <small>
-            Fictional session · v{b.version} · {dirty ? 'Draft' : 'Approved'}
+            {remote?'Private register':'Fictional session'} · v{b.version} · {dirty ? 'Draft' : 'Approved'}
           </small>
           <h1 ref={heading} tabIndex={-1} id="linked-module-heading">
             {title}
@@ -348,7 +386,7 @@ export default function Schedule({ session, source, directory: d }: Props) {
         </div>
         {view === 'list' && (
           <div className="actions">
-            <select
+            {!remote && <><select
               aria-label="Fictional session role"
               value={access.edit ? 'editor' : 'viewer'}
               onChange={(e) => {
@@ -362,7 +400,7 @@ export default function Schedule({ session, source, directory: d }: Props) {
             <button disabled={mismatch || !access.edit} onClick={() => reset('import')}>
               <Upload />
               Import reviewed Excel
-            </button>
+            </button></>}
             <button disabled={mismatch || !access.export} className="primary" onClick={() => reset('export')}>
               <Download />
               Export latest Excel
@@ -370,6 +408,11 @@ export default function Schedule({ session, source, directory: d }: Props) {
           </div>
         )}
       </header>
+      {remote && (pending || view==='list') && <div className="actions">
+        {pending ? <span>Unverified request · {pending}</span> :
+          <input aria-label="Receipt reference" placeholder="Receipt reference" value={ref} onChange={e=>receiptRef(e.target.value)} />}
+        <button disabled={busy||!(pending||ref)} onClick={()=>run(()=>recover(pending||ref))}>Check receipt</button>
+      </div>}
       {mismatch && (
         <p role="alert">Property identity changed. Confirm the entity mapping before edits or export.</p>
       )}
@@ -535,7 +578,7 @@ export default function Schedule({ session, source, directory: d }: Props) {
               </article>
             ))}
           <small>
-            Session only · Reload resets examples. Shared amounts are full facility values. A dash means no
+            {!remote && 'Session only · Reload resets examples. '}Shared amounts are full facility values. A dash means no
             linked loan. Switch to Demo reviewer to edit or export.
           </small>
         </>
@@ -853,10 +896,10 @@ export default function Schedule({ session, source, directory: d }: Props) {
       {view === 'review' && (
         <article>
           <p>
-            {reference} · {reason}
+            {remote && <>Request {request} · </>}{reference} · {reason}
           </p>
           {changesList(changes)}
-          <button className="primary" disabled={busy} onClick={() => run(confirm)}>
+          <button className="primary" disabled={busy || !!pending} onClick={() => run(confirm)}>
             Approve {changes.length} {changes.length === 1 ? 'change' : 'changes'}
           </button>
         </article>

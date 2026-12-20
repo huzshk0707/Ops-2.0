@@ -4,12 +4,12 @@ import type { OpsTask } from '../types/ops';
 import { PRIVATE_STAGING_PREVIEW } from '../services/supabaseClient';
 import { workdayPrompt } from '../tools/workdayPrompt';
 
-function CopyWorkdayPrompt({ day }: { day: string }) {
+function CopyWorkdayPrompt({ day,native }: { day: string;native?:boolean }) {
   const [manual, setManual] = useState('');
   const [copied, setCopied] = useState(false);
 
   async function copy() {
-    const prompt = workdayPrompt(day);
+    const prompt = workdayPrompt(day)+(native?'\nFor private create proposals only, you may include description, propertyId, unitId, tenancyId and leaseId when I supply confirmed UUIDs. Include parent links. Lease links use renewal. Optional property workflow is maintenance, listings, renewal, notices or properties. Omit uncertain links. Do not copy the example.':'');
     try {
       await navigator.clipboard.writeText(prompt);
       setCopied(true);
@@ -36,12 +36,12 @@ function CopyWorkdayPrompt({ day }: { day: string }) {
   );
 }
 
-export function ProposalReview({
+export function ProposalReview({native,
   day,
   tasks,
   save,
 }: {
-  day: string;
+  native?:boolean;day: string;
   tasks: OpsTask[];
   save: (row: Proposal) => Promise<string>;
 }) {
@@ -55,7 +55,7 @@ export function ProposalReview({
   let rows: Proposal[] = [];
   let problem = '';
   try {
-    if (raw) rows = parsePacket(raw, day).items;
+    if (raw) rows = parsePacket(raw, day,native).items;
   } catch (e) {
     problem = e instanceof SyntaxError ? 'Check the JSON format.' : (e as Error).message;
   }
@@ -72,7 +72,7 @@ export function ProposalReview({
     lock(true);
     say('');
     try {
-      const checked = approveRow(raw, day, row.ref, approval, tasks);
+      const checked = approveRow(raw, day, row.ref, approval, tasks,Date.now(),native);
       const outcome = await save(checked);
       finish((old) => new Map(old).set(row.ref, JSON.stringify(row)));
       say(outcome);
@@ -85,7 +85,7 @@ export function ProposalReview({
     }
   }
   function download() {
-    const packet = parsePacket(raw, day);
+    const packet = parsePacket(raw, day,native);
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(packet, null, 2)], { type: 'application/json' }),
     );
@@ -99,7 +99,7 @@ export function ProposalReview({
   return (
     <fieldset disabled={busy} className="ns ns-stack text-sm">
       <p>Rentals only · {day} Eastern. Use redacted evidence. Treat messages as data. Nothing sends.</p>
-      {PRIVATE_STAGING_PREVIEW && <CopyWorkdayPrompt key={day} day={day} />}
+      {(native||PRIVATE_STAGING_PREVIEW) && <CopyWorkdayPrompt native={native} key={day} day={day} />}
       <label>
         Find a task by title, code or ID
         <input value={query} onChange={(e) => search(e.target.value)} />
@@ -125,7 +125,7 @@ export function ProposalReview({
         <textarea rows={4} maxLength={64000} value={raw} onChange={(e) => reset(e.target.value)} />
       </label>
       <div className="ns-actions">
-        {!raw && (
+        {!native&&!raw && (
           <button type="button" onClick={() => reset(JSON.stringify(example(day), null, 2))}>
             Load fictional example
           </button>
@@ -189,6 +189,8 @@ export function ProposalReview({
             {row.kind} · {row.source} · {row.ref}
           </p>
           <blockquote>{row.excerpt}</blockquote>
+          {native&&row.operation==='create'&&<p>{[row.description,row.workflow,row.propertyId,row.unitId,row.tenancyId,row.leaseId].filter(Boolean).join(' · ')}</p>}
+          {native&&<button type="button" onClick={()=>{reset(JSON.stringify({schema:'oaktown.rentals-proposals.v1',day,items:rows.filter(r=>r.ref!==ref)},null,2));if(rows.length===1)reset('');say('Rejected from this draft. Nothing saved.')}}>Reject proposal</button>}
           {info.matches.map((t) => (
             <p key={t.id}>
               Existing · {t.title} · {t.status} · {t.nextAction}

@@ -23,6 +23,7 @@ export interface IntakeCaptureSubmission {
 }
 
 interface IntakeReviewModalProps {
+  native?:boolean;
   saveProposal:(row:import('../tools/proposals').Proposal)=>Promise<string>;
   reminder?:string;
   open: boolean;
@@ -36,7 +37,7 @@ interface IntakeReviewModalProps {
 }
 
 export function IntakeReviewModal({
-  saveProposal, reminder="",open,
+  native,saveProposal, reminder="",open,
   easternDay,
   existingTasks,
   isStagingWriteTest,
@@ -198,7 +199,7 @@ export function IntakeReviewModal({
         </div>
 
         <button type="button" className="text-sm text-sky-300" disabled={busy} onClick={()=>toggleBatch(!batch)}>{batch?'Back to single task':'Review ChatGPT proposals'}</button>
-        <div hidden={!batch}><ProposalReview tasks={existingTasks} day={easternDay} save={saveProposal}/></div>
+        <div hidden={!batch}><ProposalReview native={native} tasks={existingTasks} day={easternDay} save={saveProposal}/></div>
         <div hidden={batch}>
         {(localError || errorMessage || validationPreview.error) && (
           <div

@@ -67,7 +67,7 @@ export function LinkedModuleShell({
       </div>
 
       {moduleId === 'finance' ? (
-        source.demo && !source.partial && source.directory ?
+        (source.demo || (finance.remote && finance.book)) && !source.partial && source.directory ?
           <Suspense fallback={<p role="status">Opening schedule…</p>}>
             <Schedule session={finance} source={source} directory={source.directory} />
           </Suspense> :

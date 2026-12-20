@@ -78,9 +78,16 @@ const projections = {
 };
 
 // Only constant projections. An unconfirmed source must not even be referenced.
-function statement(confirmed: boolean) {
+export function statement(confirmed: boolean, managed = false) {
   const columns = Object.entries({
     ...projections,
+    ...(managed
+      ? {
+          people: 'id,display_name,email,phone,contact_verification from public.people',
+          rents:
+            'id,lease_id,amount_usd::text,billing_period,effective_from,effective_to,rent_kind,verification_status from public.rent_schedules',
+        }
+      : {}),
     ...(confirmed
       ? {
           addressees:
@@ -99,9 +106,9 @@ function statement(confirmed: boolean) {
       ${columns.join(',\n')},
       'bills',(select jsonb_build_object(
         'rules',(select coalesce(jsonb_agg(r),'[]') from jsonb_to_recordset(b->'rules')
-          r(id uuid,label text,day_from int,day_through int,active boolean)),
+          r(id uuid,label text,day_from int,day_through int,active boolean${managed ? ',recipient text,instructions text,start_month date,lead_days int,kind text' : ''})),
         'occurrences',(select coalesce(jsonb_agg(o),'[]') from jsonb_to_recordset(b->'occurrences')
-          o(rule_id uuid,period date,revision int,last_event_id uuid,last_action text)))
+          o(rule_id uuid,period date,revision int,last_event_id uuid,last_action text${managed ? ',reminded_at timestamptz,verified_at timestamptz,updated_at timestamptz,note text' : ''})))
         from public.ops_bill_reminders() b
         where jsonb_typeof(b->'rules')='array' and jsonb_typeof(b->'occurrences')='array'))
     from identity
