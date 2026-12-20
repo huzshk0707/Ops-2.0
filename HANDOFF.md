@@ -1,3 +1,9 @@
+# Personal Debrief and repeating plans · Codex · active claim
+
+Branch `managed/debrief-planning` stacked on draft #13, base and latest verified SHA `427cb6319a9a097738202b4c062460ced6a29e59`. Working deployment has independent changes. Preserve those.
+
+**NEXT STEP** — Turn personal activity into an editable, copyable daily summary and a reusable schedule for tomorrow. Preserve the ledger, active tasks and current connector. No live changes or archive.
+
 # Hosted Priority One · prepared for the Cloudflare operator
 
 Codex · claim released · [draft #13](https://github.com/huzshk0707/Ops-2.0/pull/13) · branch `managed/native-connection` against main `7c377437825070f82a5ad91eacd575818c0cda3a`. Latest locally verified implementation `be8b48e1108b4004e3e15c76dbf5ea9b7974ddb8`. See the PR for the handoff SHA and CI.
