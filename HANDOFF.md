@@ -1,3 +1,9 @@
+# Current notice recipients · Codex · active claim
+
+Branch `managed/notice-recipients` stacked on draft #15. Base and latest verified SHA `a6aab33d696bf3ead249b3f19d71845c755d6922`. Preserve independently deployed changes.
+
+**NEXT STEP** — Restore current tenant names in staff notice drafts using exact unit links, review unclear records and keep user edits. No production data changes.
+
 # Personal Debrief and repeating plans · Codex · claim released
 
 Branch `managed/debrief-planning` stacked on draft #13 at `427cb6319a9a097738202b4c062460ced6a29e59`. Latest locally verified implementation `762a9fe1cd9f5e47af705b8bd1783b438595f932`. See the draft for final head and CI.
