@@ -1,8 +1,16 @@
-# Doctor Doom appearance · Codex · active claim
+# Doctor Doom appearance · Codex · claim released
 
-Branch `managed/doom-theme` on #16. Base and latest verified SHA `5c3a4d4f5030a91f1469e0e264467806a041d8de`.
+Branch `managed/doom-theme` on draft #16 at `5c3a4d4f5030a91f1469e0e264467806a041d8de`. Latest locally verified implementation `37d11bbe6fed004941dbc0d9034a30c4bd04662d`. See the draft PR for the documentation head and CI.
 
-**NEXT STEP** — Add the emerald and gunmetal theme to the existing Command Deck. Preserve activity, routes, accessibility, staff and preview separation. No deployment or data changes.
+**NEXT STEP** — Review the [sign-in](docs/design-review/doom/signin.jpg), [Boot](docs/design-review/doom/boot.jpg), [Scan](docs/design-review/doom/scan.jpg) and [Focus](docs/design-review/doom/focus.jpg) screens. Reconcile the UI commit with the current Worker source before any separately authorized release. Preserve the independent staff login, editing, performer and ChatGPT changes. The earlier [Drive roster comparison](docs/NOTICES-PARITY.md#operator-check-against-the-newest-drive-roster) remains open.
+
+Doom is the default appearance in both builds. Select Classic in the theme picker for the old look. Only an explicit selection writes the appearance name to browser storage. The Low-Stim control hides the artwork, crest and timer rim. Art and fonts ship locally. Regenerate the crest and bezel with `blender -b -t 4 -P scripts/design/doom-metal.py`. No operational data, document generation, API, login logic or deployment changes. Iron Man remains future work.
+
+Local checks on fictional data only
+
+- `npm run lint`, `npm run verify:guards`, `npm run build:hosted`, `npm run build` and `node scripts/phase6c/bundle.mjs` passed. `npm test` passed 212/212.
+- `npm run preview -- --port 4173 --host 127.0.0.1` with local Chromium in PLAYWRIGHT_EXECUTABLE_PATH. `OAK_OFFLINE=1 BASE_URL=http://127.0.0.1:4173 node scripts/verify-browser.mjs` passed the new appearance suite at 390, 1024, 1440 and 1920 px on Boot and the existing desktop and phone workflows with zero runtime errors. `node scripts/verify-workday.mjs` passed the fictional proposal-to-EOD workflow.
+- `python -m http.server 4174 --bind 127.0.0.1 --directory build/ops-assets` and local scratch harness `node build/inspect.mjs` ran axe-core 4.14.1 (WCAG 2.0 and 2.1 A/AA tags) at 1440 × 900. Zero automated violations on five initial views including the empty staff login, Boot, Scan, Focus and Debrief. No authenticated or production run.
 
 # Current notice recipients · Codex · claim released
 

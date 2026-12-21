@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — [Check the latest Drive roster against V2](docs/NOTICES-PARITY.md#operator-check-against-the-newest-drive-roster) and integrate the notice fix with current hosted changes. No automatic import, archive or deployment.
+- **NEXT STEP** — Review the [Doom Command Deck screens](docs/design-review/doom/) and reconcile the UI patch with the current hosted source. Preserve the notice and Personal EOD work. No deployment or data changes.
 
 ---
 
