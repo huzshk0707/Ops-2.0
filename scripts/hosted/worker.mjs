@@ -1,3 +1,4 @@
+import { hostedSchedule, scheduleVersion, vaultIndex } from './reads.mjs';
 // The standalone page has no bindings. This separate build stays paused until
 // the operator configures this exact origin, session secret and public key.
 import { Buffer } from 'node:buffer';
@@ -101,8 +102,18 @@ async function api(request, env, operation, send) {
     context.stamp = next.stamp;
     context.scope = workScope(next.work);
     context.deadline = Math.min(next.expires, Date.now() + 15 * 60000);
+    const finance = await hostedSchedule(env, session, next.directory);
+    if (finance.schedule) {
+      context.financeVersion = finance.schedule.book.version;
+      context.financeExpiry = finance.schedule.access.expires;
+      context.deadline = Math.min(context.deadline, context.financeExpiry);
+    } else {
+      delete context.financeVersion;
+      delete context.financeExpiry;
+    }
+    await session.verify();
     return reply(
-      { ...next, deadline: context.deadline, schedule: null, lookup: false },
+      { ...next, deadline: context.deadline, ...finance, lookup: false, vaultConnected: !!env.OPS_VAULT },
       await box.seal(context),
     );
   }
@@ -111,8 +122,22 @@ async function api(request, env, operation, send) {
   if (!isDeepStrictEqual(workScope(state), context.scope)) return withoutSession();
   let result, updated;
   switch (operation) {
+    case 'vault-index': {
+      requireOk(env.OPS_VAULT && (await session.fresh(context.stamp)));
+      const { directory } = await session.snapshot();
+      result = await vaultIndex(env.OPS_VAULT, context.token, data, directory);
+      break;
+    }
     case 'check':
       result = { stale: !(await session.fresh(context.stamp)), inbox: state?.inbox };
+      if (context.financeVersion !== undefined) {
+        try {
+          const version = await scheduleVersion(env, session, context.financeExpiry);
+          if (version !== context.financeVersion) result.stale = true;
+        } catch {
+          return withoutSession();
+        }
+      }
       break;
     case 'debrief':
       requireOk(state?.tasks && state.performer);

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { VaultIndex } from '../managed/VaultIndex';
 import { SecureRecords, type Locator } from '../secure/SecureRecords';
 import { Reconciliation } from './SourceReview';
 import { Portfolio } from './Portfolio';
@@ -38,7 +39,8 @@ export function Workspace({
         <>
           <h1 id="linked-module-heading">Listings & Leads</h1>
           {source.records?.(undefined,true)}
-          <p>{source.records?'Private review':'Guides only'} · Use redacted details. No publishing, sending or application decisions.</p>
+          {source.native ? !source.records && <p role="status">Saved leads aren’t available to this session. Check source access in Board settings.</p> :
+            <p>{source.records?'Private review':'Guides only'} · Use redacted details. No publishing, sending or application decisions.</p>}
         </>
       ) : (
         <div className="ns-actions">
@@ -50,7 +52,8 @@ export function Workspace({
         </div>
       )}
       {page === 'vault' ? (
-        <SecureRecords initial={vault} demo={!!source.demo} />
+        source.native ? <VaultIndex initial={vault} directory={source.directory} read={source.vaultSearch} />
+          : <SecureRecords initial={vault} demo={!!source.demo} />
       ) : page === 'review' ? (
         <Reconciliation />
       ) : page === 'directory' ? (
@@ -106,6 +109,8 @@ export function Workspace({
               </p>
             </>
           )}
+          <details open={!source.native || !guides || !!handoff}>
+          {source.native && guides ? <summary>Guides · Listings, leads and applications</summary> : <summary hidden>Workflow tools</summary>}
           <iframe
             className="w-full min-h-96"
             title="Workflow tools"
@@ -124,6 +129,7 @@ export function Workspace({
               ).openTools(page, source.bridge, prepare)
             }
           />
+          </details>
           {handoff && (
             <>
               <button

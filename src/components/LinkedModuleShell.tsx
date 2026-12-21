@@ -1,15 +1,18 @@
 import {lazy, Suspense} from 'react';
 const Schedule = lazy(() => import('../finance/Schedule'));
 import { LeaseTools } from '../tools/LeaseTools';
+import { LinkedWork } from '../tools/StaffDirectory';
 import { Workspace } from '../tools/Workspace';
 import { NoticeStudio, type NoticeSource } from '../notices/NoticeStudio';
 import { ArrowLeft } from 'lucide-react';
+import { VaultIndex } from '../managed/VaultIndex';
 import { SecureRecords } from '../secure/SecureRecords';
 import { getSopByModule } from '../services/knowledgeCache';
 import type { LinkedToolModule, OpsTask } from '../types/ops';
 import { SopRail } from './SopRail';
 
 interface LinkedModuleShellProps {
+  inspect?: (id:string) => void;
   finance: import('../finance/Schedule').Session;
   onFinance: (id:string) => void;
   moduleId: LinkedToolModule;
@@ -22,6 +25,7 @@ interface LinkedModuleShellProps {
 
 export function LinkedModuleShell({
   moduleId,
+  inspect,
   finance,
   onFinance,
   onNotice,
@@ -39,7 +43,7 @@ export function LinkedModuleShell({
       {/* Persistent Bound Task Context Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-action/30 bg-inset px-4 py-3 text-xs">
         <div className="flex flex-wrap items-center gap-2 text-slate-200">
-          <span className="font-medium text-action">Linked Focus Context:</span>
+          {!source.native && <span className="font-medium text-action">Linked Focus Context:</span>}
           {boundTask ? (
             <>
               <span className="font-mono-tabular font-semibold text-slate-100">{boundTask.code}</span>
@@ -49,11 +53,10 @@ export function LinkedModuleShell({
               <span className="text-slate-400">
                 {[boundTask.propertyLabel, boundTask.unitLabel].filter(Boolean).join(' ') || 'Unassigned'}
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="text-slate-500">Task stays active until explicitly completed in Focus</span>
+              {!source.native && <span className="text-slate-500">Task stays active until explicitly completed in Focus</span>}
             </>
           ) : (
-            <span className="text-slate-400">No active Focus task bound — browsing module standalone</span>
+            <span className="text-slate-400">{source.native ? 'No linked task' : 'No active Focus task bound — browsing module standalone'}</span>
           )}
         </div>
         <button
@@ -66,14 +69,28 @@ export function LinkedModuleShell({
         </button>
       </div>
 
+      {source.native && !source.partial && (moduleId === 'leasing' || moduleId === 'renewals') && (
+        <LinkedWork module={moduleId} source={source} inspect={inspect} />
+      )}
       {moduleId === 'finance' ? (
         (source.demo || (finance.remote && finance.book)) && !source.partial && source.directory ?
           <Suspense fallback={<p role="status">Opening schedule…</p>}>
             <Schedule session={finance} source={source} directory={source.directory} />
           </Suspense> :
-          <h1 id="linked-module-heading">Financial Schedule · Restricted until managed access is verified</h1>
+          source.native ? (
+            <div className="ns ns-box hud-panel">
+              <h1 id="linked-module-heading">Financial Schedule</h1>
+              <p role="status">{source.financeState === 'disconnected'
+                ? 'Financial register disconnected. Connect the read-only register to see loans and payments.'
+                : 'Schedule unavailable. Check register access and refresh records.'}</p>
+              {!!source.directory?.rents?.length && <p>Lease rents are available in Portfolio → Properties.</p>}
+            </div>
+          ) : <h1 id="linked-module-heading">Financial Schedule · Restricted until managed access is verified</h1>
       ) : moduleId === 'secure-vault' ? (
-        <SecureRecords key={source.storageKey + boundTask?.id} demo={!!source.demo} initial={linked} />
+        source.native && source.directory && !source.partial ? (
+          <VaultIndex key={source.storageKey + boundTask?.id} initial={linked}
+            directory={source.directory} read={source.vaultSearch} />
+        ) : <SecureRecords key={source.storageKey + boundTask?.id} demo={!!source.demo} initial={linked} />
       ) : (
         <>
           {moduleId === 'new-lease' || moduleId === 'renewals' ? (

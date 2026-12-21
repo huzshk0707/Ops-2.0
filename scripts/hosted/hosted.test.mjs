@@ -212,3 +212,44 @@ test('hosted drafts require a verified performer and stay separate from task wri
   });
   assert.ok(!f.calls.includes('confirm'));
 });
+
+test('Hosted optional sources stay disconnected without explicit configuration', async () => {
+  const f = fixture(true);
+  await f.login();
+  const snapshot = await (await f.post('snapshot')).json();
+  assert.equal(snapshot.financeState, 'disconnected');
+  assert.equal(snapshot.vaultConnected, false);
+  assert.equal((await f.post('vault-index', { field: 'property', lookup: crypto.randomUUID() })).status, 403);
+  assert.equal((await f.post('download')).status, 403);
+});
+
+test('Private Vault index is search-only, checks location and returns status without protected values', async () => {
+  const { vaultIndex } = await import('./reads.mjs');
+  const id = crypto.randomUUID(),
+    unitId = crypto.randomUUID();
+  const directory = { properties: [{ id }], units: [{ id: unitId, propertyId: id }] };
+  const input = { field: 'property', lookup: id };
+  let requests = 0;
+  const row = { kind: 'lockbox', status: 'verified', propertyId: id, unitId, value: 'private fixture' };
+  const binding = {
+    async fetch(request) {
+      requests++;
+      assert.equal(request.headers.get('authorization'), 'Bearer synthetic');
+      const cmd = await request.json();
+      assert.equal(cmd.action, 'search');
+      assert.equal(cmd.purpose, 'record_review');
+      assert.equal(cmd.lookup, id);
+      return Response.json(
+        { allowed: true, receipt: crypto.randomUUID(), matches: [row] },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    },
+  };
+  const search = (body) => vaultIndex(binding, 'synthetic', body, directory);
+  await assert.rejects(search({ ...input, action: 'reveal' }));
+  await assert.rejects(search({ ...input, lookup: crypto.randomUUID() }));
+  assert.equal(requests, 0);
+  assert.deepEqual(await search(input), [{ kind: 'lockbox', status: 'verified', unitId }]);
+  row.propertyId = crypto.randomUUID();
+  await assert.rejects(search(input));
+});

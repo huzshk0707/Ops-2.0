@@ -24,6 +24,7 @@ import {
 import type { BackendConnectionState, OperatingMode } from '../types/ops';
 
 interface RoadmapViewProps {
+  privateAccess?: string;
   operatingMode: OperatingMode;
   backendState: BackendConnectionState;
   onOpenBackendModal: () => void;
@@ -103,6 +104,7 @@ function parityBadgeTone(status: ParityStatus): string {
 }
 
 export function RoadmapView({
+  privateAccess,
   operatingMode,
   backendState,
   onOpenBackendModal,
@@ -141,7 +143,7 @@ export function RoadmapView({
                   : 'Staging Write-Test (Auth Needed)'
                 : operatingMode === 'staging_readonly'
                   ? backendState.status === 'connected_readonly'
-                    ? (backendState.endpointHost==='Native staff'?'Private · Read-only':'Staging Read-Only')
+                    ? (privateAccess ? 'Private · ' + privateAccess : 'Staging Read-Only')
                     : 'Staging (Auth Needed)'
                   : 'Synthetic Demo'}
             </span>

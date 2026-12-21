@@ -216,7 +216,7 @@ try {
     await page.getByLabel('Staff email').fill('example@example.invalid');
     await page.getByLabel('Password').fill('test');
     await button('Sign in').click();
-    await page.getByText('Private · Reviewed access').waitFor();
+    await page.getByTestId('task-access').filter({hasText:'Task editing on'}).waitFor();
     const discard = { ...proposal, ref: 'Reject1', title: 'Fictional rejected instruction' };
     const direct = {
       ...proposal,
@@ -246,6 +246,7 @@ try {
     await page.getByLabel('Proposed title').fill(items[0].title);
     await button('Review for approval').click();
     await button('Approve proposal').click();
+    await page.getByText('Saved · View receipt').click();
     await page
       .getByText(/Verified ·/)
       .first()
@@ -614,7 +615,7 @@ try {
     await view.getByLabel('Staff email').fill('example@example.invalid');
     await view.getByLabel('Password').fill('test');
     await view.getByRole('button', { name: 'Sign in' }).click();
-    await view.getByText('Private · Reviewed access').waitFor();
+    await view.getByTestId('task-access').filter({hasText:'Task editing on'}).waitFor();
     await view.locator('aside button:visible', { hasText: 'Focus' }).first().click();
     const done = view.getByRole('button', { name: 'Mark Done', exact: true });
     await done.click();
@@ -657,6 +658,14 @@ try {
     await view.getByText('Check this again', { exact: true }).waitFor();
     await view.getByText(/Daily fictional check/).first().waitFor();
     assert.equal(await view.evaluate(() => localStorage.length + sessionStorage.length), 0);
+    assert.match(await view.locator('aside:visible').innerText(), /Task editing on/);
+    await view.locator('aside button:visible', {hasText:'Listings & Leads'}).click();
+    await view.getByLabel('Property for records').selectOption(propertyId);
+    for(const label of ['listing · test11','lead · test12','application · test13']) {
+      await view.locator('article strong').filter({hasText:label}).first().waitFor();
+    }
+    assert.equal(await view.locator('article strong').filter({hasText:'maintenance · test14'}).count(),0);
+    await view.getByRole('button', {name: 'Board settings'}).click();
     await view.getByText('Private reviews', { exact: false }).click();
     await view.getByLabel('Property for private review').selectOption(propertyId);
     await view.getByRole('button', { name: 'Review Brain context' }).click();

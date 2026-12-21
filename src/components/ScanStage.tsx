@@ -33,6 +33,7 @@ import type {
 type ScanTab = 'intake' | 'priority' | 'waiting' | 'renewals';
 
 interface ScanStageProps {
+  staff?: boolean;
   personalPlan?: React.ReactNode;
   easternDay: string;
   tasks: OpsTask[];
@@ -57,6 +58,7 @@ interface ScanStageProps {
 const WAITING_PARTIES: Array<'All' | WaitingParty> = ['All', 'Leslie', 'Garry', 'Tenant', 'Vendor'];
 
 export function ScanStage({
+  staff = false,
   personalPlan,
   easternDay,
   tasks,
@@ -76,7 +78,12 @@ export function ScanStage({
   onInspectTask,
   canWrite = true,
 }: ScanStageProps) {
-  const [tab, setTab] = useState<ScanTab>('intake');
+  const [tab, setTab] = useState<ScanTab>(() => {
+    if (!staff || intakeProposals.some(p => p.status === 'pending_review')) return 'intake';
+    if (sortFocusQueue(tasks, easternDay).length) return 'priority';
+    if (tasks.some(t => isTaskActive(t) && hasRecordedDependency(t))) return 'waiting';
+    return renewals.length ? 'renewals' : 'priority';
+  });
   const [page, setPage] = useState(0);
   const [levelFilter, setLevelFilter] = useState<'all' | PriorityLevel>('all');
   const [partyFilter, setPartyFilter] = useState<'All' | WaitingParty>('All');
@@ -148,10 +155,10 @@ export function ScanStage({
             STAGE 02 · SCAN &amp; SOD REVIEW
           </p>
           <h1 id="scan-heading" className="mt-1.5 font-display text-2xl font-semibold text-slate-100">
-            Triage tonight’s queue — 3 items at a time
+            {staff ? 'Review your queue' : 'Triage tonight’s queue — 3 items at a time'}
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Review intake proposals, verify waiting-on dependencies, and lock your Start-of-Day plan.
+            {staff ? `${actionableTasks.length} actionable · ${waitingTasks.length} waiting` : 'Review intake proposals, verify waiting-on dependencies, and lock your Start-of-Day plan.'}
           </p>
         </div>
 
@@ -200,7 +207,9 @@ export function ScanStage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-slate-300">
             <ShieldCheck className={`h-4 w-4 shrink-0 ${sodApproval ? 'text-emerald-400' : 'text-action'}`} />
-            {sodApproval ? (
+            {staff ? (
+              <span>{sodApproval ? 'SOD approved' : 'SOD draft'} · {approvedQueueIds.length} queued · {easternDay} ET</span>
+            ) : sodApproval ? (
               <span>
                 SOD approved natively ({sodApproval.schemaVersion}) · {approvedQueueIds.length} queued · Proof{' '}
                 <span className="font-mono-tabular text-slate-400">{sodApproval.contentHash.slice(0, 12)}</span>
@@ -221,11 +230,12 @@ export function ScanStage({
                 {showSodPreview ? 'Hide approved SOD' : 'Preview approved SOD'}
               </button>
             )}
-            <span className="text-slate-500">Zero auto-sends · Updates existing tasks in place</span>
+            {!staff && <span className="text-slate-500">Zero auto-sends · Updates existing tasks in place</span>}
           </div>
         </div>
         {showSodPreview && sodApproval?.planText && (
           <pre className="whitespace-pre-wrap rounded-lg border border-slate-800 bg-canvas p-3 font-mono-tabular text-[11px] leading-relaxed text-slate-200">
+            {staff && <span>Proof · {sodApproval.schemaVersion} · {sodApproval.contentHash.slice(0,12)}{'\n'}</span>}
             {sodApproval.planText}
           </pre>
         )}
@@ -312,7 +322,7 @@ export function ScanStage({
       {/* Window Cap Header (Max 3 Actionable Items) */}
       <div className="flex flex-wrap gap-2 items-center justify-between text-xs text-slate-400">
         <span>
-          Showing {activeSlice.startNum}–{activeSlice.endNum} of {activeTotal} (3-item calm window)
+          {activeTotal ? `${activeSlice.startNum}–${activeSlice.endNum} of ${activeTotal}` : 'No items in this view'}
         </span>
         {activeSlice.totalPages > 1 && (
           <div className="flex items-center gap-2">
@@ -352,7 +362,7 @@ export function ScanStage({
                   Intake review clear
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
-                  All structured proposals from Brain intake have been reviewed.
+                  {staff ? 'Use Capture / Intake for a new task.' : 'All structured proposals from Brain intake have been reviewed.'}
                 </p>
               </div>
             ) : (

@@ -1,3 +1,4 @@
+import { taskAccess } from './managed/board';
 import {assess,proposalPayload,type Proposal} from './tools/proposals';
 import {toolSession, MANAGED_TOOLS_AVAILABLE,complete,type Managed} from './tools/managed';
 import type {NoticeSource} from './notices/NoticeStudio';
@@ -103,6 +104,7 @@ type NativeDeck = {
   work?: import('./managed/Workday').Work;
   commands: import('./managed/Workday').Commands;
   controls: import('react').ReactNode;
+  boardSettings?: import('react').ReactNode;
   stale: boolean;
   snapshot: StagingReadOnlySnapshot;
   session: NonNullable<BackendConnectionState['session']>;
@@ -362,7 +364,9 @@ export default function App({native}: {native?:NativeDeck}) {
     native && work?.tasks && work.performer ? JSON.stringify([native.session.userId, work.performer, work.day]) : '',
     work?.day ?? '', native?.debrief,
   );
-  const writing = !!work?.tasks && !native?.stale && work.day === easternDay;
+  const [settingsOpen, showSettings] = useState(false);
+  const privateAccess = native ? taskAccess(work, native.stale || snapshotIsPartial, easternDay) : undefined;
+  const writing = !!work?.tasks && !native?.stale && !snapshotIsPartial && work.day === easternDay;
   const sodTicket = useRef('');
   useEffect(() => {
     if (!native) return;
@@ -2312,6 +2316,7 @@ export default function App({native}: {native?:NativeDeck}) {
       {/* Desktop Left Rail */}
       <div className="hidden lg:flex">
         <LeftRail
+          privateAccess={privateAccess}
           stage={state.stage}
           workspaceMode={state.workspaceMode}
           activeModule={state.activeModule}
@@ -2337,6 +2342,7 @@ export default function App({native}: {native?:NativeDeck}) {
         >
           <div className="relative flex" onClick={(e) => e.stopPropagation()}>
             <LeftRail
+              privateAccess={privateAccess}
               stage={state.stage}
               workspaceMode={state.workspaceMode}
               activeModule={state.activeModule}
@@ -2386,12 +2392,12 @@ export default function App({native}: {native?:NativeDeck}) {
         />
 
         {/* Staging Connected Strip */}
-        {isStagingConnected && backendState.session && (
+        {!native && isStagingConnected && backendState.session && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 bg-emerald-500/8 px-6 py-2 text-xs text-emerald-200">
             <div className="flex flex-wrap items-center gap-2">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span>
-                <strong>{native ? work?'Private · Reviewed access':'Private · Operations read-only' : isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}</strong> (
+                <strong>{isStagingWriteTest ? 'Staging Write-Test' : 'Staging Read-Only'}</strong> (
                 {backendState.endpointHost}) · {backendState.session.email} ({backendState.session.staffRole})
                 · {backendState.recordCounts.tasks} tasks · {backendState.recordCounts.properties} properties
                 · {backendState.recordCounts.units} units · {backendState.recordCounts.renewals} renewals ·
@@ -2410,17 +2416,48 @@ export default function App({native}: {native?:NativeDeck}) {
             </div>
             <button
               type="button"
-              onClick={native?.refresh ?? (() => setBackendModalOpen(true))}
+              onClick={() => setBackendModalOpen(true)}
               className="font-medium text-emerald-300 hover:underline whitespace-nowrap"
             >
-              {native ? 'Refresh records' : 'Inspect diagnostics'}
+              Inspect diagnostics
             </button>
-            {work&&work.day!==easternDay&&<span role="alert">New Eastern day · refresh records</span>}
-            {native?.stale && <span role="alert" className="text-amber-300">Records changed · Refresh before continuing</span>}
-            {native && <button onClick={native.logout}>Sign out</button>}
           </div>
         )}
-
+        {native && (
+          <>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-slate-800 bg-panel px-5 py-2 text-sm">
+              <strong data-testid="task-access" className="mr-auto flex items-center gap-2 text-action">
+                <ShieldCheck size={16} /> Private · {privateAccess}
+              </strong>
+              {privateAccess === 'Refresh required' && (
+                <span role="alert" className="text-amber-300">
+                  {native.stale ? 'Records changed' : snapshotIsPartial ? 'Incomplete records' : 'New Eastern day'}
+                </span>
+              )}
+              <button onClick={native.refresh}>Refresh records</button>
+              <button aria-expanded={settingsOpen} aria-controls="native-board-settings"
+                onClick={() => showSettings(!settingsOpen)}>
+                {settingsOpen ? 'Close settings' : 'Board settings'}
+              </button>
+              <button onClick={native.logout}>Sign out</button>
+            </div>
+            <div id="native-board-settings" hidden={!settingsOpen}
+              className="max-h-[48vh] overflow-auto border-b border-slate-700 bg-panel px-5 py-3 text-sm">
+              <p className="text-slate-300">
+                {native.session.email} · {native.session.staffRole} · {native.snapshot.tasks.length} tasks ·{' '}
+                {native.snapshot.properties.length} properties · {native.snapshot.units.length} units ·{' '}
+                {native.snapshot.cases?.length ?? '—'} renewal cases
+              </p>
+              <div className="my-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-300">
+                <span>Property edits · {native.extensions.saveNativeProperty ? 'On' : 'Off'}</span>
+                <span>Lead records · {native.extensions.records ? 'Available' : 'No access'}</span>
+                <span>Finance · {native.finance.book ? 'Connected' : native.extensions.financeState === 'disconnected' ? 'Disconnected' : 'Unavailable'}</span>
+                <span>Vault · {native.extensions.vaultSearch ? 'Search available' : 'Disconnected'}</span>
+              </div>
+              {native.boardSettings ?? <p>View only. Ask the board owner for editing access.</p>}
+            </div>
+          </>
+        )}
         {native?.controls}
         {/* Execution / Guard / Reconciliation Feedback Strip */}
         {feedbackBanner && (
@@ -2468,6 +2505,7 @@ export default function App({native}: {native?:NativeDeck}) {
         <main className="hud-ambient-grid flex-1 overflow-x-hidden overflow-y-auto">
           {state.activeModule === 'roadmap' ? (
             <RoadmapView
+              privateAccess={privateAccess}
               operatingMode={operatingMode}
               backendState={backendState}
               onOpenBackendModal={native?.refresh ?? (() => setBackendModalOpen(true))}
@@ -2485,6 +2523,7 @@ export default function App({native}: {native?:NativeDeck}) {
           ) : state.activeModule !== 'command-deck' ? (
             <LinkedModuleShell
               moduleId={state.activeModule as LinkedToolModule}
+              inspect={handleOpenInspector}
               finance={finance}
               onFinance={(id) => { finance.selected = id; handleSelectModule('finance'); }}
               onNotice={(id) => {
@@ -2603,6 +2642,7 @@ export default function App({native}: {native?:NativeDeck}) {
             />
           ) : state.stage === 'scan' ? (
             <ScanStage
+              staff={!!native}
               personalPlan={work?.tasks && work.performer && work.day===easternDay && !native?.stale
                 ? <PlanReminder day={work.day} model={personalDraft} open={()=>handleSelectStage('debrief')}/> : undefined}
               easternDay={easternDay}

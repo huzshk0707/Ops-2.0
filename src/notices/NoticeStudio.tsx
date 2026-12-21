@@ -30,6 +30,8 @@ import './studio.css';
 
 export interface NoticeSource {
   native?: boolean;
+  vaultSearch?: import('../managed/VaultIndex').VaultSearch;
+  financeState?: 'connected' | 'disconnected' | 'unavailable';
   noticeStale?: boolean;
   records?:(property?:string,guides?:boolean)=>import('react').ReactNode;
   saveNativeProperty?:import('../tools/managed').Managed['saveProperty'];

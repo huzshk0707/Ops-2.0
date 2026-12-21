@@ -57,6 +57,7 @@ const data = await rpc(claims());
 assert.ok(data.bills.rules.some((r) => r.recipient === 'Synthetic team'));
 import { native } from './native.mjs';
 import { prepare, initialize, bound } from './opening.mjs';
+import { hostedSchedule, scheduleVersion } from '../hosted/reads.mjs';
 import { register, hash, loginFor } from './register.mjs';
 import { statement } from '../phase6b/read.ts';
 import { exampleBook, exampleAccess } from '../../src/finance/example.ts';
@@ -236,6 +237,8 @@ assert.equal((await submit(opening, fingerprint, true)).revision, 1);
 assert.equal((await q('select * from ops_finance.opening_ticket')).length, 0);
 assert.equal((await q('select can_initialize from ops_finance.permissions'))[0].can_initialize, false);
 const finance = register(runtime, session, directory, true);
+const hostedEnv = { OAKTOWN_FINANCE_READ: 'approved', OAKTOWN_REGISTER_PASSWORD: 'fixture' };
+assert.equal((await hostedSchedule(hostedEnv, session, directory, runtime)).financeState, 'unavailable');
 await assert.rejects(finance.load());
 await q('update ops_finance.gate set enabled=true');
 assert.equal((await finance.load()).access.edit, false);
@@ -260,6 +263,16 @@ assert.equal(found.result.loans[0].lender, 'Example Mutual');
 assert.equal(found.result.loans[0].evidence.scheduledPayment.asOf, '2026-12-01');
 await assert.rejects(finance.lookup(book.property[1].id));
 await q('update ops_finance.gate set reviews=true');
+{
+  const { schedule } = await hostedSchedule(hostedEnv, session, directory, runtime);
+  assert.equal(schedule.access.edit, false);
+  assert.equal(schedule.access.export, false);
+  assert.equal(schedule.book.property.length, book.property.length);
+  assert.equal(await scheduleVersion(hostedEnv, session, schedule.access.expires, runtime), 1);
+  await assert.rejects(scheduleVersion(hostedEnv, session, 0, runtime));
+  assert.equal((await hostedSchedule(hostedEnv, session, { properties: [] }, runtime)).financeState, 'unavailable');
+  console.log('[managed] Hosted financial reads, permissions, directory match and expiry passed');
+}
 const review = {
   version: 1,
   request: crypto.randomUUID(),
@@ -362,11 +375,15 @@ try {
     await page.getByLabel('Staff email').fill(credentials.email);
     await page.getByLabel('Password').fill(credentials.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.getByText('Private · Operations read-only').waitFor();
+    await page.getByTestId('task-access').filter({hasText: 'Tasks read-only'}).waitFor();
   };
   await login();
   assert.equal(await page.getByText('Test Interruption').count(), 0);
   assert.equal(await page.getByText('Switch mode').count(), 0);
+  await page.locator('aside button:visible', { hasText: 'Portfolio' }).first().click();
+  await page.getByText(/Legal landlord/).first().waitFor();
+  await page.locator('aside button:visible', { hasText: 'Secure Vault' }).first().click();
+  await page.getByText(/Vault service disconnected/).waitFor();
   await page.locator('aside button:visible', { hasText: 'Notices' }).first().click();
   const notice = page.locator('.ns').filter({ has: page.locator('#ns-tenant') });
   const choose = async () => {
@@ -401,6 +418,7 @@ try {
     '[managed] Staff notice auto-fill, corrected name and address retention, and explicit name restore passed',
   );
   await page.locator('aside button:visible', { hasText: 'Leases & Renewals' }).first().click();
+  await page.getByText(/leases · .*renewal cases/i).first().waitFor();
   const frame = page.frameLocator('iframe[title="Lease tools"]');
   await frame.locator('#mode').filter({ hasText: 'Private · Read only' }).waitFor();
   await frame.locator('#ops-renewals-list button').first().waitFor();
