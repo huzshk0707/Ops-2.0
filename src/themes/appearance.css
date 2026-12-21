@@ -133,6 +133,7 @@ html[data-theme='doom'] {
   --table-column: var(--color-panel);
   --hud-glow: 0 6px 26px #0003;
   --armor: url('./doom/citadel.webp');
+  --fortress: url('./doom/fortress.webp');
   --crest: url('./doom/crest.webp');
   --bezel: url('./doom/bezel.webp');
   --radius-xl: 9px;
@@ -141,6 +142,7 @@ html[data-theme='doom'] {
 }
 html[data-theme='doom'][data-low-stim='true'] {
   --armor: none;
+  --fortress: none;
   --bezel: none;
   --crest: none;
   --hud-glow: none;
@@ -312,16 +314,15 @@ html[data-theme='doom'] .scan-intro {
   min-height: clamp(332px, 34cqi, 465px);
   padding: 36px 4.6cqi;
 }
-.doom-hero::before,
-html[data-theme='doom'] .scan-intro::before {
+.doom-hero::before {
   position: absolute;
   content: '';
   inset: 0;
   border-radius: inherit;
   z-index: -1;
   background:
-    linear-gradient(90deg, #07131291, transparent 66%),
-    var(--armor) 61% 38% / cover no-repeat;
+    linear-gradient(90deg, #051011a8, #03131161 40%, transparent 68%),
+    var(--fortress) 75% top / cover no-repeat;
 }
 .doom-kicker,
 html[data-theme='doom'] .scan-intro p:first-child {
@@ -467,17 +468,15 @@ html[data-theme='doom'] .scan-intro {
   padding: 26px 30px;
   background: #0b1414;
 }
-html[data-theme='doom'] .scan-intro::before {
-  background:
-    linear-gradient(90deg, #0b1414 41%, transparent 74%),
-    var(--armor) right 38% / 70% auto no-repeat;
+.scan-instrument {
+  display: none;
 }
 html[data-theme='doom'] #scan-heading {
   font: 28px/1.35 var(--title-face);
   margin: 10px 0 4px;
 }
-html[data-theme='doom'] .scan-intro > div:first-child {
-  max-width: 63%;
+html[data-theme='doom'] .scan-intro > div:not(.scan-instrument) {
+  max-width: 65%;
 }
 @container (max-width: 940px) {
   .doom-metrics {
@@ -494,7 +493,7 @@ html[data-theme='doom'] .scan-intro > div:first-child {
   .doom-hero::before {
     background:
       linear-gradient(0deg, #0c1615 calc(100% - 39cqi), transparent calc(100% - 23cqi)),
-      var(--armor) 80% top/140% auto no-repeat;
+      var(--fortress) 94% top/142% auto no-repeat;
   }
   .doom-hero h1 {
     font-size: clamp(23px, 7cqi, 34px);
@@ -534,10 +533,7 @@ html[data-theme='doom'] .scan-intro > div:first-child {
   html[data-theme='doom'] .scan-intro {
     padding: 20px;
   }
-  html[data-theme='doom'] .scan-intro::before {
-    background: none;
-  }
-  html[data-theme='doom'] .scan-intro > div:first-child {
+  html[data-theme='doom'] .scan-intro > div:not(.scan-instrument) {
     max-width: 100%;
   }
   html[data-theme='doom'] .staff-login {
@@ -557,10 +553,10 @@ html[data-theme='doom'][data-low-stim='true'] {
     min-height: auto;
     padding-block: 24px;
   }
-  & :is(.doom-hero, .scan-intro)::before {
+  & .doom-hero::before {
     background: none;
   }
-  & .scan-intro > div:first-child {
+  & .scan-intro > div:not(.scan-instrument) {
     max-width: 100%;
   }
   & :is(.hud-panel, .hud-panel-accent, .doom-metrics > div) {
@@ -568,6 +564,152 @@ html[data-theme='doom'][data-low-stim='true'] {
   }
   & :is(.hud-ambient-grid, button.bg-action) {
     background-image: none;
+    box-shadow: none;
+  }
+}
+
+/* The instrument is separate from the controls and never intercepts input. */
+@media (min-width: 741px) {
+  html[data-theme='doom']:not([data-low-stim='true']) .scan-intro {
+    background:
+      radial-gradient(ellipse 21% 75% at 81% 44%, #14543f 0, #0b241f 62%, transparent),
+      linear-gradient(105deg, #0b1414 30%, #0a1a18 70%, #071110);
+  }
+  html[data-theme='doom']:not([data-low-stim='true']) .scan-instrument {
+    display: grid;
+    position: absolute;
+    pointer-events: none;
+    inset: 4px 1% 0 auto;
+    width: 36%;
+    place-items: center;
+    grid-template-rows: 1fr 32px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        #70d5ad54 28%,
+        transparent 28% 72%,
+        #70d5ad54 72%,
+        transparent
+      )
+      center 44% / 100% 1px no-repeat;
+  }
+  .scan-instrument::before {
+    content: '';
+    height: 100%;
+    max-height: 196px;
+    aspect-ratio: 5 / 4;
+    background: url('./doom/scanner.webp') center / 100% 100% no-repeat;
+  }
+  .scan-lights {
+    display: flex;
+    align-self: start;
+    align-items: center;
+    gap: 9px;
+    margin-top: 6px;
+  }
+  .scan-lights span {
+    width: 24px;
+    height: 5px;
+    border: 1px solid #628c80;
+    transform: skewX(-28deg);
+  }
+  .scan-lights [data-lit='true'] {
+    background-color: #7dffd0;
+    border-color: #c3ffdf;
+    box-shadow: 0 0 9px #20f99691;
+  }
+}
+
+/* Mount transitions only. Updating the clock, a field or a timer never restarts them. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='doom']:not([data-low-stim='true']) {
+    & .hud-ambient-grid > section {
+      animation: deck-arrive 210ms ease-out;
+    }
+    & .doom-hero::after {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      inset: 0 0 0 32%;
+      opacity: 0;
+      border-radius: inherit;
+      background: linear-gradient(112deg, transparent 40%, #96ffd638 49%, transparent 58%) 0 0 / 255% 100%;
+      animation: fortress-light 1300ms ease-out;
+    }
+    & .doom-metrics > div {
+      animation: metrics-arrive 300ms ease-out backwards;
+    }
+    & .doom-metrics > div:nth-child(2) {
+      animation-delay: 45ms;
+    }
+    & .doom-metrics > div:nth-child(3) {
+      animation-delay: 90ms;
+    }
+    & .doom-metrics > div:nth-child(4) {
+      animation-delay: 135ms;
+    }
+    & .focus-clock::before {
+      animation: bezel-seat 560ms cubic-bezier(0.2, 0.8, 0.3, 1);
+    }
+    & .scan-lights [data-lit='true'] {
+      animation: slot-light 220ms ease-out backwards;
+    }
+    & .scan-lights span:nth-child(2) {
+      animation-delay: 70ms;
+    }
+    & .scan-lights span:nth-child(3) {
+      animation-delay: 140ms;
+    }
+  }
+}
+@media (min-width: 741px) and (prefers-reduced-motion: no-preference) {
+  html[data-theme='doom']:not([data-low-stim='true']) .scan-instrument::before {
+    /* Blender strip, 23 frames including the resting position. */
+    background-image: url('./doom/gimbal.webp');
+    background-size: 2300% 100%;
+    background-position: 100% 0;
+    animation: instrument-align 880ms steps(22, end);
+  }
+}
+@keyframes deck-arrive {
+  from {
+    opacity: 0.78;
+  }
+}
+@keyframes fortress-light {
+  from {
+    background-position: 100% 0;
+  }
+  35%,
+  75% {
+    opacity: 1;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+@keyframes metrics-arrive {
+  from {
+    transform: translateY(7px);
+    opacity: 0.5;
+  }
+}
+@keyframes bezel-seat {
+  from {
+    transform: rotate(-28deg);
+  }
+}
+@keyframes instrument-align {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+@keyframes slot-light {
+  from {
+    background-color: transparent;
     box-shadow: none;
   }
 }

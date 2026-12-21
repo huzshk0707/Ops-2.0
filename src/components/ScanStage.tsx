@@ -184,6 +184,14 @@ export function ScanStage({
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
+        {/* Decorative only. The visible range and total below remain authoritative. */}
+        <div className="scan-instrument" aria-hidden="true">
+          <div className="scan-lights" key={`${tab}-${page}-${levelFilter}-${partyFilter}`}>
+            {[0, 1, 2].map((slot) => (
+              <span key={slot} data-lit={slot < activeSlice.visible.length} />
+            ))}
+          </div>
+        </div>
       </div>
 
       {personalPlan}
