@@ -1,8 +1,14 @@
-# Doom stage artwork and motion · Codex · active claim
+# Doom stage artwork and motion · Codex · claim released
 
-Branch `managed/doom-theme`, draft #17. This revision starts from verified `480281a4fb3332a1d8b6290b6d316eee579a8198` on the existing #16 stack.
+Branch `managed/doom-theme`, draft #17. Revision base `480281a4fb3332a1d8b6290b6d316eee579a8198` on the #16 stack. Latest locally verified implementation `ea083f619ac6de733db8bec2258b9ce5b9073ed1`. See the draft PR for the documentation head and CI.
 
-**NEXT STEP** — Give Boot and Scan distinct artwork and short transitions. Preserve Classic, Low-Stim, reduced motion and all operational flows. No deployment.
+**NEXT STEP** — Review the [9-second recording](docs/design-review/doom/motion.mp4) and reconcile the UI commits with the current Worker source before any separately authorized release. Preserve the independent staff login, editing, performer and ChatGPT changes.
+
+The portrait stays on sign-in. Boot uses a fortress with a short light sweep. Scan plays a 23-frame Blender render once on entry above 740px. Three lights track the current visible items. Focus turns the timer rim briefly. Reduced motion uses still artwork and Low-Stim hides the decoration. Regenerate the scanner assets with `blender -b -t 4 -P scripts/design/doom-scanner.py` and ImageMagick available. The app loads local WebP assets only. No runtime renderer, data change or deployment.
+
+- `npm run lint`, `npm run verify:guards`, `npm run build:hosted`, `npm run build` and `node scripts/phase6c/bundle.mjs` passed. `npm test` passed 212/212.
+- Against `npm run preview -- --port 4173 --host 127.0.0.1` with PLAYWRIGHT_EXECUTABLE_PATH set to local Chromium, `OAK_OFFLINE=1 BASE_URL=http://127.0.0.1:4173 node scripts/verify-browser.mjs` and `node scripts/verify-workday.mjs` both passed on fictional data. Checks cover three lights to one on pagination, Classic and Low-Stim, reduced motion and timer continuity.
+- Local scratch harness `node build/inspect.mjs` with `python -m http.server 4174 --bind 127.0.0.1 --directory build/ops-assets` reported zero automated axe-core 4.14.1 violations across five initial screens at 1440 × 900. Recording uses a fixed demo clock, simulated cursor and frame-stepped browser animations. No authenticated or live checks.
 
 # Doctor Doom appearance · Codex · claim released
 
