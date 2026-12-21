@@ -1,10 +1,10 @@
 # Doctor Doom appearance · Codex · claim released
 
-Branch `managed/doom-theme` on draft #16 at `5c3a4d4f5030a91f1469e0e264467806a041d8de`. Latest locally verified implementation `37d11bbe6fed004941dbc0d9034a30c4bd04662d`. See the draft PR for the documentation head and CI.
+Branch `managed/doom-theme` on draft #16 at `5c3a4d4f5030a91f1469e0e264467806a041d8de`. Latest locally verified implementation `4e555f9ef1711b50fa248ae66d5bbad6894a9dbb`. See the draft PR for the documentation head and CI.
 
 **NEXT STEP** — Review the [sign-in](docs/design-review/doom/signin.jpg), [Boot](docs/design-review/doom/boot.jpg), [Scan](docs/design-review/doom/scan.jpg) and [Focus](docs/design-review/doom/focus.jpg) screens. Reconcile the UI commit with the current Worker source before any separately authorized release. Preserve the independent staff login, editing, performer and ChatGPT changes. The earlier [Drive roster comparison](docs/NOTICES-PARITY.md#operator-check-against-the-newest-drive-roster) remains open.
 
-Doom is the default appearance in both builds. Select Classic in the theme picker for the old look. Only an explicit selection writes the appearance name to browser storage. The Low-Stim control hides the artwork, crest and timer rim. Art and fonts ship locally. Regenerate the crest and bezel with `blender -b -t 4 -P scripts/design/doom-metal.py`. No operational data, document generation, API, login logic or deployment changes. Iron Man remains future work.
+Doom is the default appearance in both builds. Select Classic in the theme picker for the old look. Only an explicit selection writes the appearance name to browser storage. The [Low-Stim control](docs/design-review/doom/low-stim.jpg) hides the artwork, crest and timer rim. Art and fonts ship locally. Regenerate the crest and bezel with `blender -b -t 4 -P scripts/design/doom-metal.py`. No operational data, document generation, API, login logic or deployment changes. Iron Man remains future work.
 
 Local checks on fictional data only
 
