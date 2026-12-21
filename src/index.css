@@ -1,6 +1,23 @@
 @import "tailwindcss";
 
+@import "./themes/appearance.css";
+
 @theme {
+  --color-action: #38bdf8;
+  --color-action-ink: #041320;
+  --color-action-bright: #5cc3fa;
+  --color-canvas: #060a11;
+  --color-panel: #0a111d;
+  --color-control: #0b121e;
+  --color-chrome: #070c14;
+  --color-overlay: #080e18;
+  --color-elevated: #0d1524;
+  --color-inset: #091322;
+  --color-well: #060b13;
+  --color-highlight: #72c9fa;
+  --color-badge: #0a1322;
+  --color-dropdown: #080d16;
+  --color-scrim: #05080f;
   --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;

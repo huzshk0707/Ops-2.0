@@ -124,7 +124,7 @@ export function SodReviewModal({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
+            <p className="flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-action">
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>NATIVE STAFF SOD REVIEW &amp; APPROVAL</span>
             </p>
@@ -164,13 +164,13 @@ export function SodReviewModal({
               id="sod-greeting"
               value={greeting}
               disabled={busy||!!pendingServerReview} onChange={(e) => {setNativeReviewedCheck(false);setGreeting(e.target.value as 'normal' | 'weekend')}}
-              className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100"
+              className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100"
             >
               <option value="normal">Standard weekday (&quot;Hope you&apos;re doing well!&quot;)</option>
               <option value="weekend">Post-weekend (&quot;Hope you had a good weekend!&quot;)</option>
             </select>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#080E18] px-3 py-2 flex flex-col justify-center">
+          <div className="rounded-lg border border-slate-800 bg-overlay px-3 py-2 flex flex-col justify-center">
             <span className="text-[11px] text-slate-400">Prior Approved SOD ID</span>
             <span className="font-mono-tabular text-xs text-slate-200 truncate">
               {existingSodApproval?.eventId ?? 'None (first approval for date)'}
@@ -188,7 +188,7 @@ export function SodReviewModal({
             value={extras}
             disabled={busy||!!pendingServerReview} onChange={(e) => {setNativeReviewedCheck(false);setExtras(e.target.value)}}
             placeholder="e.g., Vendor Follow-Up: Confirm plumbing ETA for Unit 2B"
-            className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
+            className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
           />
         </div>
 
@@ -201,7 +201,7 @@ export function SodReviewModal({
               type="button"
               onClick={handleCopy}
               disabled={!draft.result}
-              className="inline-flex items-center gap-1 rounded border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-[#38BDF8]/40"
+              className="inline-flex items-center gap-1 rounded border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-action/40"
             >
               <Copy className="h-3 w-3" />
               <span>{copied ? 'Copied' : 'Copy plain text'}</span>
@@ -215,18 +215,18 @@ export function SodReviewModal({
           })}</details>
           <pre
             data-testid="sod-draft-preview"
-            className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-800 bg-[#050911] p-3.5 font-mono-tabular text-xs leading-relaxed text-slate-200"
+            className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-800 bg-well p-3.5 font-mono-tabular text-xs leading-relaxed text-slate-200"
           >
             {draft.result?.text ?? 'Fix draft validation errors above to preview SOD text.'}
           </pre>
         </div>
 
         {isStagingWriteTest ? (
-          <div className="space-y-3 rounded-xl border border-[#38BDF8]/30 bg-[#091322] p-4 text-xs">
+          <div className="space-y-3 rounded-xl border border-action/30 bg-inset p-4 text-xs">
             {!pendingServerReview ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-slate-300">
-                  Step 1: Prepare &amp; lock server review token via <code className="text-[#38BDF8]">ops_morning_plan(prepare → review)</code>.
+                  Step 1: Prepare &amp; lock server review token via <code className="text-action">ops_morning_plan(prepare → review)</code>.
                 </span>
                 <button
                   type="button"
@@ -240,7 +240,7 @@ export function SodReviewModal({
                       draftText: draft.result.text,
                     })
                   }
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#38BDF8] px-4 text-xs font-semibold text-[#041320] hover:bg-[#5CC3FA] disabled:opacity-45"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-action px-4 text-xs font-semibold text-action-ink hover:bg-action-bright disabled:opacity-45"
                 >
                   {busy ? 'Preparing Server Review…' : 'Prepare Server Review'}
                 </button>
@@ -253,7 +253,7 @@ export function SodReviewModal({
                 </p>
                 <div>
                   <label htmlFor="sod-confirmation-input" className="block text-[11px] text-slate-300 mb-1">
-                    Type exact confirmation: <code className="font-mono-tabular text-[#38BDF8]">{expectedConfirmation}</code>
+                    Type exact confirmation: <code className="font-mono-tabular text-action">{expectedConfirmation}</code>
                   </label>
                   <input
                     id="sod-confirmation-input"
@@ -261,7 +261,7 @@ export function SodReviewModal({
                     value={confirmationInput}
                     onChange={(e) => setConfirmationInput(e.target.value)}
                     placeholder={expectedConfirmation}
-                    className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 font-mono-tabular text-xs text-slate-100"
+                    className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 font-mono-tabular text-xs text-slate-100"
                   />
                 </div>
                 <button
@@ -277,7 +277,7 @@ export function SodReviewModal({
                       confirmationInput: confirmationInput.trim(),
                     })
                   }
-                  className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#38BDF8] px-4 text-xs font-semibold text-[#041320] hover:bg-[#5CC3FA] disabled:opacity-45"
+                  className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-action px-4 text-xs font-semibold text-action-ink hover:bg-action-bright disabled:opacity-45"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   <span>{busy ? 'Approving & Verifying Head Readback…' : 'Approve SOD & Verify Head Readback'}</span>
@@ -287,12 +287,12 @@ export function SodReviewModal({
           </div>
         ) : (
           <div className="space-y-3">
-            <label className="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-[#0A111D] p-3 text-xs text-slate-200 cursor-pointer">
+            <label className="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-panel p-3 text-xs text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={nativeReviewedCheck}
                 onChange={(e) => setNativeReviewedCheck(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#38BDF8]"
+                className="mt-0.5 h-4 w-4 accent-action"
               />
               <span>
                 I reviewed the exact SOD draft text and selected task versions above. Record native approval (manual email copy only).
@@ -319,7 +319,7 @@ export function SodReviewModal({
                     confirmationInput: expectedConfirmation,
                   })
                 }
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#38BDF8] px-5 text-xs font-semibold text-[#041320] hover:bg-[#5CC3FA] disabled:opacity-45"
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-action px-5 text-xs font-semibold text-action-ink hover:bg-action-bright disabled:opacity-45"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span>Approve SOD &amp; Enter Focus</span>

@@ -85,7 +85,7 @@
 .finance select {
   padding: 0.56rem 0.78rem;
   border-radius: 9px;
-  border: 1px solid #33465e;
+  border: 1px solid var(--field-border, #33465e);
   background: var(--bg-well);
   min-height: 42px;
   max-width: 100%;
@@ -171,7 +171,7 @@
   font-weight: 500;
 }
 .finance thead th {
-  background: #111f33;
+  background: var(--table-head, #111f33);
   position: sticky;
   top: 0;
   z-index: 1;
@@ -180,7 +180,7 @@
   text-align: left;
   position: sticky;
   left: 0;
-  background: #0f1b2c;
+  background: var(--table-column, #0f1b2c);
   border-right: 1px solid var(--border-hairline);
 }
 .finance thead tr > :first-child {

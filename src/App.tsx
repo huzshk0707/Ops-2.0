@@ -2308,7 +2308,7 @@ export default function App({native}: {native?:NativeDeck}) {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#060A11] text-[#F1F5F9]">
+    <div className="ops-frame flex min-h-screen bg-canvas text-[#F1F5F9]">
       {/* Desktop Left Rail */}
       <div className="hidden lg:flex">
         <LeftRail
@@ -2359,7 +2359,7 @@ export default function App({native}: {native?:NativeDeck}) {
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Close navigation menu"
-              className="m-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#0A111D] text-slate-200 border border-slate-700"
+              className="m-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-panel text-slate-200 border border-slate-700"
             >
               <X className="h-4 w-4" />
             </button>

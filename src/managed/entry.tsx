@@ -1,3 +1,4 @@
+import { AppearanceProvider, ThemePicker } from '../themes/Appearance';
 import { createRoot } from 'react-dom/client';
 import { useCallback, useRef, useState, useEffect, type ComponentProps } from 'react';
 import App from '../App';
@@ -149,7 +150,8 @@ function Private() {
   }, [data]);
   if (!data)
     return (
-      <main className="grid min-h-screen place-items-center">
+      <main className="staff-login grid min-h-screen place-items-center">
+        <ThemePicker />
         <form
           className="hud-panel grid gap-5 rounded-xl p-8"
           onSubmit={(e) => {
@@ -159,7 +161,7 @@ function Private() {
             void load(credentials);
           }}
         >
-          <h1 className="text-xl">Oaktown Ops · Private staff</h1>
+          <h1 className="text-xl">Oaktown Ops <span><span className="login-dot">· </span>Private staff</span></h1>
           <p>Access by staff permission</p>
           <input
             className="bg-slate-900 p-3"
@@ -378,4 +380,4 @@ function Private() {
     </NativeGuidance.Provider>
   );
 }
-createRoot(document.getElementById('root')!).render(<Private />);
+createRoot(document.getElementById('root')!).render(<AppearanceProvider><Private /></AppearanceProvider>);

@@ -78,13 +78,13 @@ export function LeftRail({
   return (
     <aside
       aria-label="Workspace navigation"
-      className="flex w-60 shrink-0 flex-col border-r border-slate-800/80 bg-[#070C14]/95 select-none"
+      className="ops-rail flex w-60 shrink-0 flex-col border-r border-slate-800/80 bg-chrome/95 select-none"
     >
       {/* Brand Wordmark */}
       <div className="flex h-16 items-center gap-3 border-b border-slate-800/80 px-5">
         <span
           aria-hidden="true"
-          className="flex h-7 w-7 items-center justify-center rounded-md border border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#38BDF8]"
+          className="ops-crest flex h-7 w-7 items-center justify-center rounded-md border border-action/35 bg-action/10 text-action"
         >
           <Compass className="h-4 w-4" />
         </span>
@@ -107,17 +107,18 @@ export function LeftRail({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => onSelectStage(item.id)}
                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2.5 text-left text-sm transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-[#38BDF8]/12 text-[#F8FAFC] ring-1 ring-[#38BDF8]/35'
+                      ? 'bg-action/12 text-[#F8FAFC] ring-1 ring-action/35'
                       : 'text-slate-300 hover:bg-slate-800/55 hover:text-slate-100'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
                     <span
                       className={`font-mono-tabular text-xs ${
-                        active ? 'text-[#38BDF8]' : 'text-slate-500'
+                        active ? 'text-action' : 'text-slate-500'
                       }`}
                     >
                       {item.index}
@@ -140,10 +141,11 @@ export function LeftRail({
 
             <button
               type="button"
+              aria-current={isCommandDeck && workspaceMode === 'full-list' ? 'page' : undefined}
               onClick={onSelectFullList}
               className={`mt-2 flex w-full items-center justify-between rounded-lg px-2.5 py-2.5 text-left text-sm transition-colors whitespace-nowrap ${
                 isCommandDeck && workspaceMode === 'full-list'
-                  ? 'bg-[#38BDF8]/12 text-[#F8FAFC] ring-1 ring-[#38BDF8]/35'
+                  ? 'bg-action/12 text-[#F8FAFC] ring-1 ring-action/35'
                   : 'text-slate-300 hover:bg-slate-800/55 hover:text-slate-100'
               }`}
             >
@@ -162,7 +164,7 @@ export function LeftRail({
               Operations
             </p>
             {activeTaskCode && (
-              <span className="font-mono-tabular text-[11px] text-[#38BDF8]/90">
+              <span className="font-mono-tabular text-[11px] text-action/90">
                 {activeTaskCode}
               </span>
             )}
@@ -175,14 +177,15 @@ export function LeftRail({
                 <button
                   key={mod.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => onSelectModule(mod.id)}
                   className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-sm transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-[#38BDF8]/12 text-[#F8FAFC] ring-1 ring-[#38BDF8]/35'
+                      ? 'bg-action/12 text-[#F8FAFC] ring-1 ring-action/35'
                       : 'text-slate-300 hover:bg-slate-800/55 hover:text-slate-100'
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#38BDF8]' : 'text-slate-400'}`} />
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-action' : 'text-slate-400'}`} />
                   <span className="truncate font-medium">{mod.label}</span>
                 </button>
               );
@@ -197,14 +200,15 @@ export function LeftRail({
           </p>
           <button
             type="button"
+            aria-current={activeModule === 'roadmap' ? 'page' : undefined}
             onClick={() => onSelectModule('roadmap')}
             className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-sm transition-colors whitespace-nowrap ${
               activeModule === 'roadmap'
-                ? 'bg-[#38BDF8]/12 text-[#F8FAFC] ring-1 ring-[#38BDF8]/35'
+                ? 'bg-action/12 text-[#F8FAFC] ring-1 ring-action/35'
                 : 'text-slate-300 hover:bg-slate-800/55 hover:text-slate-100'
             }`}
           >
-            <Map className={`h-4 w-4 shrink-0 ${activeModule === 'roadmap' ? 'text-[#38BDF8]' : 'text-slate-400'}`} />
+            <Map className={`h-4 w-4 shrink-0 ${activeModule === 'roadmap' ? 'text-action' : 'text-slate-400'}`} />
             <span className="truncate font-medium">Parity &amp; Roadmap</span>
           </button>
         </div>
@@ -212,7 +216,7 @@ export function LeftRail({
 
       {/* Explicit Operating Mode Footer */}
       <div className="border-t border-slate-800/80 p-3.5 text-xs">
-        <div className="rounded-lg border border-slate-800 bg-[#0A111D] p-3 space-y-2">
+        <div className="rounded-lg border border-slate-800 bg-panel p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             {isStagingConnected && isStagingWriteTest ? (
               <span className="flex items-center gap-1.5 text-emerald-300 font-medium truncate">
@@ -225,7 +229,7 @@ export function LeftRail({
                 <span className="truncate">{backendState.endpointHost==='Native staff'?'Private · Read-only':'Staging Read-Only'}</span>
               </span>
             ) : isStaging ? (
-              <span className="flex items-center gap-1.5 text-[#38BDF8] font-medium truncate">
+              <span className="flex items-center gap-1.5 text-action font-medium truncate">
                 <Database className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">
                   {isStagingWriteTest ? 'Staging Write-Test' : 'Staging Backend'}
@@ -249,7 +253,7 @@ export function LeftRail({
             <button
               type="button"
               onClick={onOpenBackendModal}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#38BDF8] hover:text-[#7DD3FC] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-action hover:text-highlight transition-colors whitespace-nowrap"
             >
               <SlidersHorizontal className="h-3 w-3" />
               {backendState.endpointHost==='Native staff'?'Refresh records':'Switch mode'}

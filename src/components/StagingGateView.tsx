@@ -58,7 +58,7 @@ export function StagingGateView({
       <div className="hud-panel-accent rounded-2xl p-7 space-y-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="flex items-center gap-2 text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
+            <p className="flex items-center gap-2 text-xs font-medium tracking-[0.14em] text-action">
               {isWriteTest ? <Wrench className="h-3.5 w-3.5 text-emerald-400" /> : <Database className="h-3.5 w-3.5" />}
               <span>
                 {isWriteTest
@@ -87,8 +87,8 @@ export function StagingGateView({
               <code className="text-slate-300">wjdzaexhhjsjtdgxivyw</code>) is hard-blocked.
             </p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-700 bg-[#0A111D] px-2.5 py-1 text-[11px] font-medium text-slate-300">
-            <Lock className={`h-3 w-3 ${isWriteTest ? 'text-emerald-400' : 'text-[#38BDF8]'}`} />
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-700 bg-panel px-2.5 py-1 text-[11px] font-medium text-slate-300">
+            <Lock className={`h-3 w-3 ${isWriteTest ? 'text-emerald-400' : 'text-action'}`} />
             {isWriteTest ? 'Write-Test' : 'Read-Only'}
           </span>
         </div>
@@ -109,12 +109,12 @@ export function StagingGateView({
         )}
 
         {!stagingConfig.configured || (isWriteTest && !stagingConfig.writeTestEnabled) ? (
-          <div className="rounded-xl border border-slate-800 bg-[#080E18] p-4 space-y-3 text-xs text-slate-300">
+          <div className="rounded-xl border border-slate-800 bg-overlay p-4 space-y-3 text-xs text-slate-300">
             <p className="font-medium text-slate-200">
               Configure the pinned Staging publishable client variables in{' '}
-              <code className="text-[#38BDF8]">.env.local</code>:
+              <code className="text-action">.env.local</code>:
             </p>
-            <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-[#05080F] p-3 font-mono-tabular text-[11px] text-slate-300">
+            <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-scrim p-3 font-mono-tabular text-[11px] text-slate-300">
 {`VITE_SUPABASE_STAGING_URL="https://plfzlbuoqqxfckslfrev.supabase.co"
 VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"
 VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="${isWriteTest ? 'true' : 'false'}"`}
@@ -137,7 +137,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="${isWriteTest ? 'true' : 'false'}"`}
             </ul>
           </div>
         ) : backendState.session ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#080E18] p-4 text-xs">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-overlay p-4 text-xs">
             <span className="text-slate-300">
               Authenticated as <strong>{backendState.session.email}</strong> ({backendState.session.staffRole}) on{' '}
               <code className="text-emerald-300">{stagingConfig.endpointHost}</code>
@@ -145,14 +145,14 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="${isWriteTest ? 'true' : 'false'}"`}
             <button
               type="button"
               onClick={() => void onRetrySnapshot()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-semibold text-[#041320] hover:bg-[#5CC3FA]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-4 py-2 text-xs font-semibold text-action-ink hover:bg-action-bright"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Retry Snapshot Fetch
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-slate-800 bg-[#080E18] p-5">
+          <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-slate-800 bg-overlay p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
               <span>
                 Verified Staging Host:{' '}
@@ -174,7 +174,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="${isWriteTest ? 'true' : 'false'}"`}
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-sm text-slate-100 focus:border-[#38BDF8] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-sm text-slate-100 focus:border-action focus:outline-none"
                 />
               </div>
               <div>
@@ -188,14 +188,14 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="${isWriteTest ? 'true' : 'false'}"`}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-sm text-slate-100 focus:border-[#38BDF8] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-sm text-slate-100 focus:border-action focus:outline-none"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={submitting || !email.trim() || !password}
-              className="w-full rounded-lg bg-[#38BDF8] px-4 py-2.5 text-sm font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] disabled:opacity-45"
+              className="w-full rounded-lg bg-action px-4 py-2.5 text-sm font-semibold text-action-ink transition-colors hover:bg-action-bright disabled:opacity-45"
             >
               {submitting
                 ? 'Signing In & Verifying Staff Role…'
@@ -210,7 +210,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="${isWriteTest ? 'true' : 'false'}"`}
           <button
             type="button"
             onClick={onSwitchToDemo}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0D1524] px-4 py-2 text-xs font-medium text-slate-200 hover:border-[#38BDF8]/50 hover:text-white"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-elevated px-4 py-2 text-xs font-medium text-slate-200 hover:border-action/50 hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Switch Explicitly to Synthetic Demo
@@ -218,7 +218,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="${isWriteTest ? 'true' : 'false'}"`}
           <button
             type="button"
             onClick={onOpenParityAudit}
-            className="text-xs font-medium text-[#38BDF8] hover:underline"
+            className="text-xs font-medium text-action hover:underline"
           >
             Inspect V1 Backend Audit &amp; Parity Matrix →
           </button>

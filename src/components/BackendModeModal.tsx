@@ -83,7 +83,7 @@ export function BackendModeModal({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
+            <p className="text-xs font-medium tracking-[0.14em] text-action">
               PHASE 1C-A · OPERATING MODE &amp; REVIEWED EXECUTION GUARDS
             </p>
             <h2 className="mt-1 font-display text-lg font-semibold text-slate-100">
@@ -113,14 +113,14 @@ export function BackendModeModal({
             data-testid="mode-card-synthetic-demo"
             className={`rounded-xl border p-3.5 text-left transition-colors space-y-2 ${
               operatingMode === 'synthetic_demo'
-                ? 'border-[#38BDF8]/60 bg-[#38BDF8]/10'
-                : 'border-slate-800 bg-[#0A111D] hover:border-slate-700'
+                ? 'border-action/60 bg-action/10'
+                : 'border-slate-800 bg-panel hover:border-slate-700'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
               <ShieldAlert className="h-4 w-4 text-amber-300 shrink-0" />
               {operatingMode === 'synthetic_demo' && (
-                <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-[#38BDF8]">
+                <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-action">
                   Active
                 </span>
               )}
@@ -139,14 +139,14 @@ export function BackendModeModal({
             data-testid="mode-card-staging-readonly"
             className={`rounded-xl border p-3.5 text-left transition-colors space-y-2 ${
               operatingMode === 'staging_readonly'
-                ? 'border-[#38BDF8]/60 bg-[#38BDF8]/10'
-                : 'border-slate-800 bg-[#0A111D] hover:border-slate-700'
+                ? 'border-action/60 bg-action/10'
+                : 'border-slate-800 bg-panel hover:border-slate-700'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <Database className="h-4 w-4 text-[#38BDF8] shrink-0" />
+              <Database className="h-4 w-4 text-action shrink-0" />
               {operatingMode === 'staging_readonly' && (
-                <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-[#38BDF8]">
+                <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-action">
                   Active
                 </span>
               )}
@@ -172,10 +172,10 @@ export function BackendModeModal({
             onClick={() => onSelectMode('staging_write_test')}
             className={`rounded-xl border p-3.5 text-left transition-colors space-y-2 ${
               !stagingConfig.writeTestEnabled
-                ? 'border-slate-800/80 bg-[#080D16] opacity-60 cursor-not-allowed'
+                ? 'border-slate-800/80 bg-dropdown opacity-60 cursor-not-allowed'
                 : operatingMode === 'staging_write_test'
                   ? 'border-emerald-400/60 bg-emerald-500/10'
-                  : 'border-slate-800 bg-[#0A111D] hover:border-emerald-500/40'
+                  : 'border-slate-800 bg-panel hover:border-emerald-500/40'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
@@ -221,7 +221,7 @@ export function BackendModeModal({
             aria-disabled="true"
             data-testid="mode-card-live-operations"
             title="Disabled until staging parity is verified and production cutover is approved"
-            className="rounded-xl border border-slate-800/80 bg-[#080D16] p-3.5 text-left opacity-60 cursor-not-allowed space-y-2"
+            className="rounded-xl border border-slate-800/80 bg-dropdown p-3.5 text-left opacity-60 cursor-not-allowed space-y-2"
           >
             <div className="flex items-center justify-between gap-2">
               <Lock className="h-4 w-4 text-slate-500 shrink-0" />
@@ -238,7 +238,7 @@ export function BackendModeModal({
 
         {/* Staging Connection Details & Staff Auth */}
         {isStagingSelected && (
-          <div className="rounded-xl border border-slate-800 bg-[#080E18] p-4 space-y-4">
+          <div className="rounded-xl border border-slate-800 bg-overlay p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
               <div>
                 <p className="text-xs font-semibold text-slate-200">
@@ -254,10 +254,10 @@ export function BackendModeModal({
                       : 'Not configured · Set VITE_SUPABASE_STAGING_URL and VITE_SUPABASE_STAGING_ANON_KEY'}
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700/90 bg-[#0D1524] px-2.5 py-1 text-[11px] font-medium text-slate-300">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700/90 bg-elevated px-2.5 py-1 text-[11px] font-medium text-slate-300">
                 <ShieldCheck
                   className={`h-3.5 w-3.5 ${
-                    operatingMode === 'staging_write_test' ? 'text-emerald-400' : 'text-[#38BDF8]'
+                    operatingMode === 'staging_write_test' ? 'text-emerald-400' : 'text-action'
                   }`}
                 />
                 {operatingMode === 'staging_write_test'
@@ -287,10 +287,10 @@ export function BackendModeModal({
               <div className="space-y-2 text-xs text-slate-300">
                 <p>
                   To test against your Staging Supabase project, define publishable environment variables in{' '}
-                  <code className="text-[#38BDF8]">.env.local</code> (never commit real credentials or{' '}
+                  <code className="text-action">.env.local</code> (never commit real credentials or{' '}
                   <code className="text-amber-300">service_role</code> keys):
                 </p>
-                <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-[#05080F] p-3 font-mono-tabular text-[11px] text-slate-300">
+                <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-scrim p-3 font-mono-tabular text-[11px] text-slate-300">
 {`VITE_SUPABASE_STAGING_URL="https://plfzlbuoqqxfckslfrev.supabase.co"
 VITE_SUPABASE_STAGING_ANON_KEY="<staging-publishable-anon-key>"
 # Keep write-test OFF unless explicitly approved in Phase 1C-B:
@@ -314,7 +314,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="false"`}
                     <button
                       type="button"
                       onClick={() => void onRefreshStaging()}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-[#0D1524] px-2.5 py-1.5 text-xs text-slate-200 hover:border-[#38BDF8]/50"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-elevated px-2.5 py-1.5 text-xs text-slate-200 hover:border-action/50"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       Refresh snapshot
@@ -322,7 +322,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="false"`}
                     <button
                       type="button"
                       onClick={() => void onSignOutStaging()}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-[#0D1524] px-2.5 py-1.5 text-xs text-slate-300 hover:text-white"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-elevated px-2.5 py-1.5 text-xs text-slate-300 hover:text-white"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       Sign out
@@ -353,7 +353,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="false"`}
                       ['SOD Head', backendState.recordCounts.sodApprovals, backendState.sodHeadStatus],
                     ] as const
                   ).map(([label, count, diagStatus]) => (
-                    <div key={label} className="rounded-lg border border-slate-800 bg-[#0B121E] px-2 py-2 space-y-0.5">
+                    <div key={label} className="rounded-lg border border-slate-800 bg-control px-2 py-2 space-y-0.5">
                       <p className="font-mono-tabular text-sm font-semibold text-slate-100">{count}</p>
                       <p className="text-[10px] text-slate-400">{label}</p>
                       <p
@@ -385,7 +385,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="false"`}
                     </>
                   ) : (
                     <>
-                      Sign in with an authorized Staging staff account (<code className="text-[#38BDF8]">public.staff_memberships.is_active = true</code>). Session tokens remain in memory only.
+                      Sign in with an authorized Staging staff account (<code className="text-action">public.staff_memberships.is_active = true</code>). Session tokens remain in memory only.
                     </>
                   )}
                 </p>
@@ -402,7 +402,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="false"`}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="staff@example.com"
-                      className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+                      className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-action focus:outline-none"
                     />
                   </div>
                   <div>
@@ -417,7 +417,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="false"`}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••••••"
-                      className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+                      className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-action focus:outline-none"
                     />
                   </div>
                 </div>
@@ -430,7 +430,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="false"`}
                   <button
                     type="submit"
                     disabled={submitting || !email.trim() || !password}
-                    className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] disabled:opacity-45 whitespace-nowrap"
+                    className="rounded-lg bg-action px-4 py-2 text-xs font-semibold text-action-ink transition-colors hover:bg-action-bright disabled:opacity-45 whitespace-nowrap"
                   >
                     {submitting
                       ? 'Verifying Staff Access…'
@@ -449,7 +449,7 @@ VITE_SUPABASE_STAGING_WRITE_TEST_ENABLED="false"`}
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-700 bg-[#0D1524] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600 hover:text-white"
+            className="rounded-lg border border-slate-700 bg-elevated px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600 hover:text-white"
           >
             Done
           </button>

@@ -99,7 +99,7 @@ export function FullListView({
     <section aria-labelledby="full-list-heading" className="mx-auto max-w-6xl px-6 py-8 space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
+          <p className="text-xs font-medium tracking-[0.14em] text-action">
             PRESERVED FULL LIST &amp; BULK OPERATIONS
           </p>
           <h1 id="full-list-heading" className="mt-1.5 font-display text-2xl font-semibold text-slate-100">
@@ -113,9 +113,9 @@ export function FullListView({
         <button
           type="button"
           onClick={onReturnToDeck}
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/12 px-4 text-xs font-semibold text-slate-100 hover:bg-[#38BDF8]/20 whitespace-nowrap shrink-0"
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-action/40 bg-action/12 px-4 text-xs font-semibold text-slate-100 hover:bg-action/20 whitespace-nowrap shrink-0"
         >
-          <ArrowLeft className="h-3.5 w-3.5 text-[#38BDF8]" />
+          <ArrowLeft className="h-3.5 w-3.5 text-action" />
           <span>Return to Command Deck</span>
         </button>
       </div>
@@ -130,11 +130,11 @@ export function FullListView({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter by code, property, unit, Leslie, Garry…"
             aria-label="Search all tasks"
-            className="h-10 w-full rounded-lg border border-slate-800 bg-[#0A111D] pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-slate-800 bg-panel pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-action focus:outline-none"
           />
         </div>
 
-        <div role="group" aria-label="Task status filter" className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0A111D] p-1 text-xs">
+        <div role="group" aria-label="Task status filter" className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-panel p-1 text-xs">
           {(
             [
               { id: 'active', label: 'Active' },
@@ -152,7 +152,7 @@ export function FullListView({
                 setSelectedIds([]);
               }}
               className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
-                statusFilter === f.id ? 'bg-[#38BDF8]/18 text-slate-100' : 'text-slate-400 hover:text-slate-200'
+                statusFilter === f.id ? 'bg-action/18 text-slate-100' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               {f.label}
@@ -162,7 +162,7 @@ export function FullListView({
       </div>
 
       {/* Reviewed Bulk Actions Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0A111D] px-4 py-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-panel px-4 py-3 text-xs">
         <span className="font-mono-tabular text-slate-300">
           {selectedIds.length} selected · {visibleTasks.length} shown
         </span>
@@ -172,7 +172,7 @@ export function FullListView({
             type="button"
             disabled={selectedIds.length === 0}
             onClick={() => runBulk('Added to Focus Queue', () => onBulkAddToQueue(selectedIds))}
-            className="h-8 rounded-md border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-3 font-medium text-slate-100 hover:bg-[#38BDF8]/20 disabled:opacity-35 whitespace-nowrap"
+            className="h-8 rounded-md border border-action/40 bg-action/10 px-3 font-medium text-slate-100 hover:bg-action/20 disabled:opacity-35 whitespace-nowrap"
           >
             Add to Focus Queue
           </button>
@@ -221,7 +221,7 @@ export function FullListView({
                   aria-label={allSelected ? 'Deselect all visible tasks' : 'Select all visible tasks'}
                   className="text-slate-400 hover:text-slate-100"
                 >
-                  {allSelected ? <CheckSquare className="h-4 w-4 text-[#38BDF8]" /> : <Square className="h-4 w-4" />}
+                  {allSelected ? <CheckSquare className="h-4 w-4 text-action" /> : <Square className="h-4 w-4" />}
                 </button>
               </th>
               <th className="px-3 py-3">Code</th>
@@ -249,7 +249,7 @@ export function FullListView({
                   <tr
                     key={task.id}
                     className={`transition-colors hover:bg-slate-800/35 ${
-                      isFocused ? 'bg-[#38BDF8]/6' : ''
+                      isFocused ? 'bg-action/6' : ''
                     }`}
                   >
                     <td className="px-4 py-3">
@@ -259,7 +259,7 @@ export function FullListView({
                         aria-label={`Select ${task.code}`}
                         className="text-slate-400 hover:text-slate-100"
                       >
-                        {checked ? <CheckSquare className="h-4 w-4 text-[#38BDF8]" /> : <Square className="h-4 w-4" />}
+                        {checked ? <CheckSquare className="h-4 w-4 text-action" /> : <Square className="h-4 w-4" />}
                       </button>
                     </td>
                     <td className="px-3 py-3 font-mono-tabular text-xs text-slate-300 whitespace-nowrap">
@@ -319,7 +319,7 @@ export function FullListView({
                           <button
                             type="button"
                             onClick={() => onFocusTask(task.id)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-[#38BDF8] hover:text-[#72C9FA]"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-action hover:text-highlight"
                           >
                             <span>{isFocused ? 'In Focus' : 'Focus'}</span>
                             <ExternalLink className="h-3 w-3" />

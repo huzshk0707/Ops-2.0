@@ -254,13 +254,13 @@ export function TaskInspectorDrawer({
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-xl flex-col border-l border-slate-800 bg-[#070C14] shadow-2xl"
+        className="flex h-full w-full max-w-xl flex-col border-l border-slate-800 bg-chrome shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-6 py-4">
           <div className="min-w-0">
-            <p className="font-mono-tabular text-[11px] text-[#38BDF8]">
+            <p className="font-mono-tabular text-[11px] text-action">
               {task.code} · {task.archived ? 'ARCHIVED (STATUS PRESERVED)' : task.status.toUpperCase()} · v{task.updatedAt}
             </p>
             <h2 className="mt-0.5 truncate font-display text-base font-semibold text-slate-100">
@@ -302,7 +302,7 @@ export function TaskInspectorDrawer({
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-colors ${
                   tab === item.id
-                    ? 'bg-[#38BDF8]/16 text-slate-100 ring-1 ring-[#38BDF8]/30'
+                    ? 'bg-action/16 text-slate-100 ring-1 ring-action/30'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -359,7 +359,7 @@ export function TaskInspectorDrawer({
                   disabled={Boolean(task.archived) || isReadOnly}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-sm text-slate-100 focus:border-[#38BDF8] focus:outline-none disabled:opacity-55"
+                  className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-sm text-slate-100 focus:border-action focus:outline-none disabled:opacity-55"
                 />
               </div>
 
@@ -373,7 +373,7 @@ export function TaskInspectorDrawer({
                     disabled={Boolean(task.archived) || isReadOnly}
                     value={status}
                     onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none disabled:opacity-55"
+                    className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-xs text-slate-100 focus:border-action focus:outline-none disabled:opacity-55"
                   >
                     <option value="pending">Pending</option>
                     <option value="in_progress">In progress</option>
@@ -392,7 +392,7 @@ export function TaskInspectorDrawer({
                     disabled={Boolean(task.archived) || isReadOnly}
                     value={priorityLevel}
                     onChange={(e) => setPriorityLevel(Number(e.target.value) as PriorityLevel)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none disabled:opacity-55"
+                    className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-xs text-slate-100 focus:border-action focus:outline-none disabled:opacity-55"
                   >
                     <option value={1}>Level 1 (Urgent)</option>
                     <option value={2}>Level 2 (High)</option>
@@ -412,7 +412,7 @@ export function TaskInspectorDrawer({
                     disabled={Boolean(task.archived) || isReadOnly}
                     value={dueDate}
                     onChange={(e) => setDueDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-2.5 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none disabled:opacity-55"
+                    className="w-full rounded-lg border border-slate-700 bg-panel px-2.5 py-2 text-xs text-slate-100 focus:border-action focus:outline-none disabled:opacity-55"
                   />
                 </div>
                 <div>
@@ -425,7 +425,7 @@ export function TaskInspectorDrawer({
                     disabled={Boolean(task.archived) || isReadOnly}
                     value={followUpDate}
                     onChange={(e) => setFollowUpDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-2.5 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none disabled:opacity-55"
+                    className="w-full rounded-lg border border-slate-700 bg-panel px-2.5 py-2 text-xs text-slate-100 focus:border-action focus:outline-none disabled:opacity-55"
                   />
                 </div>
                 <div>
@@ -439,7 +439,7 @@ export function TaskInspectorDrawer({
                     disabled={Boolean(task.archived) || isReadOnly}
                     value={assignedLabel}
                     onChange={(e) => setAssignedLabel(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-2.5 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none disabled:opacity-55"
+                    className="w-full rounded-lg border border-slate-700 bg-panel px-2.5 py-2 text-xs text-slate-100 focus:border-action focus:outline-none disabled:opacity-55"
                   />
                 </div>
               </div>
@@ -455,7 +455,7 @@ export function TaskInspectorDrawer({
                   disabled={Boolean(task.archived) || isReadOnly}
                   value={nextAction}
                   onChange={(e) => setNextAction(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none disabled:opacity-55"
+                  className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-xs text-slate-100 focus:border-action focus:outline-none disabled:opacity-55"
                 />
               </div>
 
@@ -471,7 +471,7 @@ export function TaskInspectorDrawer({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Optional operational notes"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none disabled:opacity-55"
+                  className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-xs text-slate-100 focus:border-action focus:outline-none disabled:opacity-55"
                 />
               </div>
 
@@ -486,7 +486,7 @@ export function TaskInspectorDrawer({
                       disabled={Boolean(task.archived) || isReadOnly}
                       value={waitingOn}
                       onChange={(e) => setWaitingOn(e.target.value as '' | WaitingParty)}
-                      className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-2.5 py-1.5 text-xs text-slate-100"
+                      className="w-full rounded-lg border border-slate-700 bg-canvas px-2.5 py-1.5 text-xs text-slate-100"
                     >
                       <option value="">Select party…</option>
                       <option value="Leslie">Leslie</option>
@@ -505,7 +505,7 @@ export function TaskInspectorDrawer({
                       disabled={Boolean(task.archived) || isReadOnly}
                       value={blockedReason}
                       onChange={(e) => setBlockedReason(e.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-2.5 py-1.5 text-xs text-slate-100"
+                      className="w-full rounded-lg border border-slate-700 bg-canvas px-2.5 py-1.5 text-xs text-slate-100"
                     />
                   </div>
                 </div>
@@ -513,8 +513,8 @@ export function TaskInspectorDrawer({
 
               {/* Exact Diff Preview */}
               {(plannedEdit.ok || hasNonCoreDiff) && (
-                <div className="rounded-lg border border-slate-800 bg-[#0A111D] p-3 text-xs space-y-1.5">
-                  <p className="flex items-center gap-1.5 font-medium text-[#38BDF8]">
+                <div className="rounded-lg border border-slate-800 bg-panel p-3 text-xs space-y-1.5">
+                  <p className="flex items-center gap-1.5 font-medium text-action">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     Reviewed Diff (expected_updated_at: {task.updatedAt})
                   </p>
@@ -530,19 +530,19 @@ export function TaskInspectorDrawer({
 
               {!task.archived && !isReadOnly && (
                 <>
-                  <label className="flex items-start gap-2 rounded-lg border border-slate-800 bg-[#0A111D] p-3 text-xs text-slate-200 cursor-pointer">
+                  <label className="flex items-start gap-2 rounded-lg border border-slate-800 bg-panel p-3 text-xs text-slate-200 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={editConfirm}
                       onChange={(e) => setEditConfirm(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 accent-[#38BDF8]"
+                      className="mt-0.5 h-4 w-4 accent-action"
                     />
                     <span>I reviewed the exact task changes and expected version before saving.</span>
                   </label>
                   <button
                     type="submit"
                     disabled={busy || !editConfirm || (!plannedEdit.ok && !hasNonCoreDiff)}
-                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#38BDF8] px-4 text-xs font-semibold text-[#041320] hover:bg-[#5CC3FA] disabled:opacity-45"
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-action px-4 text-xs font-semibold text-action-ink hover:bg-action-bright disabled:opacity-45"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>{busy ? 'Saving & Verifying Readback…' : 'Save Reviewed Task Edit'}</span>
@@ -554,7 +554,7 @@ export function TaskInspectorDrawer({
 
           {tab === 'work' && (
             <form onSubmit={handleWorkSubmit} className="space-y-4">
-              <div className="rounded-lg border border-slate-800 bg-[#0A111D] p-3 text-xs text-slate-300">
+              <div className="rounded-lg border border-slate-800 bg-panel p-3 text-xs text-slate-300">
                 Recorded work requires explicit performer attribution and Eastern business date. Personal EOD includes only verified work for the selected performer.
               </div>
 
@@ -568,7 +568,7 @@ export function TaskInspectorDrawer({
                     disabled={!!native||Boolean(task.archived) || isReadOnly}
                     value={performer}
                     onChange={(e) => setPerformer(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100"
+                    className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-xs text-slate-100"
                   >
                     {native?<option value={verifiedPerformer??""}>{verifiedPerformer??"Performer verification required"}</option>:<><option value="Huzy">Huzy (included in personal EOD)</option>
                     <option value="Leslie">Leslie (excluded from Huzy EOD)</option>
@@ -585,7 +585,7 @@ export function TaskInspectorDrawer({
                     disabled={Boolean(task.archived) || isReadOnly}
                     value={workDate}
                     onChange={(e) => setWorkDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100"
+                    className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-xs text-slate-100"
                   />
                 </div>
               </div>
@@ -600,7 +600,7 @@ export function TaskInspectorDrawer({
                     disabled={Boolean(task.archived) || isReadOnly}
                     value={durationBasis}
                     onChange={(e) => setDurationBasis(e.target.value as WorkActivityEvent['durationBasis'])}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100"
+                    className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-xs text-slate-100"
                   >
                     <option value="reported">Reported time</option>
                     <option value="user_estimate">User estimate</option>
@@ -620,7 +620,7 @@ export function TaskInspectorDrawer({
                     value={durationBasis === 'not_provided' ? '' : minutesInput}
                     onChange={(e) => setMinutesInput(e.target.value)}
                     placeholder="Not provided"
-                    className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100 disabled:opacity-45"
+                    className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-xs text-slate-100 disabled:opacity-45"
                   />
                 </div>
               </div>
@@ -637,7 +637,7 @@ export function TaskInspectorDrawer({
                   value={workSummary}
                   onChange={(e) => setWorkSummary(e.target.value)}
                   placeholder="Exact factual summary of the work completed…"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-action focus:outline-none"
                 />
               </div>
 
@@ -652,14 +652,14 @@ export function TaskInspectorDrawer({
                   value={workEvidence}
                   onChange={(e) => setWorkEvidence(e.target.value)}
                   placeholder="e.g., REI Hub check + draft saved"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0A111D] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
+                  className="w-full rounded-lg border border-slate-700 bg-panel px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={busy || Boolean(task.archived) || isReadOnly || !workSummary.trim()}
-                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#38BDF8] px-4 text-xs font-semibold text-[#041320] hover:bg-[#5CC3FA] disabled:opacity-45"
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-action px-4 text-xs font-semibold text-action-ink hover:bg-action-bright disabled:opacity-45"
               >
                 <ClipboardList className="h-4 w-4" />
                 <span>{busy ? 'Recording Work & Verifying…' : `Record Work for ${performer}`}</span>
@@ -670,7 +670,7 @@ export function TaskInspectorDrawer({
           {tab === 'history' && (
             <div className="space-y-5">
               {/* Single-Task Reviewed Archive / Restore Panel */}
-              <div className="rounded-xl border border-slate-800 bg-[#0A111D] p-4 space-y-3">
+              <div className="rounded-xl border border-slate-800 bg-panel p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-slate-200">
                     {task.archived ? 'Restore Archived Task' : 'Archive Task (Non-Destructive)'}
@@ -696,7 +696,7 @@ export function TaskInspectorDrawer({
                           : 'Review reason to archive (e.g., Duplicate fictional test task)'
                       }
                       aria-label="Archive or restore review reason"
-                      className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+                      className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-action focus:outline-none"
                     />
                     <button
                       type="button"
@@ -731,7 +731,7 @@ export function TaskInspectorDrawer({
                 ) : (
                   <ul className="space-y-2">
                     {taskActivities.map((act) => (
-                      <li key={act.id} className="rounded-lg border border-slate-800 bg-[#0A111D] p-3 text-xs space-y-1">
+                      <li key={act.id} className="rounded-lg border border-slate-800 bg-panel p-3 text-xs space-y-1">
                         <div className="flex items-center justify-between text-[11px] text-slate-400">
                           <span className="font-medium text-slate-200">{act.performer} · {act.workDate}</span>
                           <span className="font-mono-tabular">
@@ -755,9 +755,9 @@ export function TaskInspectorDrawer({
                 ) : (
                   <ul className="space-y-2">
                     {taskAuditEvents.map((ev) => (
-                      <li key={ev.id} className="rounded-lg border border-slate-800 bg-[#0A111D] p-3 text-xs space-y-1">
+                      <li key={ev.id} className="rounded-lg border border-slate-800 bg-panel p-3 text-xs space-y-1">
                         <div className="flex items-center justify-between text-[11px] text-slate-400">
-                          <span className="font-mono-tabular text-[#38BDF8]">{ev.eventType}</span>
+                          <span className="font-mono-tabular text-action">{ev.eventType}</span>
                           <span className="font-mono-tabular">{ev.occurredAt}</span>
                         </div>
                         {ev.summary && <p className="text-slate-300">{ev.summary}</p>}
