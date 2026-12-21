@@ -142,9 +142,9 @@ export function ScanStage({
   return (
     <section aria-labelledby="scan-heading" className="mx-auto max-w-5xl px-6 py-8 space-y-6">
       {/* Header Row with Single Primary CTA */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="scan-intro flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
+          <p className="text-xs font-medium tracking-[0.14em] text-action">
             STAGE 02 · SCAN &amp; SOD REVIEW
           </p>
           <h1 id="scan-heading" className="mt-1.5 font-display text-2xl font-semibold text-slate-100">
@@ -168,9 +168,9 @@ export function ScanStage({
                   ? 'Open reviewed manual task capture'
                   : 'Capture disabled in Read-Only mode'
               }
-              className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-700/90 bg-[#0A111D] px-4 text-xs font-medium text-slate-200 transition-colors hover:border-[#38BDF8]/50 hover:text-white disabled:opacity-45 whitespace-nowrap shrink-0"
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-700/90 bg-panel px-4 text-xs font-medium text-slate-200 transition-colors hover:border-action/50 hover:text-white disabled:opacity-45 whitespace-nowrap shrink-0"
             >
-              <FilePlus2 className="h-4 w-4 text-[#38BDF8]" />
+              <FilePlus2 className="h-4 w-4 text-action" />
               <span>Capture / Intake</span>
             </button>
           )}
@@ -178,7 +178,7 @@ export function ScanStage({
             type="button"
             onClick={onApproveSodAndFocus}
             data-testid="approve-sod-primary-btn"
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#38BDF8] px-5 text-sm font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] whitespace-nowrap shrink-0"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-action px-5 text-sm font-semibold text-action-ink transition-colors hover:bg-action-bright whitespace-nowrap shrink-0"
           >
             <span>{sodApproval ? 'Enter Focus' : 'Approve SOD & Enter Focus'}</span>
             <ArrowRight className="h-4 w-4" />
@@ -188,10 +188,10 @@ export function ScanStage({
 
       {personalPlan}
       {/* Native SOD Proof Status Bar */}
-      <div className="rounded-xl border border-slate-800/90 bg-[#0A111D] px-4 py-3 text-xs space-y-2">
+      <div className="rounded-xl border border-slate-800/90 bg-panel px-4 py-3 text-xs space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-slate-300">
-            <ShieldCheck className={`h-4 w-4 shrink-0 ${sodApproval ? 'text-emerald-400' : 'text-[#38BDF8]'}`} />
+            <ShieldCheck className={`h-4 w-4 shrink-0 ${sodApproval ? 'text-emerald-400' : 'text-action'}`} />
             {sodApproval ? (
               <span>
                 SOD approved natively ({sodApproval.schemaVersion}) · {approvedQueueIds.length} queued · Proof{' '}
@@ -208,7 +208,7 @@ export function ScanStage({
               <button
                 type="button"
                 onClick={() => setShowSodPreview((v) => !v)}
-                className="font-medium text-[#38BDF8] hover:underline whitespace-nowrap"
+                className="font-medium text-action hover:underline whitespace-nowrap"
               >
                 {showSodPreview ? 'Hide approved SOD' : 'Preview approved SOD'}
               </button>
@@ -217,7 +217,7 @@ export function ScanStage({
           </div>
         </div>
         {showSodPreview && sodApproval?.planText && (
-          <pre className="whitespace-pre-wrap rounded-lg border border-slate-800 bg-[#060A11] p-3 font-mono-tabular text-[11px] leading-relaxed text-slate-200">
+          <pre className="whitespace-pre-wrap rounded-lg border border-slate-800 bg-canvas p-3 font-mono-tabular text-[11px] leading-relaxed text-slate-200">
             {sodApproval.planText}
           </pre>
         )}
@@ -227,7 +227,7 @@ export function ScanStage({
       <div
         role="tablist"
         aria-label="Scan triage sections"
-        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-[#0A111D] p-1.5"
+        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-panel p-1.5"
       >
         {(
           [
@@ -245,7 +245,7 @@ export function ScanStage({
             onClick={() => switchTab(item.id)}
             className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
               tab === item.id
-                ? 'bg-[#38BDF8]/16 text-slate-100 ring-1 ring-[#38BDF8]/30'
+                ? 'bg-action/16 text-slate-100 ring-1 ring-action/30'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -256,7 +256,7 @@ export function ScanStage({
 
       {/* Sub-filters for Priority & Waiting On */}
       {tab === 'priority' && (
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-slate-400">Priority filter:</span>
           {(['all', 1, 2, 3] as const).map((lvl) => (
             <button
@@ -302,7 +302,7 @@ export function ScanStage({
       )}
 
       {/* Window Cap Header (Max 3 Actionable Items) */}
-      <div className="flex items-center justify-between text-xs text-slate-400">
+      <div className="flex flex-wrap gap-2 items-center justify-between text-xs text-slate-400">
         <span>
           Showing {activeSlice.startNum}–{activeSlice.endNum} of {activeTotal} (3-item calm window)
         </span>
@@ -403,18 +403,18 @@ export function ScanStage({
                           <button
                             type="button"
                             onClick={() => onApproveIntake(proposal.id, 'merge')}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#38BDF8]/40 bg-[#38BDF8]/12 px-3.5 text-xs font-medium text-slate-100 hover:bg-[#38BDF8]/20 whitespace-nowrap"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-action/40 bg-action/12 px-3.5 text-xs font-medium text-slate-100 hover:bg-action/20 whitespace-nowrap"
                           >
-                            <GitMerge className="h-3.5 w-3.5 text-[#38BDF8]" />
+                            <GitMerge className="h-3.5 w-3.5 text-action" />
                             Update existing {matched.code}
                           </button>
                         ) : (
                           <button
                             type="button"
                             onClick={() => onApproveIntake(proposal.id, 'create')}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#38BDF8]/40 bg-[#38BDF8]/12 px-3.5 text-xs font-medium text-slate-100 hover:bg-[#38BDF8]/20 whitespace-nowrap"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-action/40 bg-action/12 px-3.5 text-xs font-medium text-slate-100 hover:bg-action/20 whitespace-nowrap"
                           >
-                            <Check className="h-3.5 w-3.5 text-[#38BDF8]" />
+                            <Check className="h-3.5 w-3.5 text-action" />
                             Approve into Queue
                           </button>
                         )}
@@ -480,7 +480,7 @@ export function ScanStage({
                       onClick={() => onToggleQueueMembership(task.id)}
                       className={`h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
                         inQueue
-                          ? 'border-[#38BDF8]/40 bg-[#38BDF8]/12 text-slate-100'
+                          ? 'border-action/40 bg-action/12 text-slate-100'
                           : 'border-slate-700 text-slate-300 hover:border-slate-600'
                       }`}
                     >
@@ -537,7 +537,7 @@ export function ScanStage({
                   <button
                     type="button"
                     onClick={() => copyFollowUpDraft(task)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-3 text-xs text-slate-200 hover:border-[#38BDF8]/40 whitespace-nowrap"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-3 text-xs text-slate-200 hover:border-action/40 whitespace-nowrap"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     {copiedId === task.id ? 'Draft copied (manual send)' : 'Copy follow-up draft'}
@@ -584,7 +584,7 @@ export function ScanStage({
               <button
                 type="button"
                 onClick={() => onOpenModuleForTask('renewals', ren.linkedTaskId, ren.id)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-3.5 text-xs font-medium text-slate-200 hover:border-[#38BDF8]/40 hover:text-white whitespace-nowrap"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-3.5 text-xs font-medium text-slate-200 hover:border-action/40 hover:text-white whitespace-nowrap"
               >
                 <span>Open in Renewals</span>
                 <ExternalLink className="h-3.5 w-3.5" />

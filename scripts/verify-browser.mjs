@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { verifyAppearance } from './verify-appearance.mjs';
 
 const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:4173';
 const ARTIFACTS_DIR = path.resolve(process.cwd(), process.env.PLAYWRIGHT_ARTIFACTS_DIR || 'playwright-artifacts');
@@ -25,6 +26,7 @@ async function main() {
   let failed = false;
 
   try {
+    await verifyAppearance(browser, BASE_URL);
     context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     // Optional offline rehearsal. Only the external font stylesheet is replaced.
     if(process.env.OAK_OFFLINE==='1')await context.route('https://fonts.googleapis.com/**',route=>route.fulfill({contentType:'text/css',body:''}));

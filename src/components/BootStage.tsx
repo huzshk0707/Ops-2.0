@@ -3,7 +3,10 @@ import { formatDurationWords } from '../domain/opsEngine';
 import type { DualClockReading } from '../domain/opsEngine';
 import type { OpsTask, PausedTaskEntry } from '../types/ops';
 
-interface BootStageProps {
+import { useAppearance } from '../themes/Appearance';
+import { DoomBoot } from '../themes/DoomBoot';
+
+export interface BootStageProps {
   clocks: DualClockReading;
   urgentCount: number;
   waitingLeslieCount: number;
@@ -20,7 +23,11 @@ interface BootStageProps {
   onOpenFullList: () => void;
 }
 
-export function BootStage({
+export function BootStage(props: BootStageProps) {
+  return useAppearance() === 'doom' ? <DoomBoot {...props} /> : <ClassicBoot {...props} />;
+}
+
+function ClassicBoot({
   clocks,
   urgentCount,
   waitingLeslieCount,
@@ -52,7 +59,7 @@ export function BootStage({
       {/* Calm ambient hairline arc emblem */}
       <div
         aria-hidden="true"
-        className="mb-8 flex h-16 w-16 items-center justify-center rounded-full border border-[#38BDF8]/30 bg-[#0A1322]"
+        className="mb-8 flex h-16 w-16 items-center justify-center rounded-full border border-action/30 bg-badge"
       >
         <svg viewBox="0 0 64 64" className="h-12 w-12">
           <circle
@@ -86,7 +93,7 @@ export function BootStage({
         </svg>
       </div>
 
-      <p className="text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
+      <p className="text-xs font-medium tracking-[0.14em] text-action">
         STAGE 01 · SHIFT BOOT
       </p>
 
@@ -135,7 +142,7 @@ export function BootStage({
         <button
           type="button"
           onClick={onBeginScan}
-          className="inline-flex h-12 items-center gap-2.5 rounded-xl bg-[#38BDF8] px-8 text-sm font-semibold text-[#041320] transition-colors hover:bg-[#5CC3FA] whitespace-nowrap"
+          className="inline-flex h-12 items-center gap-2.5 rounded-xl bg-action px-8 text-sm font-semibold text-action-ink transition-colors hover:bg-action-bright whitespace-nowrap"
         >
           <span>Begin Scan</span>
           <ArrowRight className="h-4 w-4" />
@@ -146,7 +153,7 @@ export function BootStage({
             <button
               type="button"
               onClick={onResumeFocus}
-              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-[#38BDF8] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-action transition-colors whitespace-nowrap"
             >
               <Play className="h-3.5 w-3.5" />
               Resume Focus ({activeTask.code})

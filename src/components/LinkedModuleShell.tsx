@@ -37,9 +37,9 @@ export function LinkedModuleShell({
   return (
     <section aria-labelledby="linked-module-heading" className="mx-auto max-w-6xl px-6 py-6 space-y-5">
       {/* Persistent Bound Task Context Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#38BDF8]/30 bg-[#0A1424] px-4 py-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-action/30 bg-inset px-4 py-3 text-xs">
         <div className="flex flex-wrap items-center gap-2 text-slate-200">
-          <span className="font-medium text-[#38BDF8]">Linked Focus Context:</span>
+          <span className="font-medium text-action">Linked Focus Context:</span>
           {boundTask ? (
             <>
               <span className="font-mono-tabular font-semibold text-slate-100">{boundTask.code}</span>
@@ -59,9 +59,9 @@ export function LinkedModuleShell({
         <button
           type="button"
           onClick={onReturnToFocus}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#070C14] px-3 text-xs font-medium text-slate-100 hover:border-[#38BDF8]/40 whitespace-nowrap"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-700 bg-chrome px-3 text-xs font-medium text-slate-100 hover:border-action/40 whitespace-nowrap"
         >
-          <ArrowLeft className="h-3.5 w-3.5 text-[#38BDF8]" />
+          <ArrowLeft className="h-3.5 w-3.5 text-action" />
           <span>Return to Focus</span>
         </button>
       </div>
