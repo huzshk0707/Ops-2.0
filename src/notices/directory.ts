@@ -1,6 +1,7 @@
 import type { PropertyRecord, UnitRecord } from '../types/ops';
 import { newNotice, type Batch } from './batch';
-import { fromUnit } from './v1/notice-recipient';
+import { isValidIsoDate, toEasternLocalDate } from '../domain/v1Parity';
+import { current, fromUnit } from './v1/notice-recipient';
 import { lookup } from './v1/notice-contact';
 
 export interface Directory {
@@ -12,8 +13,20 @@ export interface Directory {
   units: (Pick<UnitRecord, 'id' | 'propertyId' | 'unitCode' | 'unitLabel' | 'unitClass' | 'occupancyStatus'> &
     Partial<UnitRecord>)[];
   addressees?: { property_id: string; notice_addressee_text: string }[];
-  tenancies?: { id: string; unit_id: string; status: string }[];
-  parties?: { tenancy_id: string; person_id: string; party_role: string; to_date?: string }[];
+  tenancies?: {
+    id: string;
+    unit_id: string;
+    status: string;
+    move_in_date?: string | null;
+    move_out_date?: string | null;
+  }[];
+  parties?: {
+    tenancy_id: string;
+    person_id: string;
+    party_role: string;
+    from_date?: string | null;
+    to_date?: string | null;
+  }[];
   people?: {
     id: string;
     display_name: string;
@@ -86,6 +99,40 @@ export const fictionalDirectory: Directory = {
   leases: [{ unit_id: 'demo-u0', tenancy_id: 'demo-t' }],
   addressees: [{ property_id: 'demo-p1', notice_addressee_text: 'Avery Morgan (Fictional)' }],
 };
+
+// The staff snapshot already bounds move-in, move-out and party start dates in
+// Eastern time. Apply the same bounds to dated records supplied by other adapters.
+// Only pass the name links the notice needs. Never use property-wide mailing history.
+export function staffNoticeDirectory(
+  data: Directory,
+  day = toEasternLocalDate(new Date().toISOString()),
+): Directory {
+  const covers = (start?: string | null, end?: string | null) =>
+    (!start || (isValidIsoDate(start) && start <= day)) && (!end || (isValidIsoDate(end) && end > day));
+  const tenancies = data.tenancies
+    ?.filter((t) => current(t.status) && covers(t.move_in_date, t.move_out_date))
+    .map(({ id, unit_id, status }) => ({ id, unit_id, status }));
+  const active = new Set(tenancies?.map((t) => t.id));
+  const parties = data.parties
+    ?.filter(
+      (p) =>
+        active.has(p.tenancy_id) &&
+        p.party_role?.trim().toLowerCase() === 'tenant' &&
+        covers(p.from_date, p.to_date),
+    )
+    .map(({ tenancy_id, person_id, party_role }) => ({ tenancy_id, person_id, party_role }));
+  const tenants = new Set(parties?.map((p) => p.person_id));
+  return {
+    properties: data.properties,
+    units: data.units,
+    aliases: data.aliases,
+    tenancies,
+    parties,
+    people: data.people
+      ?.filter((p) => tenants.has(p.id))
+      .map(({ id, display_name }) => ({ id, display_name })),
+  };
+}
 
 export function emailLookup(data: Directory, source: string | undefined, tenant: string) {
   if (!data.leases || !data.people || !data.parties)
@@ -171,6 +218,11 @@ export function directoryItems(data: Directory) {
     .sort((a, b) => a.street.localeCompare(b.street, 'en', { numeric: true }));
 }
 export type Item = ReturnType<typeof directoryItems>[number];
+export function linkedUnit(items: Item[], id?: string) {
+  if (!id) return;
+  return items.find((i) => i.unit.id === id) ?? items.find((i) => i.sole && i.prop.id === id);
+}
+
 export function search(items: Item[], text: string) {
   const query = text.trim().toLowerCase();
   const explicit = query.match(/(?:^|\s)((?:unit|lot)\s+\d+[a-z]?)(?=\s|$)/);

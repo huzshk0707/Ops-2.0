@@ -159,6 +159,7 @@ const fields = {
 };
 export function Editor({
   notice: n,
+  recipient,
   change,
   clone,
   remove,
@@ -167,6 +168,7 @@ export function Editor({
   canDuplicate,
 }: {
   notice: Notice;
+  recipient?: Pick<import('./directory').Item, 'tenant' | 'source'>;
   change: (patch: Partial<Notice>) => void;
   clone: () => void;
   remove: () => void;
@@ -187,12 +189,30 @@ export function Editor({
               Save address
             </button>
           </div>
+          {recipient && (
+            <div className="ns-row" id="ns-recipient-source">
+              {recipient.tenant && recipient.tenant !== n.tenant ? (
+                <>
+                  <span>Current tenancy · {recipient.tenant}</span>
+                  <button className="ns-link" onClick={() => change({ tenant: recipient.tenant })}>
+                    Use current tenant names
+                  </button>
+                </>
+              ) : (
+                <span>
+                  {recipient.source}
+                  {!recipient.tenant && !n.tenant ? ' · Enter the recipient below' : ''}
+                </span>
+              )}
+            </div>
+          )}
           <div className="ns-grid">
             {(Object.keys(fields) as (keyof typeof fields)[]).map((key) => (
               <label key={key} className={key === 'tenant' ? 'ns-wide' : ''}>
                 {fields[key]}
                 <input
                   id={'ns-' + key}
+                  aria-describedby={key === 'tenant' && recipient ? 'ns-recipient-source' : undefined}
                   value={n[key]}
                   maxLength={2000}
                   type={key === 'noticeDate' ? 'date' : 'text'}

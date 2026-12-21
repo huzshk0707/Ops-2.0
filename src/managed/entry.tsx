@@ -160,7 +160,7 @@ function Private() {
           }}
         >
           <h1 className="text-xl">Oaktown Ops · Private staff</h1>
-          <p>Access by staff permission · Manual notice recipients</p>
+          <p>Access by staff permission</p>
           <input
             className="bg-slate-900 p-3"
             name="email"
@@ -308,7 +308,7 @@ function Private() {
     saveNativeProperty: work?.operations
       ? async (id, version, input, expected) => {
           if (!id || !version || input.tenant)
-            throw Error('Edit existing properties only. Enter notice recipients manually.');
+            throw Error('Edit existing properties only. Review recipients in Notices.');
           const { next } = await apply('property', propertyRequest(id, version, input));
           verifyProperty(next.directory!, id, expected);
           return { id, next: next.directory!, expected };

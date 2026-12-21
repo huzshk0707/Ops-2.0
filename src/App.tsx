@@ -2505,6 +2505,7 @@ export default function App({native}: {native?:NativeDeck}) {
                       directory: stagingSnapshot,
                       ...(native?.extensions??extensions),
                       partial: snapshotIsPartial,
+                      noticeStale: native?.stale || (!!work && work.day !== easternDay),
                     }
                   : {
                       storageKey: 'ops.notices.demo',

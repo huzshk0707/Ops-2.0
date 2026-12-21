@@ -13,7 +13,16 @@ import {
   total,
   type Notice,
 } from './batch';
-import { directoryItems, search, addUnits, fictionalDirectory, emailLookup } from './directory';
+import {
+  directoryItems,
+  search,
+  addUnits,
+  fictionalDirectory,
+  emailLookup,
+  staffNoticeDirectory,
+  linkedUnit,
+  type Directory,
+} from './directory';
 import { safeFirmSender, safePropertyFilename } from './v1/batch';
 
 function letter(): Notice {
@@ -135,4 +144,79 @@ test('Property filenames and offline CSV protect identity, control characters an
   const contents = mailingCsv({ ...emptyBatch(), notices: [{ ...n, tenant: '=1+1' }] });
   assert.ok(contents.includes("'=1+1"));
   assert.ok(contents.includes('$0.01'));
+});
+
+function roster(): Directory {
+  const d = structuredClone(fictionalDirectory);
+  d.tenancies = [
+    { id: 'present', unit_id: 'demo-u0', status: 'Active', move_in_date: '2026-12-01' },
+    { id: 'neighbor', unit_id: 'demo-u1', status: 'Current - month to month' },
+    { id: 'upcoming', unit_id: 'demo-u0', status: 'Current', move_in_date: '2027-01-01' },
+    { id: 'past', unit_id: 'demo-u0', status: 'Current', move_out_date: '2026-12-20' },
+    { id: 'old', unit_id: 'demo-u0', status: 'Past' },
+  ];
+  d.parties = [
+    { tenancy_id: 'present', person_id: 'a', party_role: 'Tenant' },
+    { tenancy_id: 'present', person_id: 'b', party_role: 'tenant', to_date: '2026-12-21' },
+    { tenancy_id: 'present', person_id: 'former', party_role: 'tenant', to_date: '2026-12-20' },
+    { tenancy_id: 'present', person_id: 'future', party_role: 'tenant', from_date: '2026-12-21' },
+    { tenancy_id: 'present', person_id: 'other', party_role: 'Guarantor' },
+    { tenancy_id: 'neighbor', person_id: 'c', party_role: 'tenant' },
+    ...['old', 'past', 'upcoming'].map((tenancy_id) => ({
+      tenancy_id,
+      person_id: 'former',
+      party_role: 'tenant',
+    })),
+  ];
+  d.people = [
+    { id: 'a', display_name: 'Morgan  Example', phone: 'excluded', email: 'excluded@example.invalid' },
+    { id: 'b', display_name: 'J. O’Example-Smith' },
+    { id: 'c', display_name: 'Casey Example' },
+    ...['former', 'future', 'other'].map((id) => ({ id, display_name: 'Excluded name' })),
+  ];
+  return d;
+}
+const project = (d: Directory) => staffNoticeDirectory(d, '2026-12-20');
+test('staff notices select the exact unit and current named tenants without other personal data', () => {
+  const d = project(roster());
+  assert.doesNotMatch(
+    JSON.stringify(d),
+    /excluded|avery|contact_verification|phone|email|leases|bookings|rents/i,
+  );
+  const items = directoryItems(d);
+  const a = linkedUnit(items, 'demo-u0')!,
+    b = linkedUnit(items, 'demo-u1')!;
+  assert.equal(linkedUnit(items, 'demo-p0'), undefined);
+  assert.equal(linkedUnit(items, 'demo-p1')?.tenant, '');
+  assert.equal(a.tenant, 'Morgan  Example and J. O’Example-Smith');
+  assert.equal(b.tenant, 'Casey Example');
+  const first = addUnits(emptyBatch(), [b, a]);
+  assert.deepEqual(
+    first.notices.map((n) => n.tenant),
+    [b.tenant, a.tenant],
+  );
+  assert.ok(first.notices.every((n) => !n.charges[0].amountDue));
+  assert.doesNotMatch(JSON.stringify(first), /excluded|tenancy_id|party_role|phone|email/i);
+  const revised = structuredClone(first);
+  revised.notices[1].tenant = 'Corrected  mailing name';
+  revised.notices[1].street = 'Alternate  mailing address';
+  const updated = addUnits(revised, [a]);
+  assert.equal(updated.notices[0].tenant, 'Corrected  mailing name');
+  assert.equal(updated.notices[0].street, 'Alternate  mailing address');
+  assert.equal(updated.notices.length, 2);
+});
+test('staff notices leave ambiguous or incomplete households for review, with no stale property fallback', () => {
+  for (const broken of ['ambiguous', 'missing', 'placeholder', 'same name', 'past only', 'missing links']) {
+    const d = roster();
+    if (broken === 'ambiguous')
+      d.tenancies!.push({ id: 'second', unit_id: 'demo-u0', status: 'Ending soon' });
+    if (broken === 'missing') d.people = d.people!.filter((p) => p.id !== 'a');
+    if (broken === 'placeholder') d.people![1].display_name = 'Unknown';
+    if (broken === 'same name') d.people![1].display_name = 'MORGAN example';
+    if (broken === 'past only') d.tenancies![0].status = 'Moved out';
+    if (broken === 'missing links') d.parties = undefined;
+    const item = linkedUnit(directoryItems(project(d)), 'demo-u0')!;
+    assert.equal(item.tenant, '', broken);
+    assert.match(item.source, /incomplete|ambiguous|more than one|no current|no tenant/i);
+  }
 });

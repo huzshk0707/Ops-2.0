@@ -367,6 +367,39 @@ try {
   await login();
   assert.equal(await page.getByText('Test Interruption').count(), 0);
   assert.equal(await page.getByText('Switch mode').count(), 0);
+  await page.locator('aside button:visible', { hasText: 'Notices' }).first().click();
+  const notice = page.locator('.ns').filter({ has: page.locator('#ns-tenant') });
+  const choose = async () => {
+    await page.getByLabel('Search properties and units').fill('110 Fictional Lane');
+    await page
+      .locator('label.ns-unit')
+      .filter({ hasText: '110 Fictional Lane' })
+      .getByRole('checkbox')
+      .check();
+    await page.getByRole('button', { name: 'Create drafts' }).click();
+  };
+  await choose();
+  const recipient = page.getByLabel('Recipient name(s)', { exact: true });
+  assert.equal(await recipient.inputValue(), 'Synthetic Occupant');
+  assert.equal(await page.locator('#ns-owner').inputValue(), 'Fictional Owner 10');
+  assert.equal(await page.locator('#ns-street').inputValue(), '110 Fictional Lane');
+  await recipient.fill('Reviewed  Name');
+  await page.locator('#ns-street').fill('Separate mail stop');
+  await page.getByRole('button', { name: /Select units/ }).click();
+  await choose();
+  assert.equal(await recipient.inputValue(), 'Reviewed  Name');
+  assert.equal(await page.locator('#ns-street').inputValue(), 'Separate mail stop');
+  await notice.getByRole('button', { name: /Use current tenant/ }).click();
+  assert.equal(await recipient.inputValue(), 'Synthetic Occupant');
+  assert.equal(await page.locator('#ns-street').inputValue(), 'Separate mail stop');
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByLabel('Use saved mailing address').selectOption({ index: 1 });
+  assert.equal(await recipient.inputValue(), 'Synthetic Occupant');
+  assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  console.log(
+    '[managed] Staff notice auto-fill, corrected name and address retention, and explicit name restore passed',
+  );
   await page.locator('aside button:visible', { hasText: 'Leases & Renewals' }).first().click();
   const frame = page.frameLocator('iframe[title="Lease tools"]');
   await frame.locator('#mode').filter({ hasText: 'Private · Read only' }).waitFor();
