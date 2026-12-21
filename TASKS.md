@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Review the [Doom stage transitions](docs/design-review/doom/motion.mp4) and reconcile the UI patch with the current hosted source. Preserve the notice and Personal EOD work. No deployment or data changes.
+- **NEXT STEP** — Reconcile the deployed private source locally with this branch and compare staff-visible counts against the authorized inventory before deciding which sources need connection or import. Keep private changes out of GitHub.
 
 ---
 

@@ -1,8 +1,17 @@
-# Board clarity and operational data · Codex · active claim
+# Board clarity and operational data · Codex · claim released
 
-Branch `managed/board-access` from #16 at `aa4a39fe5b6a4bd2b0ef3bbf1e76a78da5bee558` (latest verified upstream).
+Branch `managed/board-access` from `managed/notice-recipients` at `aa4a39fe5b6a4bd2b0ef3bbf1e76a78da5bee558`. Latest locally verified implementation `9228861eec24c363ebbfafceb18e69a1c66328ab`. Draft review only.
 
-**NEXT STEP** — Trace staff access and module reads, correct misleading labels, and simplify daily controls without changing live data.
+**NEXT STEP** — Reconcile the deployed private source locally with this branch and compare staff-visible counts against the authorized inventory before deciding which sources need connection or import. Keep private changes out of GitHub.
+
+Status, task controls, Scan, property and leasing views use existing staff permissions and records. See [optional reads and board behavior](docs/HOSTED-OPS.md#board-settings-and-optional-staff-reads). The hosted financial reader and device metadata search are opt-in. The deployed private changes to task management are absent here. No live counts, private patch, real imports, remote migrations, deployment or authenticated live verification.
+
+Local checks on fictional records passed
+
+- `npm run lint`, `npm run verify:guards`, `npm test` (217 passed, 0 failed), `npm run build`, `node scripts/phase6c/bundle.mjs`.
+- `npm run build:hosted`, `node --import tsx scripts/hosted/verify-board.mjs` (two canceled previews, zero confirmations), `wrangler deploy --dry-run --config wrangler.ops.jsonc --outdir build/worker-check`.
+- `npm run preview -- --port 4173 --host 127.0.0.1`, `node scripts/verify-browser.mjs` and `node scripts/verify-workday.mjs` with local Chromium and offline assets (desktop and mobile, zero reported browser errors).
+- `NOTICE_V1_DIR=/tmp/board-v1 bash scripts/verify-scoped.sh` using V1 `d1c01a3` and PostgreSQL 17 on isolated sockets. Both compatibility and scoped suites passed, including hosted schedule access and expiry, property mapping, staff reads, lead selection, proposals, work receipts and rollback.
 
 # Doom stage artwork and motion · Codex · claim released
 
