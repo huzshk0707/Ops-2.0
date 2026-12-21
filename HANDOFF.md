@@ -1,3 +1,9 @@
+# Doctor Doom appearance · Codex · active claim
+
+Branch `managed/doom-theme` on #16. Base and latest verified SHA `5c3a4d4f5030a91f1469e0e264467806a041d8de`.
+
+**NEXT STEP** — Add the emerald and gunmetal theme to the existing Command Deck. Preserve activity, routes, accessibility, staff and preview separation. No deployment or data changes.
+
 # Current notice recipients · Codex · claim released
 
 Branch `managed/notice-recipients` stacked on draft #15 at `a6aab33d696bf3ead249b3f19d71845c755d6922`. Latest locally verified implementation `322b90595fd50bfe425d96ac2afd4e845fe27fdd`. See the PR for final documentation head and CI.
