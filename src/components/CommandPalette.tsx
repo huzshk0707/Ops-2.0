@@ -111,7 +111,7 @@ export function CommandPalette({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-slate-800 px-4 py-3.5">
-          <Search className="h-4 w-4 text-[#38BDF8] shrink-0" />
+          <Search className="h-4 w-4 text-action shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -152,7 +152,7 @@ export function CommandPalette({
                   item.run();
                   onClose();
                 }}
-                className="flex w-full items-center justify-between gap-4 px-4 py-2.5 text-left transition-colors hover:bg-[#38BDF8]/10"
+                className="flex w-full items-center justify-between gap-4 px-4 py-2.5 text-left transition-colors hover:bg-action/10"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-slate-100">{item.label}</p>
@@ -166,9 +166,9 @@ export function CommandPalette({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-800 bg-[#070C14]/80 px-4 py-2.5 text-[11px] text-slate-400">
+        <div className="flex items-center justify-between border-t border-slate-800 bg-chrome/80 px-4 py-2.5 text-[11px] text-slate-400">
           <span className="flex items-center gap-1.5">
-            <Command className="h-3 w-3 text-[#38BDF8]" />
+            <Command className="h-3 w-3 text-action" />
             Tools opened here remain bound to your active Focus task
           </span>
           <span className="font-mono-tabular">Esc to close</span>

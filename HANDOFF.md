@@ -1,3 +1,38 @@
+# Doom stage artwork and motion · Codex · claim released
+
+Branch `managed/doom-theme`, draft #17. Revision base `480281a4fb3332a1d8b6290b6d316eee579a8198` on the #16 stack. Latest locally verified implementation `ea083f619ac6de733db8bec2258b9ce5b9073ed1`. See the draft PR for the documentation head and CI.
+
+**NEXT STEP** — Review the [9-second recording](docs/design-review/doom/motion.mp4) and reconcile the UI commits with the current Worker source before any separately authorized release. Preserve the independent staff login, editing, performer and ChatGPT changes.
+
+The portrait stays on sign-in. Boot uses a fortress with a short light sweep. Scan plays a 23-frame Blender render once on entry above 740px. Three lights track the current visible items. Focus turns the timer rim briefly. Reduced motion uses still artwork and Low-Stim hides the decoration. Regenerate the scanner assets with `blender -b -t 4 -P scripts/design/doom-scanner.py` and ImageMagick available. The app loads local WebP assets only. No runtime renderer, data change or deployment.
+
+- `npm run lint`, `npm run verify:guards`, `npm run build:hosted`, `npm run build` and `node scripts/phase6c/bundle.mjs` passed. `npm test` passed 212/212.
+- Against `npm run preview -- --port 4173 --host 127.0.0.1` with PLAYWRIGHT_EXECUTABLE_PATH set to local Chromium, `OAK_OFFLINE=1 BASE_URL=http://127.0.0.1:4173 node scripts/verify-browser.mjs` and `node scripts/verify-workday.mjs` both passed on fictional data. Checks cover three lights to one on pagination, Classic and Low-Stim, reduced motion and timer continuity.
+- Local scratch harness `node build/inspect.mjs` with `python -m http.server 4174 --bind 127.0.0.1 --directory build/ops-assets` reported zero automated axe-core 4.14.1 violations across five initial screens at 1440 × 900. Recording uses a fixed demo clock, simulated cursor and frame-stepped browser animations. No authenticated or live checks.
+
+# Doctor Doom appearance · Codex · claim released
+
+Branch `managed/doom-theme` on draft #16 at `5c3a4d4f5030a91f1469e0e264467806a041d8de`. Latest locally verified implementation `4e555f9ef1711b50fa248ae66d5bbad6894a9dbb`. See the draft PR for the documentation head and CI.
+
+**NEXT STEP** — Review the [sign-in](docs/design-review/doom/signin.jpg), [Boot](docs/design-review/doom/boot.jpg), [Scan](docs/design-review/doom/scan.jpg) and [Focus](docs/design-review/doom/focus.jpg) screens. Reconcile the UI commit with the current Worker source before any separately authorized release. Preserve the independent staff login, editing, performer and ChatGPT changes. The earlier [Drive roster comparison](docs/NOTICES-PARITY.md#operator-check-against-the-newest-drive-roster) remains open.
+
+Doom is the default appearance in both builds. Select Classic in the theme picker for the old look. Only an explicit selection writes the appearance name to browser storage. The [Low-Stim control](docs/design-review/doom/low-stim.jpg) hides the artwork, crest and timer rim. Art and fonts ship locally. Regenerate the crest and bezel with `blender -b -t 4 -P scripts/design/doom-metal.py`. No operational data, document generation, API, login logic or deployment changes. Iron Man remains future work.
+
+Local checks on fictional data only
+
+- `npm run lint`, `npm run verify:guards`, `npm run build:hosted`, `npm run build` and `node scripts/phase6c/bundle.mjs` passed. `npm test` passed 212/212.
+- `npm run preview -- --port 4173 --host 127.0.0.1` with local Chromium in PLAYWRIGHT_EXECUTABLE_PATH. `OAK_OFFLINE=1 BASE_URL=http://127.0.0.1:4173 node scripts/verify-browser.mjs` passed the new appearance suite at 390, 1024, 1440 and 1920 px on Boot and the existing desktop and phone workflows with zero runtime errors. `node scripts/verify-workday.mjs` passed the fictional proposal-to-EOD workflow.
+- `python -m http.server 4174 --bind 127.0.0.1 --directory build/ops-assets` and local scratch harness `node build/inspect.mjs` ran axe-core 4.14.1 (WCAG 2.0 and 2.1 A/AA tags) at 1440 × 900. Zero automated violations on five initial views including the empty staff login, Boot, Scan, Focus and Debrief. No authenticated or production run.
+
+# Current notice recipients · Codex · claim released
+
+Branch `managed/notice-recipients` stacked on draft #15 at `a6aab33d696bf3ead249b3f19d71845c755d6922`. Latest locally verified implementation `322b90595fd50bfe425d96ac2afd4e845fe27fdd`. See the PR for final documentation head and CI.
+
+**NEXT STEP** — [Compare the current Drive roster against the live staff directory](docs/NOTICES-PARITY.md#operator-check-against-the-newest-drive-roster) and integrate the notice patch onto the independently updated Worker source. The registered Drive folder required Google sign-in here. No live comparison, import, migration, deployment or merge.
+
+- Restored exact-unit name suggestions on the staff screen. Names and mailing corrections remain editable. No account contact data, rent or balance was added to the notice export.
+- Fictional data only. Before the fix, Chromium showed a blank recipient for a linked tenant. After the fix, the same test passed, including correction retention, restoring names, saved addresses and no persistent browser drafts. `NOTICE_V1_DIR=/tmp/v1 bash /tmp/notice-focused.sh` ran the existing disposable PostgreSQL 17 compatibility setup through `node --import tsx scripts/managed/test.mjs` (5 managed checks). V1 d1c01a3. `node --import tsx --test src/notices/batch.test.ts scripts/notice-tests/notice-recipient.test.cjs` 14/14, `npm test` 212/212, `npm run lint`, `npm run verify:guards`, `npm run build:hosted` and `git diff --check` passed.
+
 # Personal Debrief and repeating plans · Codex · claim released
 
 Branch `managed/debrief-planning` stacked on draft #13 at `427cb6319a9a097738202b4c062460ced6a29e59`. Latest locally verified implementation `762a9fe1cd9f5e47af705b8bd1783b438595f932`. See the draft for final head and CI.

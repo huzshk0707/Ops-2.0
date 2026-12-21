@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Reconcile the [personal Debrief and scheduling changes](docs/PERSONAL-DEBRIEF.md) with the operator's current Worker source. Preserve the working connector and existing tasks. Review repeating obligations before any future archive.
+- **NEXT STEP** — Review the [Doom stage transitions](docs/design-review/doom/motion.mp4) and reconcile the UI patch with the current hosted source. Preserve the notice and Personal EOD work. No deployment or data changes.
 
 ---
 

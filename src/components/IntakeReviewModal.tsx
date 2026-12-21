@@ -177,7 +177,7 @@ export function IntakeReviewModal({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
+            <p className="flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-action">
               <FilePlus2 className="h-3.5 w-3.5" />
               <span>REVIEWED TASK CAPTURE &amp; INTAKE</span>
             </p>
@@ -221,7 +221,7 @@ export function IntakeReviewModal({
                 id="intake-source-kind"
                 value={sourceKind}
                 onChange={(e) => setSourceKind(e.target.value as 'text' | 'email' | 'voice' | 'image')}
-                className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 focus:border-action focus:outline-none"
               >
                 <option value="text">Manual text / SMS</option>
                 <option value="email">Pasted email excerpt</option>
@@ -240,7 +240,7 @@ export function IntakeReviewModal({
                 value={sourceLabel}
                 onChange={(e) => setSourceLabel(e.target.value)}
                 placeholder="e.g., Text from Garry · 10:15 PM IST"
-                className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 focus:border-action focus:outline-none"
               />
             </div>
           </div>
@@ -256,7 +256,7 @@ export function IntakeReviewModal({
               value={evidenceExcerpt}
               onChange={(e) => setEvidenceExcerpt(e.target.value)}
               placeholder="Paste the exact message, call note, or instruction that justifies this task…"
-              className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+              className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-action focus:outline-none"
             />
           </div>
 
@@ -273,7 +273,7 @@ export function IntakeReviewModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Concise operational task title"
-                className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-action focus:outline-none"
               />
             </div>
             <div>
@@ -284,7 +284,7 @@ export function IntakeReviewModal({
                 id="intake-priority"
                 value={priorityLevel}
                 onChange={(e) => setPriorityLevel(Number(e.target.value) as PriorityLevel)}
-                className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-sm text-slate-100 focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-sm text-slate-100 focus:border-action focus:outline-none"
               >
                 <option value={1}>Level 1 (Urgent)</option>
                 <option value={2}>Level 2 (High)</option>
@@ -304,7 +304,7 @@ export function IntakeReviewModal({
               value={nextAction}
               onChange={(e) => setNextAction(e.target.value)}
               placeholder="Leave blank if unconfirmed — never guessed"
-              className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+              className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-action focus:outline-none"
             />
           </div>
 
@@ -319,7 +319,7 @@ export function IntakeReviewModal({
                 value={propertyLabel}
                 onChange={(e) => setPropertyLabel(e.target.value)}
                 placeholder="e.g., 412 Elmwood Ave"
-                className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-action focus:outline-none"
               />
             </div>
             <div>
@@ -332,7 +332,7 @@ export function IntakeReviewModal({
                 value={unitLabel}
                 onChange={(e) => setUnitLabel(e.target.value)}
                 placeholder="e.g., Unit 2B"
-                className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-action focus:outline-none"
               />
             </div>
             <div>
@@ -345,7 +345,7 @@ export function IntakeReviewModal({
                 maxLength={120}
                 value={assignedLabel}
                 onChange={(e) => setAssignedLabel(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 focus:border-action focus:outline-none"
               />
             </div>
           </div>
@@ -360,7 +360,7 @@ export function IntakeReviewModal({
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 focus:border-action focus:outline-none"
               />
             </div>
             <div>
@@ -372,7 +372,7 @@ export function IntakeReviewModal({
                 type="date"
                 value={followUpDate}
                 onChange={(e) => setFollowUpDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 focus:border-action focus:outline-none"
               />
             </div>
             <div>
@@ -383,7 +383,7 @@ export function IntakeReviewModal({
                 id="intake-waiting"
                 value={waitingOn}
                 onChange={(e) => setWaitingOn(e.target.value as '' | WaitingParty)}
-                className="w-full rounded-lg border border-slate-700 bg-[#060A11] px-3 py-2 text-xs text-slate-100 focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-canvas px-3 py-2 text-xs text-slate-100 focus:border-action focus:outline-none"
               >
                 <option value="">None (Actionable)</option>
                 <option value="Leslie">Leslie</option>
@@ -406,16 +406,16 @@ export function IntakeReviewModal({
                 value={blockedReason}
                 onChange={(e) => setBlockedReason(e.target.value)}
                 placeholder={`Why is this waiting on ${waitingOn}?`}
-                className="w-full rounded-lg border border-amber-500/40 bg-[#060A11] px-3 py-2 text-xs text-slate-100 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-lg border border-amber-500/40 bg-canvas px-3 py-2 text-xs text-slate-100 focus:border-amber-400 focus:outline-none"
               />
             </div>
           )}
 
           {/* Duplicate & Missing-Field Review Summary */}
-          <div className="rounded-xl border border-slate-800 bg-[#080E18] p-3.5 text-xs space-y-2">
+          <div className="rounded-xl border border-slate-800 bg-overlay p-3.5 text-xs space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-slate-300">
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#38BDF8]" />
+                <ShieldCheck className="h-3.5 w-3.5 text-action" />
                 Immutable Batch Ref: <code className="font-mono-tabular text-slate-200">{requestRef}</code>
               </span>
               <span className="font-mono-tabular text-[11px] text-slate-400">
@@ -434,12 +434,12 @@ export function IntakeReviewModal({
             )}
           </div>
 
-          <label className="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-[#0A111D] p-3 text-xs text-slate-200 cursor-pointer">
+          <label className="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-panel p-3 text-xs text-slate-200 cursor-pointer">
             <input
               type="checkbox"
               checked={reviewedConfirm}
               onChange={(e) => setReviewedConfirm(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#38BDF8]"
+              className="mt-0.5 h-4 w-4 accent-action"
             />
             <span>
               I reviewed the exact task fields and verbatim source evidence above. Save this task without inventing missing details.
@@ -457,7 +457,7 @@ export function IntakeReviewModal({
             <button
               type="submit"
               disabled={busy || !reviewedConfirm || !validationPreview.valid}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#38BDF8] px-4 text-xs font-semibold text-[#041320] hover:bg-[#5CC3FA] disabled:opacity-45"
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-action px-4 text-xs font-semibold text-action-ink hover:bg-action-bright disabled:opacity-45"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>{busy ? 'Saving & Verifying Readback…' : 'Confirm & Save Reviewed Task'}</span>

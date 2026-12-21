@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { directoryItems, type Directory } from '../notices/directory';
+import { directoryItems, staffNoticeDirectory, type Directory } from '../notices/directory';
 import { contacts, draft, fields, saveDemo, verifyProperty, type Form } from './propertyModel';
 import type { NoticeSource } from '../notices/NoticeStudio';
 
@@ -133,7 +133,7 @@ export function Portfolio({
   }, [pending, d]);
   if (!d || source.partial)
     return <p role="alert">Directory unavailable or incomplete. Reconnect and refresh.</p>;
-  const items = directoryItems(d);
+  const items = directoryItems(source.native ? staffNoticeDirectory(d) : d);
   const rows = d.properties
     .flatMap((p) => {
       const units = d.units.filter((u) => u.propertyId === p.id);
@@ -288,8 +288,7 @@ export function Portfolio({
               </p>
               <div>
                 Legal landlord · {row.p.landlordEntity || 'Not recorded'}
-                <br />
-                Property addressee · {source.native?'Verify manually':draft(d, row.p.id).tenant || 'Not recorded'}
+                {!source.native && <><br />Property addressee · {draft(d, row.p.id).tenant || 'Not recorded'}</>}
               </div>
               <div className="ns-actions">
                 {row.u && (

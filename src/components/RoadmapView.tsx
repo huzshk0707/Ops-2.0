@@ -88,7 +88,7 @@ function parityBadgeTone(status: ParityStatus): string {
     case 'Working (Ported)':
       return 'text-emerald-300';
     case 'Staging Read-Only Ready':
-      return 'text-[#38BDF8]';
+      return 'text-action';
     case 'Contract Ported (Phase 1)':
       return 'text-teal-300';
     case 'Simulated in Demo':
@@ -113,14 +113,14 @@ export function RoadmapView({
     <section aria-labelledby="roadmap-heading" className="mx-auto max-w-6xl px-6 py-8 space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-medium tracking-[0.14em] text-[#38BDF8]">
+          <p className="text-xs font-medium tracking-[0.14em] text-action">
             OAKTOWN OPS · PERMANENT REPO OPS-2.0 · PHASE 1C-A REVIEWED EXECUTION FOUNDATION
           </p>
           <h1 id="roadmap-heading" className="mt-1.5 font-display text-2xl font-semibold text-slate-100">
             Unified Parity Matrix, Backend Audit &amp; Terminology Review
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Active <code className="text-[#38BDF8]">{AUDITED_SOURCE_COMMITS.unifiedRepo}@{AUDITED_SOURCE_COMMITS.unifiedSha.slice(0, 7)}</code> · Ref V1{' '}
+            Active <code className="text-action">{AUDITED_SOURCE_COMMITS.unifiedRepo}@{AUDITED_SOURCE_COMMITS.unifiedSha.slice(0, 7)}</code> · Ref V1{' '}
             <code className="text-slate-200">{AUDITED_SOURCE_COMMITS.v1Repo}@{AUDITED_SOURCE_COMMITS.v1Sha.slice(0, 7)}</code> · Ref V2{' '}
             <code className="text-slate-200">{AUDITED_SOURCE_COMMITS.v2Repo}@{AUDITED_SOURCE_COMMITS.v2Sha.slice(0, 7)}</code>
           </p>
@@ -130,9 +130,9 @@ export function RoadmapView({
           <button
             type="button"
             onClick={onOpenBackendModal}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-700 bg-[#0D1524] px-3.5 text-xs font-medium text-slate-200 hover:border-[#38BDF8]/50 hover:text-white whitespace-nowrap"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-700 bg-elevated px-3.5 text-xs font-medium text-slate-200 hover:border-action/50 hover:text-white whitespace-nowrap"
           >
-            <Database className="h-3.5 w-3.5 text-[#38BDF8]" />
+            <Database className="h-3.5 w-3.5 text-action" />
             <span>
               Mode:{' '}
               {operatingMode === 'staging_write_test'
@@ -153,7 +153,7 @@ export function RoadmapView({
       <div
         role="tablist"
         aria-label="Parity and roadmap sections"
-        className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-[#080E18] p-1 w-fit"
+        className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-overlay p-1 w-fit"
       >
         {(
           [
@@ -171,7 +171,7 @@ export function RoadmapView({
             onClick={() => setActiveTab(id)}
             className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
               activeTab === id
-                ? 'bg-[#38BDF8]/18 text-slate-100 ring-1 ring-[#38BDF8]/35'
+                ? 'bg-action/18 text-slate-100 ring-1 ring-action/35'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -185,7 +185,7 @@ export function RoadmapView({
         <div className="hud-panel rounded-xl overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 px-5 py-4">
             <div className="flex items-center gap-2 text-sm font-medium text-slate-100">
-              <Layers className="h-4 w-4 text-[#38BDF8]" />
+              <Layers className="h-4 w-4 text-action" />
               <span>Comprehensive V1 vs. V2 Feature Parity Inventory</span>
             </div>
             <span className="text-xs text-slate-400">
@@ -230,7 +230,7 @@ export function RoadmapView({
         <div className="space-y-4">
           <div className="hud-panel-accent rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
             <div className="space-y-1">
-              <p className="font-medium text-[#38BDF8] flex items-center gap-1.5">
+              <p className="font-medium text-action flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4" />
                 Direct Audit of Oaktown-ops@d1c01a3 &amp; OAK-OPS-@2adb686 Completed
               </p>
@@ -278,7 +278,7 @@ export function RoadmapView({
                         <span
                           className={
                             item.classification === 'Read-Only Wired'
-                              ? 'text-[#38BDF8] font-medium'
+                              ? 'text-action font-medium'
                               : item.classification === 'Ported to V2' || item.classification === 'Reused Contract'
                                 ? 'text-emerald-300 font-medium'
                                 : 'text-amber-300 font-medium'
@@ -303,7 +303,7 @@ export function RoadmapView({
         <div className="space-y-4">
           <div className="hud-panel-accent rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
             <div className="space-y-1">
-              <p className="font-medium text-[#38BDF8] flex items-center gap-1.5">
+              <p className="font-medium text-action flex items-center gap-1.5">
                 <MessageSquareText className="h-4 w-4" />
                 Terminology Proposals Only — Existing Command Deck Labels Unchanged
               </p>
@@ -333,7 +333,7 @@ export function RoadmapView({
                     <tr key={row.area} className="align-top">
                       <td className="px-4 py-3.5 font-mono-tabular text-[11px] text-slate-400">{row.area}</td>
                       <td className="px-3 py-3.5 font-medium text-slate-200">{row.currentLabel}</td>
-                      <td className="px-3 py-3.5 font-semibold text-[#38BDF8]">{row.proposedReplacement}</td>
+                      <td className="px-3 py-3.5 font-semibold text-action">{row.proposedReplacement}</td>
                       <td className="px-3 py-3.5 text-slate-300 leading-relaxed">{row.reason}</td>
                       <td className="px-4 py-3.5">
                         <span
@@ -361,7 +361,7 @@ export function RoadmapView({
           <div className="hud-panel-accent rounded-xl p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1">
-                <p className="flex items-center gap-2 text-xs font-medium text-[#38BDF8]">
+                <p className="flex items-center gap-2 text-xs font-medium text-action">
                   <BookOpen className="h-4 w-4" />
                   <span>Oaktown Brain Knowledge Sync Interface (Strictly Inactive)</span>
                 </p>
@@ -374,9 +374,9 @@ export function RoadmapView({
               </span>
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
-              <div className="rounded-lg border border-slate-800 bg-[#080E18] p-4 space-y-1">
+              <div className="rounded-lg border border-slate-800 bg-overlay p-4 space-y-1">
                 <p className="flex items-center gap-1.5 font-medium text-slate-200">
-                  <GitBranch className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  <GitBranch className="h-3.5 w-3.5 text-action" />
                   1. Source Repository
                 </p>
                 <p className="font-mono-tabular text-slate-300">{KNOWLEDGE_SYNC_STATUS.sourceRepo}</p>
@@ -384,9 +384,9 @@ export function RoadmapView({
                   Server-side read-only pull via private GitHub credentials. Zero tokens in browser bundle.
                 </p>
               </div>
-              <div className="rounded-lg border border-slate-800 bg-[#080E18] p-4 space-y-1">
+              <div className="rounded-lg border border-slate-800 bg-overlay p-4 space-y-1">
                 <p className="flex items-center gap-1.5 font-medium text-slate-200">
-                  <Database className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  <Database className="h-3.5 w-3.5 text-action" />
                   2. Approved Versioned Cache
                 </p>
                 <p className="font-mono-tabular text-slate-300">Supabase · {KNOWLEDGE_SYNC_STATUS.cacheTable}</p>
@@ -394,7 +394,7 @@ export function RoadmapView({
                   Stores commit SHA, workflow ID, review status, citations, and stale/unavailable flags ({PREVIEW_KNOWLEDGE_CACHE.length} contracts modeled).
                 </p>
               </div>
-              <div className="rounded-lg border border-slate-800 bg-[#080E18] p-4 space-y-1">
+              <div className="rounded-lg border border-slate-800 bg-overlay p-4 space-y-1">
                 <p className="flex items-center gap-1.5 font-medium text-slate-200">
                   <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
                   3. Confidential Records Excluded
@@ -411,7 +411,7 @@ export function RoadmapView({
             {ROADMAP_PHASES.map((item) => (
               <article key={item.title} className="hud-panel rounded-xl p-5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-mono-tabular font-medium text-[#38BDF8]">{item.phase}</span>
+                  <span className="font-mono-tabular font-medium text-action">{item.phase}</span>
                   {item.title.includes('Inspections') && <ClipboardCheck className="h-4 w-4 text-slate-400" />}
                   {item.title.includes('Accounting') && <Receipt className="h-4 w-4 text-slate-400" />}
                   {item.title.includes('Notices') && <Wrench className="h-4 w-4 text-slate-400" />}

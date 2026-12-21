@@ -4,7 +4,14 @@ import type { RawSupabaseRenewalRow } from '../services/supabaseMappers';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Files, FolderOpen, Download, Plus, Upload } from 'lucide-react';
 import type { OpsTask } from '../types/ops';
-import { addUnits, directoryItems, fictionalDirectory, type Directory } from './directory';
+import {
+  addUnits,
+  directoryItems,
+  fictionalDirectory,
+  linkedUnit,
+  staffNoticeDirectory,
+  type Directory,
+} from './directory';
 import {
   type Notice,
   type Batch,
@@ -23,6 +30,7 @@ import './studio.css';
 
 export interface NoticeSource {
   native?: boolean;
+  noticeStale?: boolean;
   records?:(property?:string,guides?:boolean)=>import('react').ReactNode;
   saveNativeProperty?:import('../tools/managed').Managed['saveProperty'];
   profileIds?: string[];
@@ -57,10 +65,18 @@ function read(key: string) {
 
 export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boundTask: OpsTask | null }) {
   const { storageKey, demo, partial } = source;
-  const directory = useMemo(() => source.native && source.directory
-    ? { ...source.directory, addressees: [], tenancies: [], parties: [], people: [] }
-    : source.directory ?? (demo ? fictionalDirectory : null), [source.directory, source.native, demo]);
-  const items = useMemo(() => (directory && !partial ? directoryItems(directory) : []), [directory, partial]);
+  const directory = useMemo(
+    () =>
+      source.native && source.directory
+        ? staffNoticeDirectory(source.directory)
+        : (source.directory ?? (demo ? fictionalDirectory : null)),
+    [source.directory, source.native, demo],
+  );
+  const unavailable = partial || source.noticeStale;
+  const items = useMemo(
+    () => (directory && !unavailable ? directoryItems(directory) : []),
+    [directory, unavailable],
+  );
   const [initial] = useState(() => read(storageKey));
   const [batch, setBatch] = useState(initial.batch);
   const [step, setStep] = useState(initial.batch.selected && !source.selectedUnit ? 1 : 0);
@@ -314,7 +330,11 @@ export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boun
       {error && <p role="alert">{error}</p>}
       {step === 0 && (
         <>
-          {partial && <p role="alert">Partial snapshot. Refresh the workspace before selecting units.</p>}
+          {unavailable && (
+            <p role="alert">
+              Refresh records before selecting units. The resident list is incomplete or out of date.
+            </p>
+          )}
           <UnitPicker
             items={items}
             initialId={source.selectedUnit}
@@ -339,14 +359,23 @@ export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boun
               value=""
               onChange={(e) => {
                 const p = batch.properties.find((p) => p.id === e.target.value);
-                if (!p || !confirm('Replace mailing lines and landlord? Recheck the recipient and balance.'))
-                  return;
+                if (!p) return;
+                const match = source.native ? linkedUnit(items, p.id) : undefined;
+                const unit = match?.street === p.street && match.cityline === p.cityline ? match : undefined;
+                const previous = linkedUnit(items, n.sourcePropertyId);
+                const replacing = unit && previous && previous.unit.id !== unit.unit.id &&
+                  !!n.tenant && n.tenant === previous.tenant;
+                const prompt = replacing
+                  ? 'Change units and replace the previous tenant, mailing lines and landlord? Recheck the balance.'
+                  : 'Replace mailing lines and landlord? Recheck the recipient and balance.';
+                if (!confirm(prompt)) return;
                 change({
                   ...n,
+                  tenant: replacing ? unit.tenant : n.tenant || unit?.tenant || '',
                   street: p.street,
                   cityline: p.cityline,
                   owner: p.owner,
-                  sourcePropertyId: undefined,
+                  sourcePropertyId: unit?.unit.id,
                 });
               }}
             >
@@ -361,6 +390,7 @@ export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boun
           <Editor
             key={n.id}
             notice={n}
+            recipient={source.native ? linkedUnit(items, n.sourcePropertyId) : undefined}
             change={(patch) => change({ ...n, ...patch })}
             clone={() => add(duplicate(n))}
             canDuplicate={!full}
@@ -379,7 +409,7 @@ export function NoticeStudio({ source, boundTask }: { source: NoticeSource; boun
         <Review
           batch={batch}
           n={n}
-          directory={partial ? { properties: [], units: [] } : directory}
+          directory={unavailable ? { properties: [], units: [] } : directory}
           change={change}
           edit={(item) => {
             update({ ...batch, selected: item.id });

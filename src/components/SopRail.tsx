@@ -29,7 +29,7 @@ export function SopRail({ sop: preview, compact = false, managed = false, module
     <label className="block text-xs text-slate-300">
       Guidance for
       <select
-        className="mt-1 block w-full rounded-lg border border-slate-700 bg-[#080E18] p-2 capitalize"
+        className="mt-1 block w-full rounded-lg border border-slate-700 bg-overlay p-2 capitalize"
         value={module}
         onChange={event => select({ context, module: event.target.value })}
       >
@@ -104,7 +104,7 @@ export function SopRail({ sop: preview, compact = false, managed = false, module
     >
       {selector}
       <div className="space-y-1.5">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-[#38BDF8]">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-action">
           <BookOpen className="h-3.5 w-3.5 shrink-0" />
           <span>Oaktown Brain SOP</span>
         </div>
@@ -116,7 +116,7 @@ export function SopRail({ sop: preview, compact = false, managed = false, module
       </div>
 
       {/* Sync Architecture Provenance Banner */}
-      <div className="rounded-lg border border-slate-800 bg-[#080E18] p-3 text-[11px] space-y-1">
+      <div className="rounded-lg border border-slate-800 bg-overlay p-3 text-[11px] space-y-1">
         <div className="flex items-center gap-1.5 font-medium text-amber-300">
           <GitCommitHorizontal className="h-3.5 w-3.5 shrink-0" />
           <span>{sop.sourceStatus==='approved_brain'?'Approved staff workflow · versioned source':'Synthetic preview placeholder · Brain sync inactive'}</span>
@@ -178,7 +178,7 @@ export function SopRail({ sop: preview, compact = false, managed = false, module
       {!compact && sop.exceptions.length > 0 && (
         <div className="border-t border-slate-800 pt-3.5 space-y-1.5">
           <p className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#38BDF8]" />
+            <ShieldCheck className="h-3.5 w-3.5 text-action" />
             Hard guardrails &amp; exceptions
           </p>
           <ul className="space-y-1.5 text-xs text-slate-400 leading-relaxed">
