@@ -6,7 +6,7 @@ Consult `AGENTS.md`, `HANDOFF.md`, and `docs/MASTER-ROADMAP.md` before claiming 
 
 ## Active Current Next Step
 
-- **NEXT STEP** — Reconcile the [personal Debrief and scheduling changes](docs/PERSONAL-DEBRIEF.md) with the operator's current Worker source. Preserve the working connector and existing tasks. Review repeating obligations before any future archive.
+- **NEXT STEP** — [Check the latest Drive roster against V2](docs/NOTICES-PARITY.md#operator-check-against-the-newest-drive-roster) and integrate the notice fix with current hosted changes. No automatic import, archive or deployment.
 
 ---
 

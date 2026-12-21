@@ -1,8 +1,11 @@
-# Current notice recipients · Codex · active claim
+# Current notice recipients · Codex · claim released
 
-Branch `managed/notice-recipients` stacked on draft #15. Base and latest verified SHA `a6aab33d696bf3ead249b3f19d71845c755d6922`. Preserve independently deployed changes.
+Branch `managed/notice-recipients` stacked on draft #15 at `a6aab33d696bf3ead249b3f19d71845c755d6922`. Latest locally verified implementation `322b90595fd50bfe425d96ac2afd4e845fe27fdd`. See the PR for final documentation head and CI.
 
-**NEXT STEP** — Restore current tenant names in staff notice drafts using exact unit links, review unclear records and keep user edits. No production data changes.
+**NEXT STEP** — [Compare the current Drive roster against the live staff directory](docs/NOTICES-PARITY.md#operator-check-against-the-newest-drive-roster) and integrate the notice patch onto the independently updated Worker source. The registered Drive folder required Google sign-in here. No live comparison, import, migration, deployment or merge.
+
+- Restored exact-unit name suggestions on the staff screen. Names and mailing corrections remain editable. No account contact data, rent or balance was added to the notice export.
+- Fictional data only. Before the fix, Chromium showed a blank recipient for a linked tenant. After the fix, the same test passed, including correction retention, restoring names, saved addresses and no persistent browser drafts. `NOTICE_V1_DIR=/tmp/v1 bash /tmp/notice-focused.sh` ran the existing disposable PostgreSQL 17 compatibility setup through `node --import tsx scripts/managed/test.mjs` (5 managed checks). V1 d1c01a3. `node --import tsx --test src/notices/batch.test.ts scripts/notice-tests/notice-recipient.test.cjs` 14/14, `npm test` 212/212, `npm run lint`, `npm run verify:guards`, `npm run build:hosted` and `git diff --check` passed.
 
 # Personal Debrief and repeating plans · Codex · claim released
 

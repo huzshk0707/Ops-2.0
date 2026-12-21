@@ -78,3 +78,19 @@ The six-table staging snapshot supplies properties and units. It lacks the optio
 [Phase 3 update](PHASE3-PARITY.md) — the proposed staff-only snapshot now has a tested adapter and disposable SQL coverage. Managed acceptance is still outstanding. The new contact guard requires explicit verification and a single current tenancy. A managed draft is memory-only, keyed by account and purged on logout or mode change. Export before leaving or reloading. A pre-existing unencrypted copy is kept separate with explicit download and removal controls. Importing it is optional. Fictional demo batches still use unencrypted browser storage. Protect exports, avoid shared profiles and never use real records for demos. No browser storage is a secure backup.
 
 All output in these checks was fictional. Managed authorization, real directory completeness, physical printing and integrated acceptance are deferred to the [final release checklist](RELEASE-AND-ROLLBACK.md). No immediate live testing is requested.
+
+## Staff recipient update
+
+For **Notices → Select units → Create drafts**, the private Command Deck now uses its existing property, unit, tenancy, tenant links and display names. The old staff view explicitly discarded the last three collections. This change needs no database migration. It changes no V1 files or document templates.
+
+V1 preferred a saved property addressee for a single-unit property and otherwise used the current unit's named tenants. The staff app uses the selected unit's current tenants. Property-wide mailing history is unreliable after turnover. The public demo and earlier staging flows keep their separate sources.
+
+- Exactly one current tenancy must match the unit. Active, current, current month-to-month and ending-soon statuses are eligible. The start date is included and the end date is excluded, using Eastern calendar days. The existing staff snapshot already checks move-in, move-out and party start dates.
+- Include all eligible tenant names. Never borrow a neighbor, an old resident, a future tenant or a non-tenant contact. Ambiguous or incomplete matches stay blank with the reason. Staff can enter the intended recipient. No automatic email, phone, lease, balance or fee import.
+- Reopening a unit keeps edits. **Use current tenant names** replaces just the recipient on request. A saved address can suggest a name when its linked ID and both mailing lines agree. Staff still review recipients and amounts before export.
+
+### Operator check against the newest Drive roster
+
+1. Locate the most recent owner-designated property and tenant dataset in Drive. Confirm its effective date and coverage. Brain's dated historical snapshot cannot establish current occupancy. Compare privately, read-only, with the actual staff snapshot. Match exact property and unit IDs or an existing approved crosswalk. Never match by street alone.
+2. For occupied units compare current tenancies, tenant roles, effective dates and the full set of names. Distinguish missing links, multiple current tenancies, name differences and missing unit identifiers. Report counts only. Keep the row-level exceptions private. Corrections belong in the existing reviewed source workflow. Do not import a workbook or edit live records as part of this check.
+3. Preserve the deployed Worker source and configuration. Apply the notice changes to that source, retaining current login, task, ChatGPT and Debrief behavior. Avoid deploying a stale branch over the Worker. Rehearse a single unit, co-tenants, an unresolved unit and edited mailing lines in an isolated session. Publish only with approval. Do not send a notice or change the database.
