@@ -1,3 +1,9 @@
+# Board clarity and operational data · Codex · active claim
+
+Branch `managed/board-access` from #16 at `aa4a39fe5b6a4bd2b0ef3bbf1e76a78da5bee558` (latest verified upstream).
+
+**NEXT STEP** — Trace staff access and module reads, correct misleading labels, and simplify daily controls without changing live data.
+
 # Doom stage artwork and motion · Codex · claim released
 
 Branch `managed/doom-theme`, draft #17. Revision base `480281a4fb3332a1d8b6290b6d316eee579a8198` on the #16 stack. Latest locally verified implementation `ea083f619ac6de733db8bec2258b9ce5b9073ed1`. See the draft PR for the documentation head and CI.
