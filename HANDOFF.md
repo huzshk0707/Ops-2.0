@@ -1,3 +1,9 @@
+# Doom stage artwork and motion · Codex · active claim
+
+Branch `managed/doom-theme`, draft #17. This revision starts from verified `480281a4fb3332a1d8b6290b6d316eee579a8198` on the existing #16 stack.
+
+**NEXT STEP** — Give Boot and Scan distinct artwork and short transitions. Preserve Classic, Low-Stim, reduced motion and all operational flows. No deployment.
+
 # Doctor Doom appearance · Codex · claim released
 
 Branch `managed/doom-theme` on draft #16 at `5c3a4d4f5030a91f1469e0e264467806a041d8de`. Latest locally verified implementation `4e555f9ef1711b50fa248ae66d5bbad6894a9dbb`. See the draft PR for the documentation head and CI.
