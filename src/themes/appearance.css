@@ -145,6 +145,8 @@ html[data-theme='doom'][data-low-stim='true'] {
   --crest: none;
   --hud-glow: none;
   --color-action: #8ad9b9;
+  --accent: var(--color-action);
+  --accent-bright: var(--color-action-bright);
 }
 html[data-theme='doom'] {
   & .ops-frame {

@@ -41,6 +41,11 @@ export async function verifyAppearance(browser, base) {
     await lowStim.click();
     await page.locator('html[data-low-stim=true]').waitFor();
     assert.equal(await art(), 'none');
+    const lowStimColors = await page.evaluate(() => {
+      const theme = getComputedStyle(document.documentElement);
+      return ['--accent', '--color-action'].map((name) => theme.getPropertyValue(name).trim());
+    });
+    assert.equal(lowStimColors[0], lowStimColors[1], 'Low-Stim uses the current theme accent');
     await lowStim.click();
     await begin.click();
     const waiting = page.getByRole('tab', { name: /Waiting On/ });
