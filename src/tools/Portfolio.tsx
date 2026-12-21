@@ -177,7 +177,8 @@ export function Portfolio({
       .split(/\s+/)
       .every((w) => r.hay.includes(w)),
   );
-  const row = rows.find((r) => r.id === selected);
+  const row = rows.find((r) => r.id === selected) ??
+    (source.native && !selected ? filtered[0] : undefined);
   function show(id: string, next: typeof mode = 'view') {
     choose(id);
     edit(next);
@@ -223,14 +224,15 @@ export function Portfolio({
             />
           </label>
           <p role="status">
-            {filtered.length} of {rows.length} results
+            {!rows.length ? 'No properties in this directory. Refresh records or check staff access.' :
+              !filtered.length ? 'No matches. Try a street or unit.' : filtered.length + ' of ' + rows.length + ' results'}
           </p>
           <div className="ns-stack max-h-96 overflow-y-auto">
             {filtered.map((r) => (
               <button
                 key={r.id}
                 className="!justify-start text-left"
-                aria-current={selected === r.id}
+                aria-current={row?.id === r.id}
                 disabled={mode !== 'view'}
                 onClick={() => show(r.id)}
               >
@@ -257,7 +259,7 @@ export function Portfolio({
               save={(result) => {
                 source.update?.(result.next);
                 review(result);
-                choose(mode === 'edit' ? selected : result.id);
+                choose(mode === 'edit' ? row?.id ?? selected : result.id);
                 edit('view');
                 search('');
               }}

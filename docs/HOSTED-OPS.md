@@ -24,3 +24,16 @@ Create a module Worker on workers.dev with just that file. Leave its bindings an
 5. After the approved switch, refresh the existing ChatGPT app and verify `submit_task_proposal` is exposed and direct write and plan submission tools are absent. One real instruction should produce a pending proposal, then one saved task only after staff approval. If the app cannot expose the tool, the existing paste-to-review flow remains available. Do not resubmit an uncertain delivery.
 
 No database installation, connector switch, archive, production login or live deployment is performed by the build or tests.
+
+## Board settings and optional staff reads
+
+For daily work, leave task editing on. The header and footer report the current task permission. Refresh when records change or the Eastern day rolls over. The performer profile controls work attribution separately. Board settings shows property editing, lead record access and the optional services separately.
+
+On a preserve-board installation, preview opens a review ticket. Cancel leaves the board unchanged. Confirming a pause stops V2 task editing and retains the shared tasks. Resume after maintenance. The older launch archive and reversal are separate recovery actions. This branch does not install the preserve-board database functions. Reconcile with the deployed private source before any release.
+
+- Portfolio reads the authorized property directory. Leases & Renewals separates lease dates from actual cases. Listings & Leads loads the current register for the selected property using the existing operations or source grant. Related tasks never count as a saved lead or renewal case.
+- The optional Financial Schedule reader requires an approved register, existing portfolio grant, matching property IDs and entities, and TLS connectivity to the existing database. Only an authorized operator can configure the Worker variable `OAKTOWN_FINANCE_READ` as `approved` and the Worker secret `OAKTOWN_REGISTER_PASSWORD` for the dedicated `ops_register` role. The hosted reader disables editing and exports. No other database credentials are used. Test connectivity separately on an isolated deployment before enabling. A missing configuration shows disconnected. A denied or invalid read shows unavailable.
+- Secure Vault accepts an optional private `OPS_VAULT` service binding to an independently authenticated and audited Secure Records service. It must implement the search contract at `https://vault.internal/private/records` and verify the original staff token and grant. The development harness is fictional only. This branch provisions no service. The deck requests one exact property or unit and returns device type, unit and status only. No codes, document contents, identity numbers or reveal actions are included.
+- Before deciding to import anything, compare authorized counts with the source inventory by category. Record missing services, denied reads and zero results separately. Do not upload source files or private patch contents to the public repository.
+
+Run `npm run build:hosted` and `node --import tsx scripts/hosted/verify-board.mjs` for a Chromium rehearsal with intercepted fictional responses. The disposable database suite checks the optional read against a local register. These tests do not verify live grants, connectivity or counts.

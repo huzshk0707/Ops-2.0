@@ -38,8 +38,10 @@ export function Records({
   const [edit, select] = useState<RecordItem | null>();
   const [busy, lock] = useState(false);
   const [message, say] = useState('');
-  async function refresh() {
-    const values = await access.current(property);
+  async function refresh(id = property) {
+    setRows(undefined);
+    const values = await access.current(id);
+    if (!Array.isArray(values) || values.some(row => row.propertyId !== id)) throw Error('Property records could not be verified.');
     setRows(values.filter((v) => !guides || ['listing', 'lead', 'application'].includes(v.kind)));
   }
   async function run(action: () => Promise<void>) {
@@ -54,7 +56,7 @@ export function Records({
     }
   }
   return (
-    <details className="ns-stack rounded-lg border border-slate-700 p-3">
+    <details open={guides} className="ns-stack rounded-lg border border-slate-700 p-3">
       <summary className="cursor-pointer text-sky-300">
         {guides ? 'Listing, lead and application records' : 'Maintenance and source records'}
       </summary>
@@ -64,16 +66,18 @@ export function Records({
             aria-label="Property for records"
             value={property}
             onChange={(e) => {
-              choose(e.target.value);
+              const id = e.target.value;
+              choose(id);
               select(undefined);
               setRows(undefined);
               say('');
+              if (guides && id) void run(() => refresh(id));
             }}
           >
             <option value="">Choose a property</option>
             {directory.properties.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.streetAddress} · {p.id}
+                {[p.streetAddress,p.unit,p.city].filter(Boolean).join(' · ')}
               </option>
             ))}
           </select>
@@ -87,11 +91,12 @@ export function Records({
             })
           }
         >
-          Load current records
+          {busy ? 'Loading…' : guides ? 'Refresh property records' : 'Load current records'}
         </button>
+        {guides && !directory.properties.length && <p>No properties available. Refresh records.</p>}
         {rows && edit === undefined && (
           <>
-            {rows.length === 0 && <p>No verified entries for this selection.</p>}
+            {rows.length === 0 && <p>{guides ? 'No saved listings, leads or applications for this property.' : 'No verified entries for this selection.'}</p>}
             {rows.map((item) => (
               <article key={item.kind + ':' + item.ref} className="border-t border-slate-700 py-2">
                 <strong>

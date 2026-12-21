@@ -24,6 +24,8 @@ type Data = {
   journal: { entity_id: string; id: string }[];
   schedule?: { book: Book; access: Access };
   lookup: boolean;
+  financeState?: Deck['extensions']['financeState'];
+  vaultConnected?: boolean;
 };
 
 function Private() {
@@ -282,6 +284,8 @@ function Private() {
   };
   const extensions: Deck['extensions'] = {
     native: true,
+    financeState: data.financeState,
+    vaultSearch: data.vaultConnected ? location => call('vault-index',location) : undefined,
     records:
       (work?.operations || work?.sources) && directory
         ? (propertyId, guides) => (
@@ -334,9 +338,26 @@ function Private() {
           debrief,
           work,
           commands,
+          boardSettings: work && directory ? (
+                <Workday
+                  work={work}
+                  directory={directory}
+                  commands={commands}
+                  read={workCall}
+                  recover={async (id) => {
+                    await finish(id, undefined, true);
+                  }}
+                />
+          ) : null,
           controls:
             work && directory ? (
               <>
+                {status.startsWith('Verified · ') ? (
+                  <details className="px-5 py-1 text-sm break-words">
+                    <summary className="cursor-pointer text-action">Saved · View receipt</summary>
+                    {status}
+                  </details>
+                ) : status && <p role="status" className="px-5 py-1 text-sm break-words">{status}</p>}
                 {work.tasks && (
                   <Pending
                     inbox={inbox}
@@ -356,16 +377,6 @@ function Private() {
                     }}
                   />
                 )}
-                <Workday
-                  work={work}
-                  directory={directory}
-                  commands={commands}
-                  read={workCall}
-                  status={status}
-                  recover={async (id) => {
-                    await finish(id, undefined, true);
-                  }}
-                />
               </>
             ) : null,
           stale,

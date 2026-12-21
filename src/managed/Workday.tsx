@@ -1,8 +1,11 @@
+import { boardAction, actions } from './board';
 import { useRef, useState } from 'react';
 import type { Directory } from '../notices/directory';
 
 export type Work = {
   inbox?: import('./Pending').Delivery[];
+  launchMode?: 'keep' | 'open' | null;
+  closedBy?: string | null;
   opening: boolean;
   opened: boolean;
   cutoff: string | null;
@@ -32,13 +35,11 @@ export function Workday({
   directory,
   commands,
   read,
-  status,
   recover,
 }: {
   work: Work;
   directory: Directory;
   commands: Commands;
-  status: string;
   recover: (id: string) => Promise<void>;
   read: (route: string, body: unknown) => Promise<unknown>;
 }) {
@@ -52,6 +53,9 @@ export function Workday({
     [request, setRequest] = useState('');
   const modal = useRef<HTMLDialogElement>(null);
   const exact = ticket?.body.board ? ticket.kind.toUpperCase() + ' ' + ticket.ticket : '';
+  const action = boardAction(work);
+  const board = action && ticket?.kind === action ? actions[action] : undefined;
+  const resuming = action === 'resume' && ticket?.kind === action;
   const sources = work.sources || work.operations;
   async function run(fn: () => Promise<void>) {
     lock(true);
@@ -67,6 +71,10 @@ export function Workday({
   async function preview(kind: string) {
     const body = kind === 'sources' || kind === 'canonical' ? { rows: JSON.parse(raw) } : {};
     const t = await commands.prepare(kind, body);
+    if (t.kind !== kind || (kind === action && !Array.isArray(t.body.board))) {
+      await commands.cancel(t.ticket);
+      throw Error('Board review unavailable. Refresh records.');
+    }
     type('');
     setTicket(t);
     modal.current?.showModal();
@@ -78,20 +86,21 @@ export function Workday({
     modal.current?.close();
   }
   return (
-    <section className="border-b border-slate-700 px-5 py-2 text-sm text-slate-200">
-      <details className="max-h-[55vh] overflow-auto">
-        <summary className="cursor-pointer text-sky-300">
-          Private reviews · {work.opened ? 'Board open' : 'Board locked'} · {work.day} ET
-        </summary>
+    <section className="space-y-3 py-2 text-sm text-slate-200">
+      <p>{work.tasks ? 'Leave editing on for daily work.' : work.opened ? 'This account can view tasks.' : 'Task editing is off.'}</p>
+      {action && (
+        <details>
+          <summary className="cursor-pointer text-action">{actions[action][0]}</summary>
+          <p className="my-2">{actions[action][1]} Preview changes nothing.</p>
+          <button className="rounded border border-slate-600 px-3 py-2" disabled={busy}
+            onClick={() => run(() => preview(action))}>
+            Preview {actions[action][0].toLowerCase()}
+          </button>
+        </details>
+      )}
+      <details>
+        <summary className="cursor-pointer text-slate-300">Private reviews · Sources and receipts</summary>
         <fieldset disabled={busy} className="ns ns-stack py-3">
-          {work.opening && (!work.cutoff || work.opened) && (
-            <div>
-              <p>Shared V1 board · check obligations and retain the recovery record before launch.</p>
-              <button onClick={() => run(() => preview(work.opened ? 'restore' : 'open'))}>
-                {work.opened ? 'Preview launch reversal' : 'Preview launch archive'}
-              </button>
-            </div>
-          )}
           {(sources || work.context) && (
             <>
               <select
@@ -179,10 +188,10 @@ export function Workday({
         </fieldset>
       </details>
       <p role="status" className="break-words">
-        {message || status}
+        {message}
       </p>
       <dialog
-        className="ns m-auto w-[92vw] max-w-3xl rounded-xl border border-slate-700 bg-slate-950 p-6 text-white backdrop:bg-black/70"
+        className="m-auto w-[92vw] max-w-3xl rounded-xl border border-slate-700 bg-slate-950 p-6 text-white backdrop:bg-black/70"
         ref={modal}
         onCancel={(e) => {
           e.preventDefault();
@@ -190,40 +199,43 @@ export function Workday({
         }}
       >
         {ticket && (
-          <div className="ns-stack">
+          <div className="ns ns-stack">
             <h2>
               {exact
-                ? ticket.body.board!.length + ' tasks · ' + ticket.kind + ' shared board'
+                ? board?.[0] ?? 'Review board'
                 : ticket.body.rows?.length + ' ready · ' + ticket.body.pending?.length + ' pending'}
             </h2>
             {ticket.kind === 'canonical' && (
               <p>Changes shared V1 records. Compare each UUID, source and previous value before approval.</p>
             )}
-            {exact && <p>Source obligations stay open. Verify each affected task and its version.</p>}
-            <pre className="max-h-[45vh] overflow-auto whitespace-pre-wrap break-all">
-              {JSON.stringify(ticket.body, null, 2)}
-            </pre>
-            {exact && (
+            {board && <p>{board[1]} · {ticket.body.board!.length} tasks in review</p>}
+            <details open={!board || action === 'open' || action === 'restore'}>
+              <summary className="cursor-pointer text-action">Review details</summary>
+              <pre className="max-h-[45vh] overflow-auto whitespace-pre-wrap break-all">
+                {JSON.stringify(ticket.body, null, 2)}
+              </pre>
+            </details>
+            {exact && !resuming && (
               <label>
                 Type {exact}
                 <input value={phrase} onChange={(e) => type(e.target.value)} />
               </label>
             )}
             <button
-              disabled={busy || phrase !== exact || ticket.body.rows?.length === 0}
+              disabled={busy || (!resuming && phrase !== exact) || ticket.body.rows?.length === 0}
               onClick={() =>
                 run(async () => {
                   const id = ticket.ticket;
                   modal.current?.close();
                   setTicket(undefined);
                   setRequest(id);
-                  await commands.approve(id, phrase);
+                  await commands.approve(id, resuming ? exact : phrase);
                   display(undefined);
                   if (!exact && !ticket.body.pending?.length) edit('');
                 })
               }
             >
-              Approve reviewed {ticket.kind}
+              {board ? 'Confirm · ' + board[0] : 'Approve reviewed ' + ticket.kind}
             </button>
             <button disabled={busy} onClick={dismiss}>
               Cancel

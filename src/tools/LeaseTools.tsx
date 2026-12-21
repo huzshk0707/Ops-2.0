@@ -1,3 +1,4 @@
+import { LeaseDirectory } from './StaffDirectory';
 import type { NoticeSource } from '../notices/NoticeStudio';
 import type { OpsTask, RenewalWatchItem } from '../types/ops';
 const actor = '10000000-0000-4000-8000-000000000003';
@@ -92,6 +93,7 @@ export function LeaseTools({
   return (
     <div className="ns">
       <h1 id="linked-module-heading">{initial === 'lease' ? 'Prepare New Lease' : 'Leases & Renewals'}</h1>
+      {source.native && initial === 'watch' && <LeaseDirectory directory={d} cases={source.cases} />}
       <iframe
         title="Lease tools"
         className="w-full min-h-96"

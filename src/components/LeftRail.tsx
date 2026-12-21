@@ -26,6 +26,7 @@ interface LeftRailProps {
   pausedCount: number;
   parkedCount: number;
   pendingIntakeCount: number;
+  privateAccess?: string;
   operatingMode: OperatingMode;
   backendState: BackendConnectionState;
   onSelectStage: (stage: ShiftStage) => void;
@@ -60,6 +61,7 @@ export function LeftRail({
   pausedCount,
   parkedCount,
   pendingIntakeCount,
+  privateAccess,
   operatingMode,
   backendState,
   onSelectStage,
@@ -226,7 +228,7 @@ export function LeftRail({
             ) : isStagingConnected ? (
               <span className="flex items-center gap-1.5 text-emerald-300 font-medium truncate">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{backendState.endpointHost==='Native staff'?'Private · Read-only':'Staging Read-Only'}</span>
+                <span className="whitespace-normal">{privateAccess ? 'Private · ' + privateAccess : 'Staging Read-Only'}</span>
               </span>
             ) : isStaging ? (
               <span className="flex items-center gap-1.5 text-action font-medium truncate">
@@ -244,7 +246,7 @@ export function LeftRail({
           </div>
           <p className="text-[11px] leading-relaxed text-slate-400 truncate">
             {isStagingConnected && backendState.session
-              ? `${backendState.session.email} · ${backendState.recordCounts.tasks} tasks`
+              ? privateAccess ? `${backendState.recordCounts.tasks} tasks` : `${backendState.session.email} · ${backendState.recordCounts.tasks} tasks`
               : isStaging
                 ? 'Auth/config required · No demo fallback'
                 : `Fictional data only · Local preview · ${parkedCount} parked`}
